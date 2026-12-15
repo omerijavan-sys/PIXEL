@@ -721,6 +721,7 @@ export type Database = {
           id: string
           is_private: boolean
           pixel_verified: boolean
+          profile_locked: boolean
           show_activity: boolean
           updated_at: string
           username: string
@@ -735,6 +736,7 @@ export type Database = {
           id: string
           is_private?: boolean
           pixel_verified?: boolean
+          profile_locked?: boolean
           show_activity?: boolean
           updated_at?: string
           username: string
@@ -748,6 +750,7 @@ export type Database = {
           id?: string
           is_private?: boolean
           pixel_verified?: boolean
+          profile_locked?: boolean
           show_activity?: boolean
           updated_at?: string
           username?: string

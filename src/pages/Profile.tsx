@@ -24,6 +24,7 @@ interface SuggestedProfile {
 }
 
 type FriendStatus = "self" | "none" | "incoming" | "outgoing" | "friends";
+type ProfilePreview = "owner" | "public" | "friend";
 
 const Profile = () => {
   const { userId: userIdParam } = useParams();
@@ -38,6 +39,7 @@ const Profile = () => {
   const [followRequested, setFollowRequested] = useState(false);
   const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
   const [mutualFriends, setMutualFriends] = useState(0);
+  const [previewMode, setPreviewMode] = useState<ProfilePreview>("owner");
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -49,6 +51,7 @@ const Profile = () => {
   const [followRequestIds, setFollowRequestIds] = useState<Set<string>>(new Set());
 
   const isOwnProfile = user?.id === userId;
+  const isPreviewing = isOwnProfile && previewMode !== "owner";
 
   const loadFriendship = useCallback(async () => {
     if (!user || !userId) return;
@@ -291,6 +294,11 @@ const Profile = () => {
     );
   }
 
+  const previewCanSeePosts = !isPreviewing
+    || previewMode === "friend"
+    || (!profile.is_private && !profile.profile_locked);
+  const visiblePosts = previewCanSeePosts ? posts : [];
+
   return (
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
@@ -313,14 +321,32 @@ const Profile = () => {
                   {profile.pixel_verified && <BadgeCheck aria-label="PIXEL Verified" title="PIXEL Verified" className="h-5 w-5 shrink-0 text-primary" />}
                 </h1>
                 {isOwnProfile ? (
-                  <Button variant="outline" size="sm" className="text-xs sm:text-sm h-8" onClick={() => {
-                    setEditName(profile.full_name || "");
-                    setEditBio(profile.bio || "");
-                    setEditWebsite(profile.website || "");
-                    setEditOpen(true);
-                  }}>
-                    <Settings className="h-4 w-4 mr-2" /> Edit Profile
-                  </Button>
+                  <>
+                    {!isPreviewing && <Button variant="outline" size="sm" className="text-xs sm:text-sm h-8" onClick={() => {
+                      setEditName(profile.full_name || "");
+                      setEditBio(profile.bio || "");
+                      setEditWebsite(profile.website || "");
+                      setEditOpen(true);
+                    }}>
+                      <Settings className="h-4 w-4 mr-2" /> Edit Profile
+                    </Button>}
+                    <label className="flex items-center gap-2 text-xs">
+                      <span>View as</span>
+                      <select
+                        className="h-8 rounded-md border border-input bg-background px-2"
+                        value={previewMode}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value === "owner" || value === "public" || value === "friend") setPreviewMode(value);
+                        }}
+                        aria-label="Profile preview audience"
+                      >
+                        <option value="owner">Me</option>
+                        <option value="public">Public</option>
+                        <option value="friend">Friend</option>
+                      </select>
+                    </label>
+                  </>
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={handleFollow} variant={isFollowing || followRequested ? "outline" : "default"}
@@ -339,7 +365,7 @@ const Profile = () => {
               </div>
 
               <div className="flex gap-4 sm:gap-8 mb-4 text-sm sm:text-base">
-                <div><span className="font-semibold">{posts.length}</span> posts</div>
+                <div><span className="font-semibold">{visiblePosts.length}</span> posts</div>
                 <div><span className="font-semibold">{followers}</span> followers</div>
                 <div><span className="font-semibold">{following}</span> following</div>
                 {!isOwnProfile && mutualFriends > 0 && <div><span className="font-semibold">{mutualFriends}</span> mutual friends</div>}
@@ -357,7 +383,7 @@ const Profile = () => {
         </div>
 
         {/* Suggested People Bar */}
-        {suggested.length > 0 && (
+        {!isPreviewing && suggested.length > 0 && (
           <div className="mb-6">
             <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Suggested for you</h3>
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
@@ -386,7 +412,7 @@ const Profile = () => {
           </div>
 
           <div className="grid grid-cols-3 gap-1">
-            {posts.map((post) => (
+            {visiblePosts.map((post) => (
               <Card key={post.id} className="aspect-square overflow-hidden cursor-pointer hover:opacity-90 transition-opacity relative group">
                 {post.media_type === "video" && post.video_url ? (
                   <div className="relative w-full h-full">
@@ -406,9 +432,11 @@ const Profile = () => {
             ))}
           </div>
 
-          {posts.length === 0 && (
+          {visiblePosts.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
-              {profile.is_private && !isOwnProfile && !isFollowing
+              {isPreviewing && !previewCanSeePosts
+                ? "Posts and stories are only visible to friends on this profile."
+                : profile.is_private && !isOwnProfile && !isFollowing
                 ? "This account is private. Follow to see their photos and videos."
                 : "No posts yet"}
             </div>

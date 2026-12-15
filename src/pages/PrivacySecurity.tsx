@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-type AccountSettings = { is_private: boolean; show_activity: boolean };
+type AccountSettings = { is_private: boolean; profile_locked: boolean; show_activity: boolean };
 type UserSummary = { id: string; username: string; avatar_url: string | null };
 type FollowRequest = { requester_id: string; profile: UserSummary | null };
 type BlockedAccount = { blocked_id: string; profile: UserSummary | null };
@@ -21,7 +21,7 @@ type TotpEnrollment = { id: string; totp: { qr_code: string; secret: string } };
 const PrivacySecurity = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const [settings, setSettings] = useState<AccountSettings>({ is_private: false, show_activity: true });
+  const [settings, setSettings] = useState<AccountSettings>({ is_private: false, profile_locked: false, show_activity: true });
   const [loading, setLoading] = useState(true);
   const [savingPreference, setSavingPreference] = useState(false);
   const [requests, setRequests] = useState<FollowRequest[]>([]);
@@ -34,12 +34,12 @@ const PrivacySecurity = () => {
   const loadAccountSettings = useCallback(async () => {
     if (!user) return;
     const [{ data: profile, error: profileError }, { data: factorData, error: factorError }] = await Promise.all([
-      supabase.from("profiles").select("is_private, show_activity").eq("id", user.id).single(),
+      supabase.from("profiles").select("is_private, profile_locked, show_activity").eq("id", user.id).single(),
       supabase.auth.mfa.listFactors(),
     ]);
     if (profileError) throw profileError;
     if (factorError) throw factorError;
-    setSettings({ is_private: profile.is_private, show_activity: profile.show_activity });
+    setSettings({ is_private: profile.is_private, profile_locked: profile.profile_locked, show_activity: profile.show_activity });
     const verifiedFactor = factorData.totp.find((factor) => factor.status === "verified");
     setFactorId(verifiedFactor?.id ?? null);
   }, [user]);
@@ -93,9 +93,13 @@ const PrivacySecurity = () => {
       toast.error("Could not save this setting.");
       return;
     }
-    toast.success(field === "is_private"
-      ? value ? "Your account is now private" : "Your account is now public"
-      : value ? "Activity status is visible" : "Activity status is hidden");
+    if (field === "is_private") {
+      toast.success(value ? "Your account is now private" : "Your account is now public");
+    } else if (field === "profile_locked") {
+      toast.success(value ? "Profile lock enabled. Only friends can view your posts and stories." : "Profile lock disabled.");
+    } else {
+      toast.success(value ? "Activity status is visible" : "Activity status is hidden");
+    }
   };
 
   const respondToRequest = async (requesterId: string, accept: boolean) => {
@@ -201,6 +205,13 @@ const PrivacySecurity = () => {
                 <div><p className="text-sm font-medium">Private account</p><p className="text-xs text-muted-foreground">New followers need your approval to see your posts</p></div>
               </div>
               <Switch checked={settings.is_private} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("is_private", value)} />
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Shield className="h-5 w-5 text-muted-foreground" />
+                <div><p className="text-sm font-medium">Profile lock</p><p className="text-xs text-muted-foreground">Only friends can view your posts, stories, and full-size social media</p></div>
+              </div>
+              <Switch checked={settings.profile_locked} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("profile_locked", value)} />
             </div>
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">

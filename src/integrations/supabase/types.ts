@@ -309,6 +309,115 @@ export type Database = {
         }
         Relationships: []
       }
+      live_stream_messages: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          stream_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          stream_id: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          stream_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      live_stream_signals: {
+        Row: {
+          created_at: string
+          id: string
+          payload: Json
+          recipient_id: string
+          sender_id: string
+          signal_type: string
+          stream_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          payload?: Json
+          recipient_id: string
+          sender_id: string
+          signal_type: string
+          stream_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          payload?: Json
+          recipient_id?: string
+          sender_id?: string
+          signal_type?: string
+          stream_id?: string
+        }
+        Relationships: []
+      }
+      live_stream_viewers: {
+        Row: {
+          joined_at: string
+          stream_id: string
+          viewer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_at?: string
+          stream_id: string
+          viewer_id: string
+        }
+        Update: {
+          joined_at?: string
+          stream_id?: string
+          viewer_id?: string
+        }
+        Relationships: []
+      }
+      live_streams: {
+        Row: {
+          created_at: string
+          ended_at: string | null
+          heartbeat_at: string
+          host_id: string
+          id: string
+          max_viewers: number
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ended_at?: string | null
+          heartbeat_at?: string
+          host_id: string
+          id?: string
+          max_viewers?: number
+          status?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          ended_at?: string | null
+          heartbeat_at?: string
+          host_id?: string
+          id?: string
+          max_viewers?: number
+          status?: string
+          title?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string | null
@@ -605,7 +714,23 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      end_live_stream: {
+        Args: { p_stream_id: string }
+        Returns: undefined
+      }
+      heartbeat_live_stream: {
+        Args: { p_stream_id: string }
+        Returns: undefined
+      }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      join_live_stream: {
+        Args: { p_stream_id: string }
+        Returns: number
+      }
+      leave_live_stream: {
+        Args: { p_stream_id: string }
+        Returns: undefined
+      }
       transfer_funds: {
         Args: { _amount: number; _to_user: string }
         Returns: undefined

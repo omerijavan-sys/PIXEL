@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 // WebRTC ICE configuration — uses Cloudflare STUN + OpenRelay TURN (UDP/TCP/TLS)
 // so calls connect reliably across symmetric NATs, mobile carriers, and firewalls.
-const ICE_SERVERS: RTCConfiguration = {
+export const WEBRTC_ICE_CONFIGURATION: RTCConfiguration = {
   iceServers: [
     { urls: "stun:stun.cloudflare.com:3478" },
     { urls: "stun:stun.l.google.com:19302" },
@@ -73,7 +73,7 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
 
   const createPeerConnection = useCallback(
     (stream: MediaStream) => {
-      const pc = new RTCPeerConnection(ICE_SERVERS);
+      const pc = new RTCPeerConnection(WEBRTC_ICE_CONFIGURATION);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
       const remote = new MediaStream();

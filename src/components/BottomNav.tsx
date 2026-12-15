@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Home, Search, Camera, User, Film, Plus } from "lucide-react";
+import { Home, Search, Camera, User, Film, Plus, Radio } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -21,6 +21,7 @@ export const BottomNav = () => {
     { to: "/home", icon: Home, label: "Home" },
     { to: "/explore", icon: Search, label: "Discover" },
     { to: "/camera", icon: Camera, label: "Post" },
+    { to: "/live", icon: Radio, label: "Live" },
     { to: "/reels", icon: Film, label: "Reels" },
     { to: user ? `/profile/${user.id}` : "/auth", icon: User, label: "Profile" },
   ];

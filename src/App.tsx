@@ -32,6 +32,7 @@ import Trading from "./pages/Trading";
 import Sports from "./pages/Sports";
 import Camera from "./pages/Camera";
 import About from "./pages/About";
+import Live from "./pages/Live";
 import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
@@ -75,6 +76,7 @@ const App = () => (
               <Route path="/sports" element={<Sports />} />
               <Route path="/camera" element={<Camera />} />
               <Route path="/people" element={<People />} />
+              <Route path="/live" element={<Live />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

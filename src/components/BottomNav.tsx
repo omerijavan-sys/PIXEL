@@ -1,69 +1,39 @@
-import { useEffect, useState } from "react";
-import { Home, Search, Camera, User, Film, Plus, Radio } from "lucide-react";
+import { Home, Search, UserRound, Plus, Radio } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
 export const BottomNav = () => {
   const location = useLocation();
   const { user } = useAuth();
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const isActive = (path: string) => location.pathname === path;
 
   const navItems = [
     { to: "/home", icon: Home, label: "Home" },
-    { to: "/explore", icon: Search, label: "Discover" },
-    { to: "/camera", icon: Camera, label: "Post" },
+    { to: "/explore", icon: Search, label: "Explore" },
+    { to: "/create", icon: Plus, label: "Create", create: true },
     { to: "/live", icon: Radio, label: "Live" },
-    { to: "/reels", icon: Film, label: "Reels" },
-    { to: user ? `/profile/${user.id}` : "/auth", icon: User, label: "Profile" },
+    { to: user ? `/profile/${user.id}` : "/auth", icon: UserRound, label: "Profile" },
   ];
 
   return (
-    <nav
-      className={`fixed left-1/2 -translate-x-1/2 z-50 transition-all duration-500 ease-out ${
-        scrolled ? "bottom-6 scale-[0.96]" : "bottom-3 scale-100"
-      }`}
-    >
-      <div
-        className={`liquid-glass flex items-center justify-around gap-1 px-5 py-2 rounded-full transition-all duration-500 ${
-          scrolled ? "opacity-70" : "opacity-100"
-        }`}
-        style={{ minWidth: "min(92vw, 360px)" }}
-      >
-        {navItems.map(({ to, icon: Icon, label }) =>
-          label === "Post" ? (
-            <Link
-              key={label}
-              to={to}
-              aria-label="New post"
-              className="relative flex items-center justify-center h-12 w-12 rounded-2xl bg-gradient-to-br from-primary to-accent text-primary-foreground shadow-elevated hover:scale-105 transition-transform"
-            >
-              <Plus className="h-7 w-7" strokeWidth={2.5} />
-              <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-background border border-primary flex items-center justify-center">
-                <Camera className="h-3 w-3 text-primary" />
-              </span>
-            </Link>
-          ) : (
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[#0D0D12]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="Bottom navigation">
+      <div className="mx-auto flex h-16 max-w-lg items-center justify-around px-2">
+        {navItems.map(({ to, icon: Icon, label, create }) => {
+          const active = location.pathname === to || (label === "Profile" && location.pathname.startsWith("/profile/"));
+          return (
             <Link
               key={label}
               to={to}
               aria-label={label}
-              className={`flex items-center justify-center h-11 w-11 rounded-full transition-all hover:text-primary ${
-                isActive(to) ? "text-primary bg-white/10" : "text-muted-foreground"
-              }`}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-w-14 flex-col items-center justify-center gap-1 ${create ? "text-white" : active ? "text-fuchsia-300" : "text-zinc-400"}`}
             >
-              <Icon className="h-6 w-6" />
+              <span className={`flex h-9 w-10 items-center justify-center rounded-xl ${create ? "bg-gradient-to-br from-fuchsia-500 via-rose-500 to-amber-400 shadow-[0_0_18px_rgba(217,70,239,0.35)]" : active ? "bg-fuchsia-500/10" : ""}`}>
+                <Icon className={`h-5 w-5 ${create ? "h-6 w-6" : ""}`} />
+              </span>
+              <span className="text-[10px]">{label}</span>
             </Link>
-          )
-        )}
+          );
+        })}
       </div>
     </nav>
   );

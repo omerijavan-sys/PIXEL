@@ -14,6 +14,7 @@ import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Logo } from "@/components/Logo";
+import { BottomNav } from "@/components/BottomNav";
 
 interface Message {
   id: string;
@@ -693,7 +694,7 @@ const Messages = () => {
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_68%_45%,rgba(126,24,94,0.2),transparent_42%),radial-gradient(ellipse_at_12%_82%,rgba(55,37,120,0.18),transparent_38%),radial-gradient(ellipse_at_88%_100%,rgba(156,91,23,0.1),transparent_30%)]" />
       {shellNavigation}
       <main className="relative z-10 flex min-h-0 min-w-0 flex-1">
-        <div className={`flex min-h-0 w-full flex-col lg:hidden ${selectedChat ? "hidden" : "flex"}`}>
+        <div className={`flex min-h-0 w-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden ${selectedChat ? "hidden" : "flex"}`}>
           <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0b0a0e]/85 px-4 py-3 backdrop-blur-xl">
             <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Back home" onClick={() => navigate("/home")} className="text-zinc-300"><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-xl font-semibold">Messages</h1></div>
             <div className="flex items-center gap-1"><Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="border-white/10 bg-white/[0.04] text-zinc-200"><Users className="mr-1.5 h-4 w-4" />Groups</Button><Button variant="ghost" size="icon" aria-label="New message" onClick={() => navigate("/people")} className="text-zinc-300"><UserPlus className="h-5 w-5" /></Button></div>
@@ -712,9 +713,6 @@ const Messages = () => {
             })}
             {filteredProfiles.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">{searchText ? "No conversations match your search." : "No conversations yet. Find people to start chatting."}</p>}
           </div>
-          <nav className="flex h-16 shrink-0 items-center justify-around border-t border-white/10 bg-[#0d0d12]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" aria-label="Bottom navigation">
-            {[{ to: "/home", label: "Home", icon: Home }, { to: "/explore", label: "Explore", icon: Compass }, { to: "/create", label: "Create", icon: Plus }, { to: "/live", label: "Live", icon: Radio }, { to: user ? `/profile/${user.id}` : "/auth", label: "Profile", icon: UserPlus }].map(({ to, label, icon: Icon }) => <Link key={label} to={to} className={`flex flex-col items-center gap-1 text-[10px] ${label === "Messages" ? "text-fuchsia-300" : "text-zinc-400"}`}><Icon className="h-5 w-5" />{label}</Link>)}
-          </nav>
         </div>
         <div className={`hidden min-h-0 min-w-0 flex-1 lg:flex ${selectedChat ? "lg:flex" : ""}`}>
           {conversationList}
@@ -722,6 +720,8 @@ const Messages = () => {
         </div>
         {selectedChat && <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:hidden">{chatThread}</div>}
       </main>
+
+      {!selectedChat && <BottomNav />}
 
       {incomingCall && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center">

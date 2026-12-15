@@ -56,3 +56,16 @@ This project is built with:
 
 The `main` branch deploys to `https://omerijavan-sys.github.io/PIXEL/`. The workflow enables GitHub Pages; if that step is denied, set **Pages → Build and deployment → Source** to **GitHub Actions** in repository settings. Add the Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` so the deployed client can connect to Supabase.
 
+## Android APK
+
+Pushes to `main` build a Capacitor Android APK and publish it as the `PIXEL.apk` asset on the [`pixel-android-latest` GitHub release](https://github.com/omerijavan-sys/PIXEL/releases/download/pixel-android-latest/PIXEL.apk). The Settings page links directly to this download. The APK is debug-signed for sideloading; installing a future build may require uninstalling the previous one.
+
+To build locally, use Node.js 20, install Android Studio and its Android 35 SDK, then run:
+
+```sh
+npm ci
+npm run android:apk
+```
+
+The generated APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
+

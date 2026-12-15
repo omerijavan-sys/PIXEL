@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import type { LucideIcon } from "lucide-react";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ const Settings = () => {
     navigate("/auth");
   };
 
-  const menuItems = [
+  const menuItems: { icon: LucideIcon; label: string; onClick?: () => void; href?: string }[] = [
     { icon: User, label: "Edit Profile", onClick: () => navigate(`/profile/${user?.id}`) },
     { icon: Bell, label: "Notifications", onClick: () => navigate("/notifications") },
     { icon: Palette, label: "Appearance", onClick: () => navigate("/settings/appearance") },
@@ -28,7 +29,7 @@ const Settings = () => {
     { icon: UsersRound, label: "Community Groups", onClick: () => navigate("/groups") },
     { icon: BadgeCheck, label: "PIXEL Verified", onClick: () => navigate("/verification") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },
-    { icon: Download, label: "Download APK", onClick: () => toast.info("APK download will be available soon. Check back later!") },
+    { icon: Download, label: "Download APK", href: "https://github.com/omerijavan-sys/PIXEL/releases/download/pixel-android-latest/PIXEL.apk" },
     { icon: Info, label: "About PIXEL", onClick: () => toast.info("PIXEL v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },
   ];
 
@@ -40,18 +41,27 @@ const Settings = () => {
 
         <Card className="mb-6">
           <CardContent className="p-0">
-            {menuItems.map(({ icon: Icon, label, onClick }, i) => (
-              <button
-                key={label}
-                onClick={onClick}
-                className={`w-full flex items-center gap-4 px-4 py-4 text-left hover:bg-accent transition-colors ${
-                  i < menuItems.length - 1 ? "border-b border-border" : ""
-                }`}
-              >
-                <Icon className="h-5 w-5 text-muted-foreground" />
-                <span className="text-sm font-medium">{label}</span>
-              </button>
-            ))}
+            {menuItems.map(({ icon: Icon, label, onClick, href }, i) => {
+              const className = `w-full flex items-center gap-4 px-4 py-4 text-left hover:bg-accent transition-colors ${
+                i < menuItems.length - 1 ? "border-b border-border" : ""
+              }`;
+              const content = (
+                <>
+                  <Icon className="h-5 w-5 text-muted-foreground" />
+                  <span className="text-sm font-medium">{label}</span>
+                </>
+              );
+
+              return href ? (
+                <a key={label} href={href} className={className} aria-label="Download PIXEL Android APK">
+                  {content}
+                </a>
+              ) : (
+                <button key={label} onClick={onClick} className={className}>
+                  {content}
+                </button>
+              );
+            })}
           </CardContent>
         </Card>
 

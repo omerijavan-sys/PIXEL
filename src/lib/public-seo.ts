@@ -1,4 +1,5 @@
-export const canonicalOrigin = "https://primegram-extreme.vercel.app";
+export const canonicalOrigin = "https://omerijavan-sys.github.io/PIXEL";
+export const publicShareImage = `${canonicalOrigin}/primegram-share.png`;
 export const publicPages = {
   "/": {
     title: "Primegram Extreme — Photos, Reels, Music & Chat",
@@ -29,6 +30,8 @@ export function publicSchema(path: keyof typeof publicPages) {
 }
 
 // Used only for build-time public HTML, never for user-generated content.
-export function publicContentHtml() {
-  return `<main class="relative z-10 mx-auto max-w-3xl px-6 py-16 text-foreground"><h1 class="text-4xl font-bold mb-6">Primegram Extreme</h1><p class="text-lg text-muted-foreground mb-8">A social platform for sharing moments, discovering music and keeping conversations together.</p>${features.map(feature => `<section class="border-t border-border py-6"><h2 class="text-2xl font-semibold mb-3">${feature.title}</h2><p class="text-muted-foreground leading-relaxed">${feature.text}</p></section>`).join("")}<p class="text-muted-foreground py-6">Posting, messaging, groups and Prime AI require sign-in. This public overview does not publish member profiles or conversations.</p><nav aria-label="Public pages"><a href="/">Welcome</a> · <a href="/about">About Primegram Extreme</a></nav></main>`;
+export function publicContentHtml(route: "/" | "/about" = "/") {
+  const homeHref = route === "/" ? "./" : "../";
+  const aboutHref = route === "/" ? "./about/" : "../about/";
+  return `<main class="relative z-10 mx-auto max-w-3xl px-6 py-16 text-foreground"><h1 class="text-4xl font-bold mb-6">Primegram Extreme</h1><p class="text-lg text-muted-foreground mb-8">A social platform for sharing moments, discovering music and keeping conversations together.</p>${features.map(feature => `<section class="border-t border-border py-6"><h2 class="text-2xl font-semibold mb-3">${feature.title}</h2><p class="text-muted-foreground leading-relaxed">${feature.text}</p></section>`).join("")}<p class="text-muted-foreground py-6">Posting, messaging, groups and Prime AI require sign-in. This public overview does not publish member profiles or conversations.</p><nav aria-label="Public pages"><a href="${homeHref}">Welcome</a> · <a href="${aboutHref}">About Primegram Extreme</a></nav></main>`;
 }

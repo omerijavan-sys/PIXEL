@@ -36,6 +36,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
 const queryClient = new QueryClient();
+const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
 const App = () => (
   <HelmetProvider>
@@ -48,7 +49,7 @@ const App = () => (
           <Sonner />
           <RealtimeNotifications />
           <UniversalMusicPlayer />
-          <BrowserRouter>
+          <BrowserRouter basename={routerBasename}>
             <RouteMetadata />
             <Routes>
               <Route path="/" element={<Welcome />} />

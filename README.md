@@ -52,3 +52,7 @@ This project is built with:
 - shadcn-ui
 - Tailwind CSS
 
+## GitHub Pages deployment
+
+The `main` branch deploys to `https://omerijavan-sys.github.io/PIXEL/`. In repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. Add the Actions secrets `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` so the deployed client can connect to Supabase.
+

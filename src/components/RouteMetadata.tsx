@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
-import { canonicalOrigin, publicPages, publicSchema } from "@/lib/public-seo";
+import { canonicalOrigin, publicPages, publicSchema, publicShareImage } from "@/lib/public-seo";
 
 export function RouteMetadata() {
   const { pathname } = useLocation();
@@ -17,8 +17,10 @@ export function RouteMetadata() {
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={`${canonicalOrigin}${pathname}`} />
+      <meta property="og:image" content={publicShareImage} />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={publicShareImage} />
       <script type="application/ld+json">{JSON.stringify(publicPath ? publicSchema(publicPath) : { "@context": "https://schema.org" })}</script>
     </Helmet>
   );

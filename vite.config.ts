@@ -5,9 +5,10 @@ import { componentTagger } from "lovable-tagger";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
 import { renderPrivateHtml, renderPublicHtml } from "./src/lib/public-html";
 
-function publicSeoHtml(): Plugin {
+function publicSeoHtml(basePath: string): Plugin {
   return {
     name: "primegram-public-seo",
+    enforce: "post",
     transformIndexHtml: {
       order: "post",
       handler(html, context) {
@@ -19,12 +20,29 @@ function publicSeoHtml(): Plugin {
     },
     generateBundle(_options, bundle) {
       const index = bundle["index.html"];
-      if (!index || index.type !== "asset" || typeof index.source !== "string") return;
-      const shell = index.source;
+      if (!index || index.type !== "asset") return;
+      const shell = typeof index.source === "string"
+        ? index.source
+        : new TextDecoder().decode(index.source);
       index.source = renderPublicHtml(shell, "/");
       this.emitFile({ type: "asset", fileName: "about/index.html", source: renderPublicHtml(shell, "/about") });
       this.emitFile({ type: "asset", fileName: "app/index.html", source: renderPrivateHtml(shell) });
-      this.emitFile({ type: "asset", fileName: "404.html", source: renderPrivateHtml(shell).replace('<div id="root"></div>', '<div id="root"><main><h1>404 — Page not found</h1><a href="/">Return to Primegram Extreme</a></main></div>') });
+      for (const route of [
+        "auth", "home", "profile", "create", "explore", "reels", "reels/dashboard",
+        "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
+        "music", "trading", "sports", "camera", "people", "reset-password", "landing",
+        ".lovable/oauth/consent",
+      ]) {
+        this.emitFile({ type: "asset", fileName: `${route}/index.html`, source: renderPrivateHtml(shell) });
+      }
+      this.emitFile({
+        type: "asset",
+        fileName: "404.html",
+        source: renderPrivateHtml(shell).replace(
+          '<div id="root"></div>',
+          `<div id="root"><main><h1>404 — Page not found</h1><a href="${basePath}">Return to Primegram Extreme</a></main></div>`,
+        ),
+      });
     },
   };
 }
@@ -32,8 +50,10 @@ function publicSeoHtml(): Plugin {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const basePath = env.VITE_BASE_PATH || "/";
 
   return {
+    base: basePath,
     envDir: process.cwd(),
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(env.VITE_SUPABASE_URL ?? ""),
@@ -44,7 +64,7 @@ export default defineConfig(({ mode }) => {
       host: "::",
       port: 8080,
     },
-    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), publicSeoHtml()].filter(Boolean),
+    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), publicSeoHtml(basePath)].filter(Boolean),
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

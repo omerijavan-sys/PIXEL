@@ -9,18 +9,23 @@ describe("public SEO boundaries", () => {
   test("only the homepage and about page are indexable", () => {
     expect(Object.keys(publicPages)).toEqual(["/", "/about"]);
     const sitemap = readFileSync("public/sitemap.xml", "utf8");
+    const robots = readFileSync("public/robots.txt", "utf8");
     expect([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1])).toEqual([
-      "https://primegram-extreme.vercel.app/",
-      "https://primegram-extreme.vercel.app/about",
+      "https://omerijavan-sys.github.io/PIXEL/",
+      "https://omerijavan-sys.github.io/PIXEL/about",
     ]);
     expect(sitemap.includes("<lastmod>")).toBe(false);
+    expect(robots).toContain("Allow: /PIXEL/$");
+    expect(robots).toContain("Disallow: /PIXEL/");
+    expect(robots).toContain("Sitemap: https://omerijavan-sys.github.io/PIXEL/sitemap.xml");
   });
   test("canonical origin matches the owner-confirmed website", () => {
-    expect(canonicalOrigin).toBe("https://primegram-extreme.vercel.app");
+    expect(canonicalOrigin).toBe("https://omerijavan-sys.github.io/PIXEL");
   });
   test("public about HTML is self-canonical and contains only public product copy", () => {
     const about = renderPublicHtml(html, "/about");
-    expect(about).toContain('href="https://primegram-extreme.vercel.app/about"');
+    expect(about).toContain('href="https://omerijavan-sys.github.io/PIXEL/about"');
+    expect(about).toContain('content="https://omerijavan-sys.github.io/PIXEL/primegram-share.png"');
     expect(about).toContain("Messages and voice notes");
     expect(about).toContain("Music discovery");
     expect(about).toContain('content="index, follow"');

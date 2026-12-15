@@ -4,7 +4,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -27,6 +27,7 @@ const Settings = () => {
     { icon: Users, label: "Friends", onClick: () => navigate("/friends") },
     { icon: UsersRound, label: "Community Groups", onClick: () => navigate("/groups") },
     { icon: BadgeCheck, label: "PIXEL Verified", onClick: () => navigate("/verification") },
+    { icon: Sparkles, label: "Social Ecosystem Feature Lab", onClick: () => navigate("/ecosystem") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },
     { icon: Download, label: "Download APK", onClick: () => toast.info("APK download will be available soon. Check back later!") },
     { icon: Info, label: "About PIXEL", onClick: () => toast.info("PIXEL v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },

@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
 
@@ -29,7 +30,27 @@ async function boot() {
 
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const appBasePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const appPath = window.location.pathname.replace(appBasePath, "").replace(/\/$/, "") || "/";
   if (!url || !key) {
+    if (appPath === "/ecosystem") {
+      try {
+        const { default: SocialSuite } = await import("./pages/SocialSuite.tsx");
+        createRoot(root).render(
+          <ErrorBoundary>
+            <BrowserRouter>
+              <SocialSuite standalone />
+            </BrowserRouter>
+          </ErrorBoundary>,
+        );
+        return;
+      } catch (err) {
+        console.error("[startup] Failed to load standalone feature preview:", err);
+        root.innerHTML = '<div style="padding:2rem">Feature preview could not be loaded.</div>';
+        return;
+      }
+    }
+
     console.error("[startup] Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
     renderEnvError();
     return;

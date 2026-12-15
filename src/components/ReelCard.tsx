@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { CommentsSection } from "@/components/CommentsSection";
 import { useVideoOutro } from "@/components/VideoOutro";
+import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 interface ReelCardProps {
   reel: {
@@ -36,6 +37,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const [loading, setLoading] = useState(true);
   const [showComments, setShowComments] = useState(false);
   const [showActions, setShowActions] = useState(true);
+  const { url: securedVideoUrl } = useStorageObjectUrl(reel.video_url, "reels");
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   const handleShare = async () => {
@@ -126,7 +128,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
     <div className="relative h-screen w-full bg-black snap-start snap-always">
       <video
         ref={videoRef}
-        src={reel.video_url}
+        src={securedVideoUrl ?? undefined}
         className="h-full w-full object-contain"
         loop={false}
         playsInline

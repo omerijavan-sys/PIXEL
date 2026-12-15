@@ -14,11 +14,13 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 
 interface SuggestedProfile {
   id: string;
   username: string;
   avatar_url: string | null;
+  is_private: boolean;
 }
 
 const Profile = () => {
@@ -31,6 +33,7 @@ const Profile = () => {
   const [followers, setFollowers] = useState(0);
   const [following, setFollowing] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [followRequested, setFollowRequested] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -39,6 +42,7 @@ const Profile = () => {
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState<SuggestedProfile[]>([]);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+  const [followRequestIds, setFollowRequestIds] = useState<Set<string>>(new Set());
 
   const isOwnProfile = user?.id === userId;
 
@@ -96,7 +100,21 @@ const Profile = () => {
     try {
       const { data } = await supabase.from("follows").select("*").eq("follower_id", user.id).eq("following_id", userId).maybeSingle();
       setIsFollowing(!!data);
-    } catch {}
+      if (!data) {
+        const { data: request, error } = await supabase
+          .from("follow_requests")
+          .select("requester_id")
+          .eq("requester_id", user.id)
+          .eq("target_id", userId)
+          .maybeSingle();
+        if (error) throw error;
+        setFollowRequested(!!request);
+      } else {
+        setFollowRequested(false);
+      }
+    } catch (error) {
+      console.error("[profile] Could not load follow status", error);
+    }
   };
 
   const fetchSuggested = async () => {
@@ -108,28 +126,46 @@ const Profile = () => {
       setFollowingIds(followedIds);
 
       // Get suggested people (not already followed, not self)
-      const { data } = await supabase.from("profiles").select("id, username, avatar_url").neq("id", user.id).limit(20);
+      const { data } = await supabase.from("profiles").select("id, username, avatar_url, is_private").neq("id", user.id).limit(20);
       const notFollowed = (data || []).filter((p: any) => !followedIds.has(p.id)).slice(0, 10);
       setSuggested(notFollowed);
+      const { data: requests, error: requestsError } = await supabase
+        .from("follow_requests")
+        .select("target_id")
+        .eq("requester_id", user.id);
+      if (requestsError) throw requestsError;
+      setFollowRequestIds(new Set((requests ?? []).map((request) => request.target_id)));
     } catch {}
   };
 
   const handleFollow = async () => {
-    if (!user) return;
+    if (!user || !userId) return;
     try {
       if (isFollowing) {
-        await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", userId);
+        const { error } = await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", userId);
+        if (error) throw error;
         setIsFollowing(false);
         setFollowers((prev) => prev - 1);
         toast.success("Unfollowed");
+      } else if (followRequested) {
+        const { error } = await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", userId);
+        if (error) throw error;
+        setFollowRequested(false);
+        toast.success("Follow request cancelled");
       } else {
-        await supabase.from("follows").insert({ follower_id: user.id, following_id: userId });
-        setIsFollowing(true);
-        setFollowers((prev) => prev + 1);
-        toast.success("Following");
+        const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: userId });
+        if (error) throw error;
+        if (data === "requested") {
+          setFollowRequested(true);
+          toast.success("Follow request sent");
+        } else {
+          setIsFollowing(true);
+          setFollowers((prev) => prev + 1);
+          toast.success("Following");
+        }
       }
     } catch {
-      toast.error("Failed to update follow status");
+      toast.error("Could not update follow status");
     }
   };
 
@@ -137,11 +173,18 @@ const Profile = () => {
     if (!user) return;
     try {
       if (followingIds.has(targetId)) {
-        await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", targetId);
+        const { error } = await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", targetId);
+        if (error) throw error;
         setFollowingIds(prev => { const n = new Set(prev); n.delete(targetId); return n; });
+      } else if (followRequestIds.has(targetId)) {
+        const { error } = await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", targetId);
+        if (error) throw error;
+        setFollowRequestIds(prev => { const n = new Set(prev); n.delete(targetId); return n; });
       } else {
-        await supabase.from("follows").insert({ follower_id: user.id, following_id: targetId });
-        setFollowingIds(prev => new Set(prev).add(targetId));
+        const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: targetId });
+        if (error) throw error;
+        if (data === "requested") setFollowRequestIds(prev => new Set(prev).add(targetId));
+        else setFollowingIds(prev => new Set(prev).add(targetId));
       }
     } catch {
       toast.error("Failed");
@@ -207,9 +250,9 @@ const Profile = () => {
                     <Settings className="h-4 w-4 mr-2" /> Edit Profile
                   </Button>
                 ) : (
-                  <Button onClick={handleFollow} variant={isFollowing ? "outline" : "default"}
-                    className={!isFollowing ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
-                    {isFollowing ? "Following" : "Follow"}
+                  <Button onClick={handleFollow} variant={isFollowing || followRequested ? "outline" : "default"}
+                    className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
+                    {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
                   </Button>
                 )}
               </div>
@@ -245,9 +288,9 @@ const Profile = () => {
                     </Avatar>
                   </Link>
                   <span className="text-[10px] text-muted-foreground truncate max-w-[70px]">{s.username}</span>
-                  <Button size="sm" variant={followingIds.has(s.id) ? "outline" : "default"}
+                  <Button size="sm" variant={followingIds.has(s.id) || followRequestIds.has(s.id) ? "outline" : "default"}
                     className="h-7 text-[10px] px-3" onClick={() => handleFollowSuggested(s.id)}>
-                    {followingIds.has(s.id) ? "Following" : "Follow"}
+                    {followingIds.has(s.id) ? "Following" : followRequestIds.has(s.id) ? "Requested" : "Follow"}
                   </Button>
                 </div>
               ))}
@@ -265,11 +308,11 @@ const Profile = () => {
               <Card key={post.id} className="aspect-square overflow-hidden cursor-pointer hover:opacity-90 transition-opacity relative group">
                 {post.media_type === "video" && post.video_url ? (
                   <div className="relative w-full h-full">
-                    <video src={post.video_url} className="w-full h-full object-cover" muted />
+                    <ProtectedVideo src={post.video_url} bucket="posts" className="w-full h-full object-cover" muted />
                     <Play className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />
                   </div>
                 ) : (
-                  <img src={post.image_url} alt="Post" className="w-full h-full object-cover" />
+                  <ProtectedImage src={post.image_url} bucket="posts" alt="Post" className="w-full h-full object-cover" />
                 )}
                 {isOwnProfile && (
                   <button onClick={() => handleDeletePost(post.id)}
@@ -282,7 +325,11 @@ const Profile = () => {
           </div>
 
           {posts.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">No posts yet</div>
+            <div className="text-center py-12 text-muted-foreground">
+              {profile.is_private && !isOwnProfile && !isFollowing
+                ? "This account is private. Follow to see their photos and videos."
+                : "No posts yet"}
+            </div>
           )}
         </div>
       </main>

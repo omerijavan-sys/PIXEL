@@ -211,6 +211,25 @@ export type Database = {
           },
         ]
       }
+      follow_requests: {
+        Row: {
+          created_at: string
+          requester_id: string
+          target_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          requester_id: string
+          target_id: string
+        }
+        Update: {
+          created_at?: string
+          requester_id?: string
+          target_id?: string
+        }
+        Relationships: []
+      }
       group_messages: {
         Row: {
           content: string
@@ -577,6 +596,8 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          is_private: boolean
+          show_activity: boolean
           updated_at: string
           username: string
           website: string | null
@@ -588,6 +609,8 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id: string
+          is_private?: boolean
+          show_activity?: boolean
           updated_at?: string
           username: string
           website?: string | null
@@ -598,9 +621,83 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          is_private?: boolean
+          show_activity?: boolean
           updated_at?: string
           username?: string
           website?: string | null
+        }
+        Relationships: []
+      }
+      saved_posts: {
+        Row: {
+          created_at: string
+          post_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      blocked_users: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      content_reports: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          post_id: string | null
+          reason: string
+          reporter_id: string
+          status: string
+          target_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: string
+          id?: string
+          post_id?: string | null
+          reason: string
+          reporter_id: string
+          status?: string
+          target_user_id: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          post_id?: string | null
+          reason?: string
+          reporter_id?: string
+          status?: string
+          target_user_id?: string
         }
         Relationships: []
       }
@@ -710,6 +807,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+    block_user: {
+      Args: { p_target_id: string }
+      Returns: undefined
+    }
+    can_view_profile: {
+      Args: { _profile_id: string }
+      Returns: boolean
+    }
       cleanup_expired_stories: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -731,9 +836,25 @@ export type Database = {
         Args: { p_stream_id: string }
         Returns: undefined
       }
+      request_to_follow: {
+        Args: { p_target_id: string }
+        Returns: string
+      }
+      respond_to_follow_request: {
+        Args: { p_accept: boolean; p_requester_id: string }
+        Returns: undefined
+      }
       transfer_funds: {
         Args: { _amount: number; _to_user: string }
         Returns: undefined
+      }
+      unblock_user: {
+        Args: { p_target_id: string }
+        Returns: undefined
+      }
+      users_block_each_other: {
+        Args: { _first: string; _second: string }
+        Returns: boolean
       }
     }
     Enums: {

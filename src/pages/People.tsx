@@ -15,6 +15,7 @@ const People = () => {
   const { user } = useAuth();
   const [people, setPeople] = useState<any[]>([]);
   const [following, setFollowing] = useState<Set<string>>(new Set());
+  const [requested, setRequested] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
 
@@ -23,7 +24,7 @@ const People = () => {
       try {
         let profilesQuery = supabase
           .from("profiles")
-          .select("id, username, avatar_url, full_name, bio");
+          .select("id, username, avatar_url, full_name, bio, is_private");
         if (user) profilesQuery = profilesQuery.neq("id", user.id);
         const { data: profiles } = await profilesQuery.limit(50);
         setPeople(profiles || []);
@@ -34,6 +35,12 @@ const People = () => {
             .select("following_id")
             .eq("follower_id", user.id);
           setFollowing(new Set((follows || []).map((f: any) => f.following_id)));
+          const { data: requests, error: requestsError } = await supabase
+            .from("follow_requests")
+            .select("target_id")
+            .eq("requester_id", user.id);
+          if (requestsError) throw requestsError;
+          setRequested(new Set((requests || []).map((request) => request.target_id)));
         }
       } catch (e) {
         console.error(e);
@@ -47,16 +54,20 @@ const People = () => {
   const toggleFollow = async (id: string) => {
     if (!user) return toast.error("Sign in to follow");
     const isFollowing = following.has(id);
-    const next = new Set(following);
-    if (isFollowing) {
-      next.delete(id);
-      setFollowing(next);
-      await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", id);
-    } else {
-      next.add(id);
-      setFollowing(next);
-      await supabase.from("follows").insert({ follower_id: user.id, following_id: id });
+    const isRequested = requested.has(id);
+    if (isFollowing || isRequested) {
+      const { error } = isFollowing
+        ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", id)
+        : await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", id);
+      if (error) return toast.error("Could not update follow status.");
+      if (isFollowing) setFollowing((current) => new Set([...current].filter((target) => target !== id)));
+      else setRequested((current) => new Set([...current].filter((target) => target !== id)));
+      return;
     }
+    const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: id });
+    if (error) return toast.error(error.message);
+    if (data === "requested") setRequested((current) => new Set(current).add(id));
+    else setFollowing((current) => new Set(current).add(id));
   };
 
   return (
@@ -103,6 +114,7 @@ const People = () => {
               })
               .map((p) => {
               const isFollowing = following.has(p.id);
+              const isRequested = requested.has(p.id);
               return (
                 <Card key={p.id} className="p-3 flex items-center gap-3">
                   <Link to={`/profile/${p.id}`} className="flex items-center gap-3 flex-1 min-w-0">
@@ -118,11 +130,11 @@ const People = () => {
                   </Link>
                   <Button
                     size="sm"
-                    variant={isFollowing ? "outline" : "default"}
+                    variant={isFollowing || isRequested ? "outline" : "default"}
                     onClick={() => toggleFollow(p.id)}
-                    className={!isFollowing ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
+                    className={!isFollowing && !isRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
                   >
-                    {isFollowing ? <><Check className="h-4 w-4 mr-1" /> Following</> : <><UserPlus className="h-4 w-4 mr-1" /> Follow</>}
+                    {isFollowing ? <><Check className="h-4 w-4 mr-1" /> Following</> : isRequested ? "Requested" : <><UserPlus className="h-4 w-4 mr-1" /> Follow</>}
                   </Button>
                 </Card>
               );

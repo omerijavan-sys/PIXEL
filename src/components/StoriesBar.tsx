@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ProtectedImage } from "@/components/ProtectedMedia";
 
 interface Story {
   id: string;
@@ -114,7 +115,7 @@ export const StoriesBar = () => {
         <DialogContent className="max-w-sm p-0 overflow-hidden bg-black border-none">
           {viewingStory && (
             <div className="relative">
-              <img src={viewingStory.image_url} alt="Story" className="w-full max-h-[80vh] object-contain" />
+              <ProtectedImage src={viewingStory.image_url} bucket="posts" alt="Story" className="w-full max-h-[80vh] object-contain" />
               <div className="absolute top-4 left-4 flex items-center gap-2">
                 <Avatar className="h-8 w-8">
                   <AvatarImage src={(viewingStory.profiles as any)?.avatar_url || undefined} />

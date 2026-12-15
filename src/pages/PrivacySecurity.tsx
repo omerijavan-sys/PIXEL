@@ -1,75 +1,274 @@
-import { Header } from "@/components/Header";
-import { BottomNav } from "@/components/BottomNav";
-import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Lock, Eye, EyeOff, Shield } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Shield, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
+import { BottomNav } from "@/components/BottomNav";
+import { Header } from "@/components/Header";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
+
+type AccountSettings = { is_private: boolean; show_activity: boolean };
+type UserSummary = { id: string; username: string; avatar_url: string | null };
+type FollowRequest = { requester_id: string; profile: UserSummary | null };
+type BlockedAccount = { blocked_id: string; profile: UserSummary | null };
+type TotpEnrollment = { id: string; totp: { qr_code: string; secret: string } };
 
 const PrivacySecurity = () => {
   const navigate = useNavigate();
-  const [privateAccount, setPrivateAccount] = useState(false);
-  const [showActivity, setShowActivity] = useState(true);
-  const [twoFactor, setTwoFactor] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const [settings, setSettings] = useState<AccountSettings>({ is_private: false, show_activity: true });
+  const [loading, setLoading] = useState(true);
+  const [savingPreference, setSavingPreference] = useState(false);
+  const [requests, setRequests] = useState<FollowRequest[]>([]);
+  const [blockedAccounts, setBlockedAccounts] = useState<BlockedAccount[]>([]);
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [enrollment, setEnrollment] = useState<TotpEnrollment | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [mfaLoading, setMfaLoading] = useState(false);
+
+  const loadAccountSettings = useCallback(async () => {
+    if (!user) return;
+    const [{ data: profile, error: profileError }, { data: factorData, error: factorError }] = await Promise.all([
+      supabase.from("profiles").select("is_private, show_activity").eq("id", user.id).single(),
+      supabase.auth.mfa.listFactors(),
+    ]);
+    if (profileError) throw profileError;
+    if (factorError) throw factorError;
+    setSettings({ is_private: profile.is_private, show_activity: profile.show_activity });
+    const verifiedFactor = factorData.totp.find((factor) => factor.status === "verified");
+    setFactorId(verifiedFactor?.id ?? null);
+  }, [user]);
+
+  const loadSocialSettings = useCallback(async () => {
+    if (!user) return;
+    const [{ data: followRows, error: followError }, { data: blockRows, error: blockError }] = await Promise.all([
+      supabase.from("follow_requests").select("requester_id").eq("target_id", user.id),
+      supabase.from("blocked_users").select("blocked_id").eq("blocker_id", user.id),
+    ]);
+    if (followError) throw followError;
+    if (blockError) throw blockError;
+    const requesterIds = (followRows ?? []).map((row) => row.requester_id);
+    const blockedIds = (blockRows ?? []).map((row) => row.blocked_id);
+    const profileIds = [...new Set([...requesterIds, ...blockedIds])];
+    const { data: profileRows, error: profilesError } = profileIds.length
+      ? await supabase.from("profiles").select("id, username, avatar_url").in("id", profileIds)
+      : { data: [], error: null };
+    if (profilesError) throw profilesError;
+    const profileMap = new Map((profileRows ?? []).map((profile) => [profile.id, profile]));
+    setRequests(requesterIds.map((requester_id) => ({ requester_id, profile: profileMap.get(requester_id) ?? null })));
+    setBlockedAccounts(blockedIds.map((blocked_id) => ({ blocked_id, profile: profileMap.get(blocked_id) ?? null })));
+  }, [user]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      navigate("/auth");
+      return;
+    }
+    let active = true;
+    void Promise.all([loadAccountSettings(), loadSocialSettings()])
+      .catch((error: unknown) => {
+        console.error("[privacy-settings] Could not load settings", error);
+        if (active) toast.error("Could not load privacy settings.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [authLoading, user, navigate, loadAccountSettings, loadSocialSettings]);
+
+  const updatePreference = async (field: keyof AccountSettings, value: boolean) => {
+    if (!user || savingPreference) return;
+    const previous = settings;
+    setSettings((current) => ({ ...current, [field]: value }));
+    setSavingPreference(true);
+    const { error } = await supabase.from("profiles").update({ [field]: value }).eq("id", user.id);
+    setSavingPreference(false);
+    if (error) {
+      setSettings(previous);
+      console.error("[privacy-settings] Could not save preference", error);
+      toast.error("Could not save this setting.");
+      return;
+    }
+    toast.success(field === "is_private"
+      ? value ? "Your account is now private" : "Your account is now public"
+      : value ? "Activity status is visible" : "Activity status is hidden");
+  };
+
+  const respondToRequest = async (requesterId: string, accept: boolean) => {
+    const { error } = await supabase.rpc("respond_to_follow_request", {
+      p_requester_id: requesterId,
+      p_accept: accept,
+    });
+    if (error) {
+      console.error("[privacy-settings] Could not respond to follow request", error);
+      toast.error("Could not update follow request.");
+      return;
+    }
+    setRequests((current) => current.filter((request) => request.requester_id !== requesterId));
+    toast.success(accept ? "Follow request approved" : "Follow request declined");
+  };
+
+  const unblock = async (targetId: string) => {
+    const { error } = await supabase.rpc("unblock_user", { p_target_id: targetId });
+    if (error) {
+      console.error("[privacy-settings] Could not unblock account", error);
+      toast.error("Could not unblock this account.");
+      return;
+    }
+    setBlockedAccounts((current) => current.filter((account) => account.blocked_id !== targetId));
+    toast.success("Account unblocked");
+  };
+
+  const beginMfaSetup = async () => {
+    setMfaLoading(true);
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "PIXEL authenticator",
+      });
+      if (error) throw error;
+      setEnrollment(data);
+    } catch (error) {
+      console.error("[privacy-settings] Could not enroll authenticator", error);
+      toast.error(error instanceof Error ? error.message : "Could not start two-factor setup.");
+    } finally {
+      setMfaLoading(false);
+    }
+  };
+
+  const verifyMfa = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!enrollment || verificationCode.trim().length < 6 || mfaLoading) return;
+    setMfaLoading(true);
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: enrollment.id });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: enrollment.id,
+        challengeId: challenge.id,
+        code: verificationCode.trim(),
+      });
+      if (verifyError) throw verifyError;
+      setFactorId(enrollment.id);
+      setEnrollment(null);
+      setVerificationCode("");
+      toast.success("Two-factor authentication enabled");
+    } catch (error) {
+      console.error("[privacy-settings] Could not verify authenticator", error);
+      toast.error(error instanceof Error ? error.message : "The code could not be verified.");
+    } finally {
+      setMfaLoading(false);
+    }
+  };
+
+  const disableMfa = async () => {
+    if (!factorId || mfaLoading) return;
+    setMfaLoading(true);
+    const { error } = await supabase.auth.mfa.unenroll({ factorId });
+    setMfaLoading(false);
+    if (error) {
+      console.error("[privacy-settings] Could not disable authenticator", error);
+      toast.error(error.message);
+      return;
+    }
+    setFactorId(null);
+    toast.success("Two-factor authentication disabled");
+  };
+
+  if (authLoading || loading) {
+    return <div className="flex min-h-screen items-center justify-center"><span className="animate-spin">⏳</span></div>;
+  }
 
   return (
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
-      <main className="container mx-auto px-4 py-6 max-w-lg">
-        <div className="flex items-center gap-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/settings")}>
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
+      <main className="container mx-auto max-w-lg px-4 py-6">
+        <div className="mb-6 flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate("/settings")}><ArrowLeft className="h-5 w-5" /></Button>
           <h1 className="text-2xl font-bold">Privacy & Security</h1>
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase">Privacy</h2>
-          <Card>
-            <CardContent className="p-4 space-y-5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Lock className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm font-medium">Private Account</p>
-                    <p className="text-xs text-muted-foreground">Only approved followers can see your posts</p>
-                  </div>
-                </div>
-                <Switch checked={privateAccount} onCheckedChange={(v) => { setPrivateAccount(v); toast.success(v ? "Account set to private" : "Account set to public"); }} />
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Privacy</h2>
+          <Card><CardContent className="space-y-5 p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Lock className="h-5 w-5 text-muted-foreground" />
+                <div><p className="text-sm font-medium">Private account</p><p className="text-xs text-muted-foreground">New followers need your approval to see your posts</p></div>
               </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {showActivity ? <Eye className="h-5 w-5 text-muted-foreground" /> : <EyeOff className="h-5 w-5 text-muted-foreground" />}
-                  <div>
-                    <p className="text-sm font-medium">Activity Status</p>
-                    <p className="text-xs text-muted-foreground">Show when you're online</p>
-                  </div>
-                </div>
-                <Switch checked={showActivity} onCheckedChange={(v) => { setShowActivity(v); toast.success(v ? "Activity visible" : "Activity hidden"); }} />
+              <Switch checked={settings.is_private} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("is_private", value)} />
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                {settings.show_activity ? <Eye className="h-5 w-5 text-muted-foreground" /> : <EyeOff className="h-5 w-5 text-muted-foreground" />}
+                <div><p className="text-sm font-medium">Activity status</p><p className="text-xs text-muted-foreground">Allow followers to see when you’re active</p></div>
               </div>
-            </CardContent>
-          </Card>
+              <Switch checked={settings.show_activity} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("show_activity", value)} />
+            </div>
+          </CardContent></Card>
 
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase mt-6">Security</h2>
-          <Card>
-            <CardContent className="p-4 space-y-5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Shield className="h-5 w-5 text-muted-foreground" />
-                  <div>
-                    <p className="text-sm font-medium">Two-Factor Authentication</p>
-                    <p className="text-xs text-muted-foreground">Extra security for your account</p>
+          {settings.is_private && (
+            <Card><CardContent className="p-4">
+              <h3 className="mb-3 flex items-center gap-2 font-semibold"><UserCheck className="h-4 w-4" /> Follow requests</h3>
+              {requests.length ? <div className="space-y-3">
+                {requests.map(({ requester_id, profile }) => (
+                  <div key={requester_id} className="flex items-center gap-3">
+                    <Avatar className="h-9 w-9"><AvatarImage src={profile?.avatar_url ?? undefined} /><AvatarFallback>{profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? "PIXEL user"}</span>
+                    <Button size="sm" onClick={() => void respondToRequest(requester_id, true)}>Approve</Button>
+                    <Button size="sm" variant="outline" onClick={() => void respondToRequest(requester_id, false)}>Decline</Button>
                   </div>
+                ))}
+              </div> : <p className="text-sm text-muted-foreground">No pending requests.</p>}
+            </CardContent></Card>
+          )}
+
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Blocked accounts</h2>
+          <Card><CardContent className="p-4">
+            {blockedAccounts.length ? <div className="space-y-3">
+              {blockedAccounts.map(({ blocked_id, profile }) => (
+                <div key={blocked_id} className="flex items-center gap-3">
+                  <Avatar className="h-9 w-9"><AvatarImage src={profile?.avatar_url ?? undefined} /><AvatarFallback>{profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? "PIXEL user"}</span>
+                  <Button size="sm" variant="outline" onClick={() => void unblock(blocked_id)}>Unblock</Button>
                 </div>
-                <Switch checked={twoFactor} onCheckedChange={(v) => { setTwoFactor(v); toast.success(v ? "2FA enabled" : "2FA disabled"); }} />
-              </div>
-              <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>
-                Change Password
+              ))}
+            </div> : <p className="text-sm text-muted-foreground">You haven’t blocked anyone.</p>}
+          </CardContent></Card>
+
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Security</h2>
+          <Card><CardContent className="space-y-4 p-4">
+            <div className="flex items-center gap-3">
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              <div><p className="text-sm font-medium">Two-factor authentication</p><p className="text-xs text-muted-foreground">Use an authenticator app to protect your account</p></div>
+            </div>
+            {factorId ? (
+              <Button variant="outline" className="w-full" disabled={mfaLoading} onClick={() => void disableMfa()}>
+                {mfaLoading ? "Working…" : "Turn off two-factor authentication"}
               </Button>
-            </CardContent>
-          </Card>
+            ) : enrollment ? (
+              <form onSubmit={verifyMfa} className="space-y-3">
+                <img src={enrollment.totp.qr_code} alt="Scan this QR code with your authenticator app" className="mx-auto max-h-48 rounded bg-white p-2" />
+                <p className="break-all text-center text-xs text-muted-foreground">Manual key: {enrollment.totp.secret}</p>
+                <Input value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit authenticator code" aria-label="Authenticator code" />
+                <Button className="w-full" type="submit" disabled={mfaLoading || verificationCode.trim().length < 6}>{mfaLoading ? "Verifying…" : "Verify and enable"}</Button>
+                <Button className="w-full" type="button" variant="ghost" onClick={() => setEnrollment(null)}>Cancel setup</Button>
+              </form>
+            ) : (
+              <Button variant="outline" className="w-full" disabled={mfaLoading} onClick={() => void beginMfaSetup()}>
+                <KeyRound className="mr-2 h-4 w-4" /> {mfaLoading ? "Starting setup…" : "Set up authenticator"}
+              </Button>
+            )}
+            <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>Change password</Button>
+          </CardContent></Card>
+          <div className="flex items-start gap-2 rounded-lg border p-3 text-xs text-muted-foreground">
+            <UserX className="mt-0.5 h-4 w-4 shrink-0" />
+            Blocking removes both follow relationships and any pending follow requests. A blocked account cannot see your posts or interact with you.
+          </div>
         </div>
       </main>
       <BottomNav />

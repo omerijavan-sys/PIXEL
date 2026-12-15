@@ -4,7 +4,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -23,6 +23,7 @@ const Settings = () => {
     { icon: Bell, label: "Notifications", onClick: () => navigate("/notifications") },
     { icon: Palette, label: "Appearance", onClick: () => navigate("/settings/appearance") },
     { icon: Shield, label: "Privacy & Security", onClick: () => navigate("/settings/privacy") },
+    { icon: Bookmark, label: "Saved Posts", onClick: () => navigate("/saved") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },
     { icon: Download, label: "Download APK", onClick: () => toast.info("APK download will be available soon. Check back later!") },
     { icon: Info, label: "About PIXEL", onClick: () => toast.info("PIXEL v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },

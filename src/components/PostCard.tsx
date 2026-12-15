@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2 } from "lucide-react";
+import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,11 @@ import { Link } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import { useVideoOutro } from "@/components/VideoOutro";
 import { useGlobalMute } from "@/hooks/useGlobalMute";
+import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface PostCardProps {
   post: {
@@ -25,7 +30,7 @@ interface PostCardProps {
       username: string;
       avatar_url: string;
     };
-    likes: any[];
+    likes: { user_id: string }[];
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
@@ -44,7 +49,25 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showComments, setShowComments] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savingPost, setSavingPost] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reporting, setReporting] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: savedPostIds = [] } = useQuery({
+    queryKey: ["saved-post-ids", user?.id],
+    enabled: !!user && !isGuest,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("saved_posts").select("post_id").eq("user_id", user!.id);
+      if (error) throw error;
+      return data.map(({ post_id }) => post_id);
+    },
+  });
+  const saved = savedPostIds.includes(post.id);
+  const { url: securedImageUrl } = useStorageObjectUrl(post.image_url, "posts");
+  const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts");
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   useEffect(() => {
@@ -62,7 +85,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     );
     observer.observe(video);
     return () => observer.disconnect();
-  }, [post.video_url]);
+  }, [securedVideoUrl]);
 
 
   const handleLike = async () => {
@@ -91,15 +114,17 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         setLikeCount((prev) => prev + 1);
       }
       onLikeChange?.();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      console.error("[post-card] Could not update like", error);
       toast.error("Failed to update like");
     } finally {
       setLoading(false);
     }
   };
 
-  const isVideo = post.media_type === "video" && post.video_url;
+  const isVideo = post.media_type === "video" && securedVideoUrl;
   const isOwnPost = user?.id === post.profiles.id;
+  if (blocked) return null;
 
   const handleDelete = async () => {
     if (!user || !isOwnPost) return;
@@ -122,8 +147,8 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         await navigator.share({ title: `Post by ${post.profiles.username}`, text: post.caption || "", url });
         return;
       }
-    } catch (e: any) {
-      if (e?.name === "AbortError") return;
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === "AbortError") return;
     }
     try {
       await navigator.clipboard.writeText(url);
@@ -133,9 +158,66 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     }
   };
 
-  const handleSave = () => {
-    setSaved(!saved);
-    toast.success(saved ? "Removed from saved" : "Post saved!");
+  const handleSave = async () => {
+    if (!user || isGuest) {
+      toast.info("Sign in to save posts");
+      return;
+    }
+    if (savingPost) return;
+    setSavingPost(true);
+    const result = saved
+      ? await supabase.from("saved_posts").delete().eq("user_id", user.id).eq("post_id", post.id)
+      : await supabase.from("saved_posts").insert({ user_id: user.id, post_id: post.id });
+    setSavingPost(false);
+    if (result.error) {
+      console.error("[post-card] Could not update saved status", result.error);
+      toast.error("Could not update saved posts.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["saved-post-ids", user.id] });
+    toast.success(saved ? "Removed from saved" : "Post saved");
+  };
+
+  const handleReport = async () => {
+    if (!user || isGuest) {
+      toast.info("Sign in to report posts");
+      return;
+    }
+    if (!reportReason || reporting) return;
+    setReporting(true);
+    const { error } = await supabase.from("content_reports").insert({
+      reporter_id: user.id,
+      target_user_id: post.profiles.id,
+      post_id: post.id,
+      reason: reportReason,
+      details: reportDetails.trim(),
+    });
+    setReporting(false);
+    if (error) {
+      console.error("[post-card] Could not submit report", error);
+      toast.error("Could not submit report.");
+      return;
+    }
+    setReportOpen(false);
+    setReportReason("");
+    setReportDetails("");
+    toast.success("Report submitted for review.");
+  };
+
+  const handleBlock = async () => {
+    if (!user || isGuest) {
+      toast.info("Sign in to block accounts");
+      return;
+    }
+    if (!window.confirm(`Block @${post.profiles.username}? You won't see each other's posts or be able to follow one another.`)) return;
+    const { error } = await supabase.rpc("block_user", { p_target_id: post.profiles.id });
+    if (error) {
+      console.error("[post-card] Could not block account", error);
+      toast.error("Could not block this account.");
+      return;
+    }
+    setBlocked(true);
+    toast.success(`@${post.profiles.username} blocked`);
   };
 
   const handleCopyLink = async () => {
@@ -169,9 +251,14 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                 <Copy className="h-4 w-4" /> Copy Link
               </button>
               {!isOwnPost && (
-                <button onClick={() => { toast.info("Post reported"); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
-                  <Flag className="h-4 w-4" /> Report
-                </button>
+                <>
+                  <button onClick={() => { setReportOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
+                    <Flag className="h-4 w-4" /> Report
+                  </button>
+                  <button onClick={() => { setShowMenu(false); void handleBlock(); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
+                    <Ban className="h-4 w-4" /> Block @{post.profiles.username}
+                  </button>
+                </>
               )}
               {isOwnPost && (
                 <button onClick={handleDelete} className="w-full px-4 py-2.5 text-sm hover:bg-destructive/10 flex items-center gap-2 text-destructive">
@@ -192,7 +279,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           )}
           <video
             ref={videoRef}
-            src={post.video_url}
+            src={securedVideoUrl ?? undefined}
             className="w-full aspect-[4/5] object-cover"
             muted={muted}
             playsInline
@@ -222,7 +309,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </div>
           )}
           <img
-            src={post.image_url}
+            src={securedImageUrl ?? undefined}
             alt="Post"
             loading="lazy"
             onLoad={() => setImageLoading(false)}
@@ -244,7 +331,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               <Send className="h-6 w-6" />
             </Button>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleSave}>
+          <Button variant="ghost" size="icon" onClick={() => void handleSave()} disabled={savingPost} aria-label={saved ? "Remove saved post" : "Save post"}>
             {saved ? <BookmarkCheck className="h-6 w-6 text-primary" /> : <Bookmark className="h-6 w-6" />}
           </Button>
         </div>
@@ -264,6 +351,29 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
       </div>
 
       <CommentsSection postId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} />
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <Select value={reportReason} onValueChange={setReportReason}>
+              <SelectTrigger aria-label="Report reason"><SelectValue placeholder="Choose a reason" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="spam">Spam</SelectItem>
+                <SelectItem value="harassment">Harassment or bullying</SelectItem>
+                <SelectItem value="hate">Hate speech</SelectItem>
+                <SelectItem value="nudity">Nudity or sexual content</SelectItem>
+                <SelectItem value="violence">Violence or dangerous content</SelectItem>
+                <SelectItem value="scam">Scam or fraud</SelectItem>
+                <SelectItem value="other">Something else</SelectItem>
+              </SelectContent>
+            </Select>
+            <Textarea value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={1000} placeholder="Optional details for the review team" />
+            <Button className="w-full" disabled={!reportReason || reporting} onClick={() => void handleReport()}>
+              {reporting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit report"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };

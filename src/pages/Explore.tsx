@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 
 const TAGS = ["Trending", "Music", "Sports", "Travel", "Food", "Art", "Tech", "Fashion"];
 
@@ -173,12 +174,13 @@ const Explore = () => {
                   >
                     {post.media_type === "video" && post.video_url ? (
                       <>
-                        <video src={post.video_url} className="w-full h-full object-cover" muted />
+                        <ProtectedVideo src={post.video_url} className="w-full h-full object-cover" muted />
                         <Video className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />
                       </>
                     ) : (
-                      <img
+                      <ProtectedImage
                         src={post.image_url}
+                        bucket="posts"
                         alt={post.caption || "Post"}
                         loading="lazy"
                         className="w-full h-full object-cover transition-transform group-hover:scale-105"

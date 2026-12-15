@@ -12,6 +12,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
+import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 interface Message {
   id: string;
@@ -110,20 +111,24 @@ const CallOverlay = ({
 const MessageContent = ({ content, own }: { content: string; own: boolean }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
+  const mediaUrl = content.startsWith("[image]") || content.startsWith("[video]")
+    ? content.slice(7)
+    : content.startsWith("[voice]")
+      ? content.slice(7).split("|")[0]
+      : null;
+  const { url: securedMediaUrl } = useStorageObjectUrl(mediaUrl, "posts");
 
   if (content.startsWith("[image]")) {
-    const url = content.slice(7);
-    return <img src={url} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;
+    return <img src={securedMediaUrl ?? undefined} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;
   }
   if (content.startsWith("[video]")) {
-    const url = content.slice(7);
     return (
-      <video src={url} controls playsInline preload="metadata" className="rounded-xl max-w-full max-h-80" />
+      <video src={securedMediaUrl ?? undefined} controls playsInline preload="metadata" className="rounded-xl max-w-full max-h-80" />
     );
   }
   if (content.startsWith("[voice]")) {
     const rest = content.slice(7);
-    const [url, durStr] = rest.split("|");
+    const [, durStr] = rest.split("|");
     const duration = parseInt(durStr || "0", 10);
     const toggle = () => {
       const a = audioRef.current;
@@ -143,7 +148,7 @@ const MessageContent = ({ content, own }: { content: string; own: boolean }) => 
           <div className="h-1 rounded-full bg-current opacity-30" />
           <p className="text-[11px] opacity-70 mt-1">Voice • {duration}s</p>
         </div>
-        <audio ref={audioRef} src={url} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="metadata" />
+        <audio ref={audioRef} src={securedMediaUrl ?? undefined} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="metadata" />
       </div>
     );
   }

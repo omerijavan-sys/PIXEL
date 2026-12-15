@@ -33,6 +33,8 @@ import Sports from "./pages/Sports";
 import Camera from "./pages/Camera";
 import About from "./pages/About";
 import Live from "./pages/Live";
+import SavedPosts from "./pages/SavedPosts";
+import AdminReports from "./pages/AdminReports";
 import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
@@ -77,6 +79,8 @@ const App = () => (
               <Route path="/camera" element={<Camera />} />
               <Route path="/people" element={<People />} />
               <Route path="/live" element={<Live />} />
+              <Route path="/saved" element={<SavedPosts />} />
+              <Route path="/admin/reports" element={<AdminReports />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

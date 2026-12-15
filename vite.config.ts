@@ -7,7 +7,7 @@ import { renderPrivateHtml, renderPublicHtml } from "./src/lib/public-html";
 
 function publicSeoHtml(basePath: string): Plugin {
   return {
-    name: "primegram-public-seo",
+    name: "pixel-public-seo",
     enforce: "post",
     transformIndexHtml: {
       order: "post",
@@ -40,7 +40,7 @@ function publicSeoHtml(basePath: string): Plugin {
         fileName: "404.html",
         source: renderPrivateHtml(shell).replace(
           '<div id="root"></div>',
-          `<div id="root"><main><h1>404 — Page not found</h1><a href="${basePath}">Return to Primegram Extreme</a></main></div>`,
+          `<div id="root"><main><h1>404 — Page not found</h1><a href="${basePath}">Return to PIXEL</a></main></div>`,
         ),
       });
     },

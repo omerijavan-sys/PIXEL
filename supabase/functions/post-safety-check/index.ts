@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
         {
           role: "system",
           content:
-            "You are a content moderator for Primegram, a photo sharing app. Flag only clearly harmful content: hate speech, harassment, sexual content, graphic violence, self-harm, illegal activity, or spam/scams. Normal everyday posts are safe. Reply in JSON.",
+            "You are a content moderator for PIXEL, a photo sharing app. Flag only clearly harmful content: hate speech, harassment, sexual content, graphic violence, self-harm, illegal activity, or spam/scams. Normal everyday posts are safe. Reply in JSON.",
         },
         { role: "user", content },
       ],

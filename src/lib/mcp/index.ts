@@ -6,10 +6,10 @@ import listMyNotifications from "./tools/list-my-notifications";
 const projectRef = import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "project-ref-unset";
 
 export default defineMcp({
-  name: "primegram",
-  title: "primegram",
+  name: "pixel",
+  title: "PIXEL",
   version: "0.1.0",
-  instructions: "Tools for Primegram. Read the signed-in user's profile, posts and notifications.",
+  instructions: "Tools for PIXEL. Read the signed-in user's profile, posts and notifications.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated",

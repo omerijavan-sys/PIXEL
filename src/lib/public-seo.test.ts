@@ -25,7 +25,7 @@ describe("public SEO boundaries", () => {
   test("public about HTML is self-canonical and contains only public product copy", () => {
     const about = renderPublicHtml(html, "/about");
     expect(about).toContain('href="https://omerijavan-sys.github.io/PIXEL/about"');
-    expect(about).toContain('content="https://omerijavan-sys.github.io/PIXEL/primegram-share.png"');
+    expect(about).toContain('content="https://omerijavan-sys.github.io/PIXEL/pixel-share.png"');
     expect(about).toContain("Messages and voice notes");
     expect(about).toContain("Music discovery");
     expect(about).toContain('content="index, follow"');
@@ -38,7 +38,7 @@ describe("public SEO boundaries", () => {
   });
   test("schema uses the requested application category and does not invent ratings or authors", () => {
     const schema = publicSchema("/about");
-    expect(schema["@graph"][1]).toMatchObject({ name: "Primegram Extreme", applicationCategory: "SocialNetworkingApplication", operatingSystem: "Web" });
+    expect(schema["@graph"][1]).toMatchObject({ name: "PIXEL", applicationCategory: "SocialNetworkingApplication", operatingSystem: "Web" });
     expect(JSON.stringify(schema)).not.toMatch(/aggregateRating|creator|author|offers/);
   });
   test("Vercel preserves account routes with noindex and returns a real unknown-path 404", () => {

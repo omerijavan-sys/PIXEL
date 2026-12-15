@@ -25,7 +25,7 @@ const Settings = () => {
     { icon: Shield, label: "Privacy & Security", onClick: () => navigate("/settings/privacy") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },
     { icon: Download, label: "Download APK", onClick: () => toast.info("APK download will be available soon. Check back later!") },
-    { icon: Info, label: "About Primegram", onClick: () => toast.info("Primegram v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },
+    { icon: Info, label: "About PIXEL", onClick: () => toast.info("PIXEL v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },
   ];
 
   return (

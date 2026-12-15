@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import primegramLogo from "@/assets/primegram-logo.png";
+import pixelLogo from "@/assets/pixel-logo.png";
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -23,12 +23,12 @@ const Welcome = () => {
     >
       <div className="animate-pulse mb-8">
         <div className="bg-gradient-to-tr from-[hsl(291,64%,42%)] via-[hsl(340,82%,52%)] to-[hsl(25,95%,53%)] p-4 rounded-3xl shadow-2xl">
-          <img src={primegramLogo} alt="Primegram" className="h-16 w-16" width={64} height={64} />
+          <img src={pixelLogo} alt="PIXEL" className="h-16 w-16" width={64} height={64} />
         </div>
       </div>
 
       <h1 className="text-5xl font-extrabold text-white tracking-tight mb-3">
-        Primegram
+        PIXEL
       </h1>
 
       <p className="text-white/70 text-lg mb-4">

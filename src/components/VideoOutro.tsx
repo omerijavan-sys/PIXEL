@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import primegramLogo from "@/assets/primegram-logo.png";
+import pixelLogo from "@/assets/pixel-logo.png";
 
 /**
- * Wraps a <video> element ref and shows a Primegram outro
+ * Wraps a <video> element ref and shows a PIXEL outro
  * (logo + chime) when playback ends. Returns the overlay JSX
  * that should be rendered as an absolutely-positioned sibling.
  */
@@ -48,12 +48,12 @@ export const useVideoOutro = (videoRef: React.RefObject<HTMLVideoElement>) => {
   const overlay = showOutro ? (
     <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md animate-in fade-in duration-300 pointer-events-none">
       <img
-        src={primegramLogo}
-        alt="Primegram"
+        src={pixelLogo}
+        alt="PIXEL"
         className="h-20 w-20 rounded-2xl shadow-2xl animate-pulse"
       />
       <span className="mt-3 text-2xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] bg-clip-text text-transparent">
-        Primegram
+        PIXEL
       </span>
     </div>
   ) : null;

@@ -6,8 +6,8 @@ export function RouteMetadata() {
   const { pathname } = useLocation();
   const publicPath = pathname === "/" || pathname === "/about" ? pathname : undefined;
   const page = publicPath ? publicPages[publicPath] : undefined;
-  const title = page?.title ?? "Primegram Extreme";
-  const description = page?.description ?? "Sign in to access Primegram Extreme's social platform.";
+  const title = page?.title ?? "PIXEL";
+  const description = page?.description ?? "Sign in to access PIXEL's social platform.";
   return (
     <Helmet>
       <title>{title}</title>

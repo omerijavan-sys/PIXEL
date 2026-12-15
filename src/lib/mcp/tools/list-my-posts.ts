@@ -5,7 +5,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "list_my_posts",
   title: "List my posts",
-  description: "List the signed-in user's most recent Primegram posts with captions and media links.",
+  description: "List the signed-in user's most recent PIXEL posts with captions and media links.",
   inputSchema: { limit: z.number().int().min(1).max(50).optional().describe("How many posts to return (default 20).") },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit }, ctx) => {

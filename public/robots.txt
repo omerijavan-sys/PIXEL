@@ -11,7 +11,7 @@ Allow: /PIXEL/about/$
 Allow: /PIXEL/assets/
 Allow: /PIXEL/favicon.png
 Allow: /PIXEL/apple-touch-icon.png
-Allow: /PIXEL/primegram-share.png
+Allow: /PIXEL/pixel-share.png
 Allow: /PIXEL/sitemap.xml
 Disallow: /PIXEL/
 

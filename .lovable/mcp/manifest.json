@@ -11,15 +11,15 @@
   },
   "mcp": {
     "server": {
-      "name": "primegram",
+      "name": "pixel",
       "version": "0.1.0",
-      "title": "primegram"
+      "title": "PIXEL"
     },
     "tools": [
       {
         "name": "get_my_profile",
         "title": "Get my profile",
-        "description": "Return the signed-in user's Primegram profile (username, name, bio, website).",
+        "description": "Return the signed-in user's PIXEL profile (username, name, bio, website).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -36,7 +36,7 @@
       {
         "name": "list_my_posts",
         "title": "List my posts",
-        "description": "List the signed-in user's most recent Primegram posts with captions and media links.",
+        "description": "List the signed-in user's most recent PIXEL posts with captions and media links.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -60,7 +60,7 @@
       {
         "name": "list_my_notifications",
         "title": "List my notifications",
-        "description": "List the signed-in user's recent Primegram notifications, optionally only unread ones.",
+        "description": "List the signed-in user's recent PIXEL notifications, optionally only unread ones.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

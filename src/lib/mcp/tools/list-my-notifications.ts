@@ -5,7 +5,7 @@ import { supabaseForUser } from "../supabase";
 export default defineTool({
   name: "list_my_notifications",
   title: "List my notifications",
-  description: "List the signed-in user's recent Primegram notifications, optionally only unread ones.",
+  description: "List the signed-in user's recent PIXEL notifications, optionally only unread ones.",
   inputSchema: {
     unread_only: z.boolean().optional().describe("Only return unread notifications."),
     limit: z.number().int().min(1).max(50).optional().describe("How many to return (default 20)."),

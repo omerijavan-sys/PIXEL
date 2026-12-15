@@ -81,7 +81,7 @@ export default function OAuthConsent() {
         ) : (
           <>
             <CardHeader>
-              <CardTitle>Connect {clientName} to Primegram</CardTitle>
+              <CardTitle>Connect {clientName} to PIXEL</CardTitle>
               <CardDescription>
                 {clientName} will be able to read your profile, posts and notifications as you.
               </CardDescription>
@@ -92,7 +92,7 @@ export default function OAuthConsent() {
               {scopes.length > 0 && (
                 <ul className="list-disc pl-5 space-y-1">{scopes.map((s) => <li key={s}>{scopeLabel(s)}</li>)}</ul>
               )}
-              <p className="text-muted-foreground">This does not bypass Primegram's permissions.</p>
+              <p className="text-muted-foreground">This does not bypass PIXEL's permissions.</p>
               <div className="flex gap-2">
                 <Button className="flex-1" disabled={busy} onClick={() => decide(true)}>Approve</Button>
                 <Button className="flex-1" variant="outline" disabled={busy} onClick={() => decide(false)}>Cancel connection</Button>

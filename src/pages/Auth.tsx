@@ -11,7 +11,6 @@ import { Logo } from "@/components/Logo";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Shield, KeyRound, Phone, Mail, ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { lovable } from "@/integrations/lovable/index";
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -114,7 +113,7 @@ const Auth = () => {
 
       const { error } = await supabase.auth.verifyOtp(verifyPayload);
       if (error) throw error;
-      toast.success("Account verified! Welcome to Primegram!");
+      toast.success("Account verified! Welcome to PIXEL!");
       navigate(nextPath);
     } catch (error: any) {
       toast.error(error.message);
@@ -165,18 +164,19 @@ const Auth = () => {
   const handleAppleSignIn = async () => {
     setLoading(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("apple", {
-        redirect_uri: nextUrl,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "apple",
+        options: {
+          redirectTo: nextUrl,
+        },
       });
-      if (result.error) {
-        toast.error(result.error.message || "Apple sign-in failed");
-        return;
-      }
-      if (result.redirected) return;
-      toast.success("Welcome back!");
-      navigate(nextPath);
+      if (error) throw error;
     } catch (error: any) {
-      toast.error(error.message);
+      if (error?.message?.toLowerCase().includes("missing oauth secret")) {
+        toast.error("Apple sign-in is not configured in Supabase. Add the Apple Services ID and secret.");
+      } else {
+        toast.error(error.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -299,7 +299,7 @@ const Auth = () => {
         <CardHeader className="space-y-4 text-center">
           <div className="flex justify-center"><Logo /></div>
           <CardTitle className="text-2xl">{isLogin ? "Welcome back" : "Create an account"}</CardTitle>
-          <CardDescription>{isLogin ? "Sign in to continue to Primegram" : "Sign up to start sharing your moments"}</CardDescription>
+          <CardDescription>{isLogin ? "Sign in to continue to PIXEL" : "Sign up to start sharing your moments"}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAuth} className="space-y-4">

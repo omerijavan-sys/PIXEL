@@ -26,7 +26,7 @@ const Index = () => {
         </h1>
         
         <p className="text-xl text-muted-foreground max-w-md mx-auto">
-          Connect with friends and share your life through photos on Primegram
+          Connect with friends and share your life through photos on PIXEL
         </p>
 
         <div className="flex gap-4 justify-center">
@@ -38,7 +38,7 @@ const Index = () => {
             Get Started
           </Button>
         </div>
-        <Button asChild variant="link"><Link to="/about">About Primegram Extreme</Link></Button>
+        <Button asChild variant="link"><Link to="/about">About PIXEL</Link></Button>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -23,6 +23,8 @@ interface SuggestedProfile {
   is_private: boolean;
 }
 
+type FriendStatus = "self" | "none" | "incoming" | "outgoing" | "friends";
+
 const Profile = () => {
   const { userId: userIdParam } = useParams();
   const { user, loading: authLoading } = useAuth();
@@ -34,6 +36,8 @@ const Profile = () => {
   const [following, setFollowing] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followRequested, setFollowRequested] = useState(false);
+  const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
+  const [mutualFriends, setMutualFriends] = useState(0);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -46,6 +50,31 @@ const Profile = () => {
 
   const isOwnProfile = user?.id === userId;
 
+  const loadFriendship = useCallback(async () => {
+    if (!user || !userId) return;
+    if (user.id === userId) {
+      setFriendStatus("self");
+      setMutualFriends(0);
+      return;
+    }
+    const [{ data: status, error: statusError }, { data: mutualCount, error: mutualError }] = await Promise.all([
+      supabase.rpc("get_friend_status", { p_other_user: userId }),
+      supabase.rpc("get_mutual_friend_count", { p_other_user: userId }),
+    ]);
+    if (statusError) {
+      console.error("[profile] Could not load friendship status", statusError);
+      return;
+    }
+    if (mutualError) {
+      console.error("[profile] Could not load mutual friends", mutualError);
+      return;
+    }
+    if (status === "self" || status === "none" || status === "incoming" || status === "outgoing" || status === "friends") {
+      setFriendStatus(status);
+    }
+    setMutualFriends(mutualCount ?? 0);
+  }, [user, userId]);
+
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [authLoading, user, navigate]);
@@ -56,9 +85,10 @@ const Profile = () => {
       fetchPosts();
       fetchFollowStats();
       checkIfFollowing();
+      void loadFriendship();
       if (user) fetchSuggested();
     }
-  }, [userId]);
+  }, [userId, user, loadFriendship]);
 
   const fetchProfile = async () => {
     try {
@@ -114,6 +144,45 @@ const Profile = () => {
       }
     } catch (error) {
       console.error("[profile] Could not load follow status", error);
+    }
+  };
+
+  const handleFriendAction = async (action: "send" | "accept" | "decline" | "cancel" | "remove") => {
+    if (!user || !userId || friendStatus === "self") return;
+    if (action === "remove" && !window.confirm("Remove this friend?")) return;
+    try {
+      if (action === "send") {
+        const { data, error } = await supabase.rpc("send_friend_request", { p_target_id: userId });
+        if (error) throw error;
+        if (data === "incoming") {
+          setFriendStatus("incoming");
+          toast.info("They already sent you a request. Accept it to become friends.");
+          return;
+        }
+        setFriendStatus(data === "friends" ? "friends" : "outgoing");
+        toast.success(data === "friends" ? "You are already friends." : "Friend request sent.");
+      } else if (action === "accept" || action === "decline") {
+        const { error } = await supabase.rpc("respond_to_friend_request", {
+          p_sender_id: userId,
+          p_accept: action === "accept",
+        });
+        if (error) throw error;
+        toast.success(action === "accept" ? "Friend request accepted." : "Friend request declined.");
+        await loadFriendship();
+      } else if (action === "cancel") {
+        const { error } = await supabase.rpc("cancel_friend_request", { p_target_id: userId });
+        if (error) throw error;
+        setFriendStatus("none");
+      } else {
+        const { error } = await supabase.rpc("remove_friend", { p_target_id: userId });
+        if (error) throw error;
+        setFriendStatus("none");
+        setMutualFriends(0);
+        toast.success("Friend removed.");
+      }
+    } catch (error) {
+      console.error("[profile] Could not update friendship", error);
+      toast.error("Could not update friend status.");
     }
   };
 
@@ -253,10 +322,19 @@ const Profile = () => {
                     <Settings className="h-4 w-4 mr-2" /> Edit Profile
                   </Button>
                 ) : (
-                  <Button onClick={handleFollow} variant={isFollowing || followRequested ? "outline" : "default"}
-                    className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
-                    {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button onClick={handleFollow} variant={isFollowing || followRequested ? "outline" : "default"}
+                      className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
+                      {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
+                    </Button>
+                    {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>Add Friend</Button>}
+                    {friendStatus === "outgoing" && <Button variant="outline" onClick={() => void handleFriendAction("cancel")}>Cancel Request</Button>}
+                    {friendStatus === "incoming" && <>
+                      <Button onClick={() => void handleFriendAction("accept")}>Accept Request</Button>
+                      <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
+                    </>}
+                    {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
+                  </div>
                 )}
               </div>
 
@@ -264,6 +342,7 @@ const Profile = () => {
                 <div><span className="font-semibold">{posts.length}</span> posts</div>
                 <div><span className="font-semibold">{followers}</span> followers</div>
                 <div><span className="font-semibold">{following}</span> following</div>
+                {!isOwnProfile && mutualFriends > 0 && <div><span className="font-semibold">{mutualFriends}</span> mutual friends</div>}
               </div>
 
               {profile.full_name && <p className="font-semibold">{profile.full_name}</p>}

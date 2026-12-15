@@ -30,7 +30,7 @@ function publicSeoHtml(basePath: string): Plugin {
       for (const route of [
         "auth", "home", "profile", "create", "explore", "reels", "reels/dashboard",
         "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
-        "music", "trading", "sports", "camera", "people", "live", "saved", "groups", "verification",
+        "music", "trading", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
         "admin/reports", "reset-password", "landing",
         ".lovable/oauth/consent",
       ]) {

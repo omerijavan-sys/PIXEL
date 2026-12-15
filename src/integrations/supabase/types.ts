@@ -308,6 +308,51 @@ export type Database = {
         }
         Relationships: []
       }
+      friend_requests: {
+        Row: {
+          created_at: string
+          id: string
+          receiver_id: string
+          sender_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          receiver_id: string
+          sender_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          receiver_id?: string
+          sender_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      friendships: {
+        Row: {
+          created_at: string
+          user_high_id: string
+          user_low_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_high_id: string
+          user_low_id: string
+        }
+        Update: {
+          created_at?: string
+          user_high_id?: string
+          user_low_id?: string
+        }
+        Relationships: []
+      }
       group_messages: {
         Row: {
           content: string
@@ -1072,6 +1117,10 @@ export type Database = {
       Args: { p_target_id: string }
       Returns: undefined
     }
+    cancel_friend_request: {
+      Args: { p_target_id: string }
+      Returns: undefined
+    }
     can_view_profile: {
       Args: { _profile_id: string }
       Returns: boolean
@@ -1093,6 +1142,8 @@ export type Database = {
       is_community_group_member: { Args: { p_group_id: string }; Returns: boolean }
       is_community_group_owner: { Args: { p_group_id: string }; Returns: boolean }
       is_community_group_participant: { Args: { p_group_id: string }; Returns: boolean }
+      get_friend_status: { Args: { p_other_user: string }; Returns: string }
+      get_mutual_friend_count: { Args: { p_other_user: string }; Returns: number }
       join_live_stream: {
         Args: { p_stream_id: string }
         Returns: number
@@ -1118,6 +1169,18 @@ export type Database = {
       review_pixel_verification: {
         Args: { p_request_id: string; p_review_note?: string; p_status: string }
         Returns: undefined
+      }
+      respond_to_friend_request: {
+        Args: { p_accept: boolean; p_sender_id: string }
+        Returns: undefined
+      }
+      remove_friend: {
+        Args: { p_target_id: string }
+        Returns: undefined
+      }
+      send_friend_request: {
+        Args: { p_target_id: string }
+        Returns: string
       }
       request_to_follow: {
         Args: { p_target_id: string }

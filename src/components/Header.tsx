@@ -41,6 +41,9 @@ export const Header = () => {
           <Link to="/people" className={`transition-colors hover:text-primary ${isActive("/people") ? "text-primary" : "text-muted-foreground"}`}>
             <Users className="h-6 w-6" />
           </Link>
+          <Link to="/friends" aria-label="Friends" className={`transition-colors hover:text-primary ${isActive("/friends") ? "text-primary" : "text-muted-foreground"}`}>
+            <Users className="h-6 w-6" />
+          </Link>
           <Link to="/groups" aria-label="Groups" className={`transition-colors hover:text-primary ${location.pathname.startsWith("/groups") ? "text-primary" : "text-muted-foreground"}`}>
             <UsersRound className="h-6 w-6" />
           </Link>

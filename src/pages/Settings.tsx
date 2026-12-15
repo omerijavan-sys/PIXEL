@@ -4,7 +4,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -24,6 +24,7 @@ const Settings = () => {
     { icon: Palette, label: "Appearance", onClick: () => navigate("/settings/appearance") },
     { icon: Shield, label: "Privacy & Security", onClick: () => navigate("/settings/privacy") },
     { icon: Bookmark, label: "Saved Posts", onClick: () => navigate("/saved") },
+    { icon: Users, label: "Friends", onClick: () => navigate("/friends") },
     { icon: UsersRound, label: "Community Groups", onClick: () => navigate("/groups") },
     { icon: BadgeCheck, label: "PIXEL Verified", onClick: () => navigate("/verification") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Heart, MessageCircle, Send, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban } from "lucide-react";
+import { Heart, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -46,6 +46,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [muted, setMuted] = useGlobalMute();
   const [videoLoading, setVideoLoading] = useState(true);
   const [imageLoading, setImageLoading] = useState(true);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [commentCount, setCommentCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [showComments, setShowComments] = useState(false);
@@ -65,10 +68,29 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
       return data.map(({ post_id }) => post_id);
     },
   });
+  const { data: initialCommentCount = 0 } = useQuery({
+    queryKey: ["post-comment-count", post.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("comments").select("id", { count: "exact", head: true }).eq("post_id", post.id);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
   const saved = savedPostIds.includes(post.id);
   const { url: securedImageUrl } = useStorageObjectUrl(post.image_url, "posts");
   const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts");
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
+
+  useEffect(() => {
+    setCommentCount(initialCommentCount);
+  }, [initialCommentCount]);
+
+  useEffect(() => {
+    setImageFailed(false);
+    setVideoFailed(false);
+    setImageLoading(true);
+    setVideoLoading(true);
+  }, [post.id, securedImageUrl, securedVideoUrl]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -122,7 +144,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     }
   };
 
-  const isVideo = post.media_type === "video" && securedVideoUrl;
+  const isVideo = post.media_type === "video" && securedVideoUrl && !videoFailed;
   const isOwnPost = user?.id === post.profiles.id;
   if (blocked) return null;
 
@@ -227,23 +249,23 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   };
 
   return (
-    <Card className="overflow-hidden shadow-card hover:shadow-elevated transition-shadow duration-300">
-      <div className="p-4 flex items-center justify-between">
+    <Card className="overflow-hidden border border-white/10 bg-white/[0.04] text-white shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-shadow duration-300 hover:shadow-[0_12px_40px_rgba(0,0,0,0.65)]">
+      <div className="flex items-center justify-between bg-gradient-to-r from-fuchsia-500/15 via-rose-400/10 to-amber-400/10 p-3 sm:p-4">
         <Link to={`/profile/${post.profiles.id}`} className="flex items-center gap-3">
-          <Avatar>
+          <Avatar className="ring-2 ring-fuchsia-400/70 ring-offset-2 ring-offset-[#09090b]">
             <AvatarImage src={post.profiles.avatar_url} />
             <AvatarFallback>
               {post.profiles.username.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <span className="font-semibold">{post.profiles.username}</span>
+          <span className="font-semibold text-white">{post.profiles.username}</span>
         </Link>
         <div className="relative">
           <Button variant="ghost" size="icon" onClick={() => setShowMenu(!showMenu)}>
             <MoreHorizontal className="h-5 w-5" />
           </Button>
           {showMenu && (
-            <div className="absolute right-0 top-full mt-1 glass rounded-lg border border-border shadow-lg z-50 overflow-hidden min-w-[160px]">
+            <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-lg border border-white/10 bg-[#15131a]/95 shadow-lg backdrop-blur-xl">
               <button onClick={handleShare} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                 <Share2 className="h-4 w-4" /> Share
               </button>
@@ -270,23 +292,25 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
       {isVideo ? (
-        <div className="relative bg-black/40">
+        <div className="absolute inset-0">
           {videoLoading && (
-            <div className="absolute inset-0 flex items-center justify-center z-10">
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-900/80">
               <Loader2 className="h-8 w-8 animate-spin text-white/80" />
             </div>
           )}
           <video
             ref={videoRef}
             src={securedVideoUrl ?? undefined}
-            className="w-full aspect-[4/5] object-cover"
+            className="h-full w-full object-cover"
             muted={muted}
             playsInline
             preload="metadata"
             onLoadedData={() => setVideoLoading(false)}
             onWaiting={() => setVideoLoading(true)}
             onPlaying={() => setVideoLoading(false)}
+            onError={() => { setVideoFailed(true); setVideoLoading(false); }}
           />
           {outroOverlay}
           <Button
@@ -301,56 +325,61 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
         </div>
-      ) : (
-        <div className="relative bg-black/20">
+      ) : securedImageUrl && !imageFailed ? (
+        <div className="absolute inset-0">
           {imageLoading && (
-            <div className="absolute inset-0 flex items-center justify-center">
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-900/80">
               <Loader2 className="h-8 w-8 animate-spin text-white/80" />
             </div>
           )}
           <img
-            src={securedImageUrl ?? undefined}
-            alt="Post"
+            src={securedImageUrl}
+            alt={`Post by ${post.profiles.username}`}
             loading="lazy"
             onLoad={() => setImageLoading(false)}
-            className="w-full aspect-[4/5] object-cover"
+            onError={() => { setImageFailed(true); setImageLoading(false); }}
+            className="h-full w-full object-cover"
           />
         </div>
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-zinc-900 via-zinc-950 to-fuchsia-950/30 text-zinc-400">
+          <ImageOff className="h-8 w-8" />
+          <span className="text-sm">Media unavailable</span>
+        </div>
       )}
+      </div>
 
-      <div className="p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={handleLike} disabled={loading} className="group">
-              <Heart className={`h-6 w-6 transition-colors ${liked ? "fill-red-500 text-red-500" : "group-hover:text-muted-foreground"}`} />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => isGuest ? toast.info("Sign in to comment") : setShowComments(!showComments)}>
-              <MessageCircle className="h-6 w-6" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={handleShare}>
-              <Send className="h-6 w-6" />
-            </Button>
-          </div>
-          <Button variant="ghost" size="icon" onClick={() => void handleSave()} disabled={savingPost} aria-label={saved ? "Remove saved post" : "Save post"}>
-            {saved ? <BookmarkCheck className="h-6 w-6 text-primary" /> : <Bookmark className="h-6 w-6" />}
+      <div className="space-y-2 p-3 sm:p-4">
+        <div className="grid grid-cols-4 gap-0.5 sm:gap-1">
+          <Button variant="ghost" size="sm" onClick={handleLike} disabled={loading} aria-label={liked ? "Unlike post" : "Like post"} className="group gap-1 px-0 text-zinc-300 hover:bg-rose-400/10 hover:text-rose-300 sm:gap-2">
+            <Heart className={`h-4 w-4 shrink-0 transition-colors sm:h-5 sm:w-5 ${liked ? "fill-rose-400 text-rose-400" : "group-hover:text-rose-300"}`} /><span className="text-[11px] sm:text-sm">Like</span>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => isGuest ? toast.info("Sign in to comment") : setShowComments(!showComments)} aria-label="Comment on post" className="gap-1 px-0 text-zinc-300 hover:bg-fuchsia-400/10 hover:text-fuchsia-200 sm:gap-2">
+            <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">Comment</span>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleShare} aria-label="Share post" className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
+            <Share2 className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">Share</span>
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void handleSave()} disabled={savingPost} aria-label={saved ? "Remove saved post" : "Save post"} className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
+            {saved ? <BookmarkCheck className="h-4 w-4 shrink-0 text-fuchsia-300 sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />}<span className="text-[11px] sm:text-sm">Bookmark</span>
           </Button>
         </div>
 
-        <div className="space-y-1">
-          <p className="font-semibold text-sm">{likeCount} likes</p>
-          <p className="text-sm">
+        <div className="space-y-1.5 pt-1">
+          <p className="text-xs text-zinc-400"><span className="font-medium text-zinc-200">{likeCount.toLocaleString()} likes</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{commentCount.toLocaleString()} comments</button></p>
+          <p className="text-sm leading-relaxed text-zinc-200">
             <Link to={`/profile/${post.profiles.id}`} className="font-semibold mr-2">
               {post.profiles.username}
             </Link>
             {post.caption}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-zinc-500">
             {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
           </p>
         </div>
       </div>
 
-      <CommentsSection postId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} />
+      <CommentsSection postId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>

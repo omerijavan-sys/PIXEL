@@ -9,7 +9,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/prime-ai-chat`;
 
-export const PrimeAI = () => {
+export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([
@@ -21,6 +21,16 @@ export const PrimeAI = () => {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
+
+  useEffect(() => {
+    const handleOpen = (event: Event) => {
+      const { prompt } = (event as CustomEvent<{ prompt?: string }>).detail ?? {};
+      if (prompt) setInput(prompt);
+      setIsOpen(true);
+    };
+    window.addEventListener("pixel:open-ai", handleOpen);
+    return () => window.removeEventListener("pixel:open-ai", handleOpen);
+  }, []);
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -77,7 +87,9 @@ export const PrimeAI = () => {
                 return [...prev, { role: "assistant", content: assistantSoFar }];
               });
             }
-          } catch {}
+          } catch (error) {
+            console.error("[prime-ai] Could not parse response chunk", error);
+          }
         }
       }
     } catch (e) {
@@ -90,7 +102,7 @@ export const PrimeAI = () => {
   return (
     <>
       {isOpen && (
-        <div className="fixed bottom-44 right-4 z-[60] w-80 h-[28rem] bg-card border border-border rounded-2xl shadow-elevated flex flex-col overflow-hidden">
+        <div className="fixed bottom-20 right-3 z-[60] flex h-[min(28rem,calc(100dvh-6rem))] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111015]/95 shadow-elevated backdrop-blur-xl sm:bottom-24 sm:right-4">
           <div className="flex items-center justify-between p-3 border-b border-border bg-gradient-to-r from-primary to-accent">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5 text-primary-foreground" />
@@ -140,12 +152,15 @@ export const PrimeAI = () => {
         </div>
       )}
 
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-24 right-4 z-[60] h-14 w-14 rounded-full bg-gradient-to-r from-primary to-accent shadow-elevated ring-2 ring-primary/40 animate-pulse flex items-center justify-center hover:scale-105 transition-transform"
-      >
-        <Bot className="h-7 w-7 text-primary-foreground" />
-      </button>
+      {showLauncher && (
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          aria-label="Open Prime AI"
+          className="fixed bottom-24 right-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-primary to-accent shadow-elevated ring-2 ring-primary/40 transition-transform hover:scale-105"
+        >
+          <Bot className="h-7 w-7 text-primary-foreground" />
+        </button>
+      )}
     </>
   );
 };

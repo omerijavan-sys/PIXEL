@@ -9,7 +9,6 @@ import { MusicPlayerProvider } from "@/contexts/MusicPlayerContext";
 import { LiquidBackground } from "@/components/LiquidBackground";
 import { RealtimeNotifications } from "@/components/RealtimeNotifications";
 import { UniversalMusicPlayer } from "@/components/UniversalMusicPlayer";
-import { FloatingHub } from "@/components/FloatingHub";
 import Welcome from "./pages/Welcome";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -91,7 +90,6 @@ const App = () => (
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
-            <FloatingHub />
           </BrowserRouter>
         </TooltipProvider>
       </MusicPlayerProvider>

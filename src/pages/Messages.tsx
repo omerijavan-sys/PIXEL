@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Play, Pause, Loader2, Bot } from "lucide-react";
+import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Play, Pause, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { useWebRTC } from "@/hooks/useWebRTC";
 import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { Logo } from "@/components/Logo";
 
 interface Message {
   id: string;
@@ -176,6 +177,9 @@ const Messages = () => {
   const [showGroups, setShowGroups] = useState(false);
   const [incomingCall, setIncomingCall] = useState<{ callerId: string; type: string } | null>(null);
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+  const [searchText, setSearchText] = useState("");
   const [aiChats, setAiChats] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem("ai_chats") || "[]")); } catch { return new Set(); }
   });
@@ -217,9 +221,41 @@ const Messages = () => {
         if (data && data.length > 0) map[p.id] = data[0] as Message;
       }
       setLastMessages(map);
+      const { data: unread, error: unreadError } = await supabase
+        .from("messages")
+        .select("sender_id")
+        .eq("receiver_id", user.id)
+        .is("read_at", null);
+      if (unreadError) {
+        console.error("[messages] Could not load unread message counts", unreadError);
+        return;
+      }
+      const counts: Record<string, number> = {};
+      for (const message of unread ?? []) counts[message.sender_id] = (counts[message.sender_id] ?? 0) + 1;
+      setUnreadCounts(counts);
     };
-    fetchLastMessages();
+    void fetchLastMessages().catch((error: unknown) => console.error("[messages] Could not load conversations", error));
   }, [user, profiles]);
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase.channel("pixel-message-presence", { config: { presence: { key: user.id } } });
+    const syncOnlineUsers = () => {
+      const ids = new Set(Object.keys(channel.presenceState()));
+      ids.delete(user.id);
+      setOnlineIds(ids);
+    };
+    channel
+      .on("presence", { event: "sync" }, syncOnlineUsers)
+      .on("presence", { event: "join" }, syncOnlineUsers)
+      .on("presence", { event: "leave" }, syncOnlineUsers)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void channel.track({ user_id: user.id, online_at: new Date().toISOString() });
+        }
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [user]);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
@@ -244,7 +280,9 @@ const Messages = () => {
       .channel("msg-notifications")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${user.id}` }, async (payload) => {
         const msg = payload.new as Message;
+        setLastMessages((prev) => ({ ...prev, [msg.sender_id]: msg }));
         if (msg.sender_id !== selectedChat) {
+          setUnreadCounts((prev) => ({ ...prev, [msg.sender_id]: (prev[msg.sender_id] ?? 0) + 1 }));
           const sender = profiles?.find(p => p.id === msg.sender_id);
           toast({ title: `New message from ${sender?.username || "someone"}`, description: msg.content.substring(0, 80) });
         }
@@ -285,12 +323,24 @@ const Messages = () => {
         .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedChat}),and(sender_id.eq.${selectedChat},receiver_id.eq.${user.id})`)
         .order("created_at", { ascending: true });
       setMessages(data || []);
+      const { error: readError } = await supabase.from("messages")
+        .update({ read_at: new Date().toISOString() })
+        .eq("sender_id", selectedChat)
+        .eq("receiver_id", user.id)
+        .is("read_at", null);
+      if (readError) console.error("[messages] Could not mark messages read", readError);
+      setUnreadCounts((current) => ({ ...current, [selectedChat]: 0 }));
     };
     fetchMessages();
     const channel = supabase
       .channel("messages")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `sender_id=eq.${selectedChat}` }, (payload) => {
-        setMessages((prev) => [...prev, payload.new as Message]);
+        const incoming = payload.new as Message;
+        setMessages((prev) => prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]);
+        setLastMessages((prev) => ({ ...prev, [selectedChat]: incoming }));
+        if (incoming.receiver_id === user.id) {
+          void supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("id", incoming.id);
+        }
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -403,121 +453,9 @@ const Messages = () => {
   const selectedProfile = profiles?.find((p) => p.id === selectedChat);
   const incomingCallerProfile = profiles?.find((p) => p.id === incomingCall?.callerId);
 
-  // Full-screen chat view
-  if (selectedChat) {
-    return (
-      <div className="h-screen flex flex-col relative z-10">
-        <div className="p-3 border-b border-border glass-light flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => setSelectedChat(null)}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <Link to={`/profile/${selectedChat}`} className="flex items-center gap-3">
-              <Avatar className="h-9 w-9">
-                <AvatarImage src={selectedProfile?.avatar_url || undefined} />
-                <AvatarFallback>{selectedProfile?.username?.[0]?.toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="font-medium text-sm">{selectedProfile?.full_name || selectedProfile?.username}</p>
-                <p className="text-xs text-muted-foreground">@{selectedProfile?.username}</p>
-              </div>
-            </Link>
-          </div>
-          <div className="flex gap-1">
-            <Button
-              variant={aiChats.has(selectedChat) ? "default" : "ghost"}
-              size="icon"
-              className={`h-8 w-8 ${aiChats.has(selectedChat) ? "bg-gradient-to-r from-primary to-accent text-white" : ""}`}
-              onClick={toggleAiForCurrentChat}
-              title="AI Mode — let Prime AI reply on your behalf"
-            >
-              <Bot className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowBgPicker(!showBgPicker)}>
-              <Palette className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => startCall("audio")}>
-              <Phone className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => startCall("video")}>
-              <Video className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-        {aiChats.has(selectedChat) && (
-          <div className="px-3 py-1.5 text-[11px] text-center bg-gradient-to-r from-primary/20 to-accent/20 border-b border-border">
-            🤖 AI Mode is ON — Prime AI will auto-reply to new messages from this contact.
-          </div>
-        )}
-
-        {showBgPicker && (
-          <div className="p-3 border-b border-border glass-light flex gap-2 overflow-x-auto shrink-0">
-            {CHAT_BACKGROUNDS.map((bg) => (
-              <button key={bg.name} onClick={() => { setChatBg(bg.value); setShowBgPicker(false); }}
-                className={`flex-shrink-0 w-12 h-12 rounded-lg border-2 ${chatBg === bg.value ? "border-primary" : "border-border"}`}
-                style={{ background: bg.value || "hsl(var(--background))" }} title={bg.name} />
-            ))}
-          </div>
-        )}
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-3" style={{ background: chatBg || undefined }}>
-          {messages.map((message) => {
-            const own = message.sender_id === user?.id;
-            return (
-              <div key={message.id} className={`flex ${own ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[75%] rounded-2xl ${own ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"} ${message.content.startsWith("[image]") || message.content.startsWith("[video]") ? "p-1.5" : "px-4 py-2"}`}>
-                  <MessageContent content={message.content} own={own} />
-                  <p className={`text-[10px] opacity-60 mt-1 ${message.content.startsWith("[image]") || message.content.startsWith("[video]") ? "px-2 pb-1" : ""}`}>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-                </div>
-              </div>
-            );
-          })}
-          <div ref={messagesEndRef} />
-        </div>
-
-        <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
-
-        <div className="p-3 border-t border-border glass-light shrink-0">
-          {isRecording ? (
-            <div className="flex items-center gap-2">
-              <Button onClick={cancelRecording} size="icon" variant="ghost" className="rounded-full"><X className="h-5 w-5" /></Button>
-              <div className="flex-1 flex items-center gap-2 bg-destructive/10 rounded-full px-4 py-2">
-                <div className="h-3 w-3 rounded-full bg-destructive animate-pulse" />
-                <span className="text-sm font-medium">Recording... {recordingTime}s</span>
-              </div>
-              <Button onClick={stopRecording} size="icon" variant="destructive" className="rounded-full">
-                <Send className="h-5 w-5" />
-              </Button>
-            </div>
-          ) : (
-            <div className="flex gap-2 items-center">
-              <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-                {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Paperclip className="h-5 w-5" />}
-              </Button>
-              <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading}><Mic className="h-5 w-5" /></Button>
-              <Input value={messageText} onChange={(e) => setMessageText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && sendMessage()} placeholder="Type a message..." className="flex-1" />
-              <Button onClick={sendMessage} size="icon"><Send className="h-5 w-5" /></Button>
-            </div>
-          )}
-        </div>
-
-
-        {activeCall && user && selectedChat && (
-          <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type}
-            selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={() => setActiveCall(null)} />
-        )}
-        {incomingCall && (
-          <IncomingCallOverlay callerName={incomingCallerProfile?.full_name || incomingCallerProfile?.username || "Unknown"}
-            callerAvatar={incomingCallerProfile?.avatar_url} callType={incomingCall.type}
-            onAccept={answerCall} onDecline={declineCall} />
-        )}
-      </div>
-    );
-  }
-
   if (showGroups) {
     return (
-      <div className="h-screen flex flex-col relative z-10">
+      <div className="relative z-10 flex h-[100dvh] flex-col bg-[#050505] text-white">
         <GroupChat onBack={() => setShowGroups(false)} />
       </div>
     );
@@ -533,47 +471,257 @@ const Messages = () => {
     return 0;
   });
 
-  return (
-    <div className="h-screen flex flex-col relative z-10">
-      <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/home")}><ArrowLeft className="h-5 w-5" /></Button>
-          <h2 className="text-xl font-semibold">Messages</h2>
+  const filteredProfiles = sortedProfiles.filter((profile) => {
+    const query = searchText.trim().toLowerCase();
+    return !query || `${profile.full_name || ""} ${profile.username}`.toLowerCase().includes(query);
+  });
+  const navigationItems = [
+    { to: "/home", label: "Home", icon: Home },
+    { to: "/explore", label: "Explore", icon: Compass },
+    { to: "/messages", label: "Messages", icon: MessageCircle },
+    { to: "/notifications", label: "Notifications", icon: Bell },
+    { to: "/create", label: "Create", icon: Plus },
+    { to: "/live", label: "Live", icon: Radio },
+    { to: "/saved", label: "Grid", icon: Grid2X2 },
+    { to: user ? `/profile/${user.id}` : "/auth", label: "Profile", icon: UserPlus },
+  ];
+
+  const conversationList = (
+    <aside className={`min-h-0 flex-col border-white/10 bg-[#08080b]/65 lg:flex lg:border-r ${selectedChat ? "hidden" : "flex"} lg:w-[360px] lg:shrink-0`}>
+      <div className="border-b border-white/10 bg-white/[0.03] p-4">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="h-9 gap-1.5 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10">
+              <Users className="h-4 w-4" /><span>Groups</span>
+            </Button>
+            <Button variant="ghost" size="icon" onClick={() => navigate("/people")} aria-label="Start a new conversation" className="text-zinc-300 hover:bg-fuchsia-400/10 hover:text-white">
+              <UserPlus className="h-5 w-5" />
+            </Button>
+          </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowGroups(true)}>
-          <Users className="h-4 w-4 mr-1" /> Groups
-        </Button>
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search messages..." className="h-10 rounded-xl border-white/10 bg-black/30 pl-9 text-sm placeholder:text-zinc-500 focus-visible:ring-fuchsia-400/50" />
+        </label>
       </div>
-      <div className="flex-1 overflow-y-auto">
-        {sortedProfiles.map((profile) => {
+      <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {filteredProfiles.map((profile) => {
           const last = lastMessages[profile.id];
+          const unread = unreadCounts[profile.id] ?? 0;
+          const online = onlineIds.has(profile.id);
+          const preview = last
+            ? last.content.startsWith("[image]") ? "Photo"
+              : last.content.startsWith("[video]") ? "Video"
+                : last.content.startsWith("[voice]") ? "Voice message"
+                  : last.content
+            : `@${profile.username}`;
           return (
-            <div key={profile.id} onClick={() => setSelectedChat(profile.id)} className="p-4 cursor-pointer hover:bg-accent transition-colors flex items-center gap-3">
-              <Link to={`/profile/${profile.id}`} onClick={(e) => e.stopPropagation()}>
-                <Avatar>
-                  <AvatarImage src={profile.avatar_url || undefined} />
-                  <AvatarFallback>{profile.username[0].toUpperCase()}</AvatarFallback>
+            <button
+              key={profile.id}
+              onClick={() => setSelectedChat(profile.id)}
+              className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                selectedChat === profile.id
+                  ? "border-fuchsia-300/40 bg-gradient-to-r from-fuchsia-500/15 via-rose-500/[0.08] to-white/[0.04] shadow-[0_0_22px_rgba(217,70,239,0.12)]"
+                  : "border-white/[0.08] bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.06]"
+              }`}
+            >
+              <span className="relative shrink-0">
+                <Avatar className="h-11 w-11 ring-1 ring-white/10">
+                  <AvatarImage src={profile.avatar_url || undefined} alt="" />
+                  <AvatarFallback className="bg-white/[0.08] text-sm text-zinc-200">{profile.username[0]?.toUpperCase()}</AvatarFallback>
                 </Avatar>
-              </Link>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium">{profile.full_name || profile.username}</p>
-                {last ? (
-                  <p className="text-sm text-muted-foreground truncate">
-                    {last.sender_id === user?.id ? "You: " : ""}{last.content.startsWith("[image]") ? "📷 Photo" : last.content.startsWith("[video]") ? "🎬 Video" : last.content.startsWith("[voice]") ? "🎤 Voice note" : last.content}
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">@{profile.username}</p>
-                )}
-              </div>
-              {last && (
-                <span className="text-[10px] text-muted-foreground flex-shrink-0">
-                  {new Date(last.created_at).toLocaleDateString([], { month: "short", day: "numeric" })}
+                <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${online ? "bg-emerald-400" : "bg-amber-400"}`} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-zinc-100">{profile.full_name || profile.username}</span>
                 </span>
-              )}
-            </div>
+                <span className="mt-0.5 block truncate text-xs text-zinc-400">@{profile.username} · {preview}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                {last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
+                {unread > 0
+                  ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold text-white">{unread}</span>
+                  : last?.sender_id === user?.id && <CheckCheck className="h-3.5 w-3.5 text-zinc-500" />}
+              </span>
+            </button>
           );
         })}
+        {filteredProfiles.length === 0 && (
+          <p className="px-4 py-10 text-center text-sm text-zinc-500">{searchText ? "No conversations match your search." : "No conversations yet. Find people to start chatting."}</p>
+        )}
       </div>
+    </aside>
+  );
+
+  const chatThread = (
+    <section className={`min-h-0 min-w-0 flex-1 flex-col bg-[#09080c]/70 ${selectedChat ? "flex" : "hidden lg:flex"}`}>
+      {selectedChat && selectedProfile ? (
+        <>
+          <header className="z-10 flex shrink-0 items-center justify-between border-b border-white/10 bg-[#111015]/80 px-3 py-3 backdrop-blur-xl sm:px-5">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <Button variant="ghost" size="icon" aria-label="Back to conversations" className="h-9 w-9 shrink-0 text-zinc-300 hover:bg-white/10 lg:hidden" onClick={() => setSelectedChat(null)}>
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <Link to={`/profile/${selectedChat}`} className="relative shrink-0">
+                <Avatar className="h-10 w-10 ring-2 ring-fuchsia-400/40 ring-offset-2 ring-offset-[#111015]">
+                  <AvatarImage src={selectedProfile.avatar_url || undefined} alt="" />
+                  <AvatarFallback>{selectedProfile.username[0]?.toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(selectedChat) ? "bg-emerald-400" : "bg-amber-400"}`} />
+              </Link>
+              <Link to={`/profile/${selectedChat}`} className="min-w-0">
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-white sm:text-base">{selectedProfile.full_name || selectedProfile.username}</span>
+                </span>
+                <span className="flex items-center gap-1.5 text-xs text-zinc-400">
+                  <span className={`h-1.5 w-1.5 rounded-full ${onlineIds.has(selectedChat) ? "bg-emerald-400" : "bg-amber-400"}`} />
+                  {onlineIds.has(selectedChat) ? "Active now" : `@${selectedProfile.username}`}
+                </span>
+              </Link>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Button variant={aiChats.has(selectedChat) ? "default" : "ghost"} size="icon" className={`h-9 w-9 ${aiChats.has(selectedChat) ? "bg-gradient-to-r from-primary to-accent text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`} onClick={toggleAiForCurrentChat} title="AI Mode — let Prime AI reply on your behalf" aria-label="Toggle AI replies">
+                <Bot className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => setShowBgPicker(!showBgPicker)} aria-label="Chat background"><Palette className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => startCall("audio")} aria-label="Start voice call"><Phone className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => startCall("video")} aria-label="Start video call"><Video className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="hidden h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white sm:inline-flex" aria-label="More conversation options"><MoreHorizontal className="h-4 w-4" /></Button>
+            </div>
+          </header>
+
+          {aiChats.has(selectedChat) && (
+            <div className="shrink-0 border-b border-white/10 bg-gradient-to-r from-fuchsia-500/10 to-rose-500/10 px-3 py-2 text-center text-[11px] text-zinc-300">
+              <Bot className="mr-1 inline h-3.5 w-3.5" /> AI replies are enabled for this conversation.
+            </div>
+          )}
+
+          {showBgPicker && (
+            <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-white/10 bg-white/[0.03] p-3">
+              {CHAT_BACKGROUNDS.map((bg) => (
+                <button key={bg.name} onClick={() => { setChatBg(bg.value); setShowBgPicker(false); }} className={`h-10 w-10 shrink-0 rounded-lg border-2 ${chatBg === bg.value ? "border-fuchsia-300" : "border-white/10"}`} style={{ background: bg.value || "#09080c" }} title={bg.name} aria-label={`${bg.name} chat background`} />
+              ))}
+            </div>
+          )}
+
+          <div className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
+            {messages.map((message) => {
+              const own = message.sender_id === user?.id;
+              return (
+                <div key={message.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"}`}>
+                  {!own && (
+                    <Avatar className="mb-5 h-7 w-7 shrink-0">
+                      <AvatarImage src={selectedProfile.avatar_url || undefined} alt="" />
+                      <AvatarFallback className="text-[10px]">{selectedProfile.username[0]?.toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                  )}
+                  <div className={`max-w-[82%] sm:max-w-[72%] ${own ? "items-end" : "items-start"} flex flex-col`}>
+                    <div className={`rounded-2xl border px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:px-4 ${
+                      own
+                        ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
+                        : "rounded-bl-md border-white/10 bg-white/[0.07] text-zinc-100 backdrop-blur-xl"
+                    } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") ? "p-1.5" : ""}`}>
+                      <MessageContent content={message.content} own={own} />
+                    </div>
+                    <span className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500">
+                      {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            {messages.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">Say hello to start the conversation.</p>}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
+          <footer className="shrink-0 border-t border-white/10 bg-[#111015]/85 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-5">
+            {isRecording ? (
+              <div className="flex items-center gap-2">
+                <Button onClick={cancelRecording} size="icon" variant="ghost" className="rounded-full text-zinc-300"><X className="h-5 w-5" /></Button>
+                <div className="flex flex-1 items-center gap-2 rounded-full bg-rose-500/10 px-4 py-2 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-rose-500" />Recording... {recordingTime}s</div>
+                <Button onClick={stopRecording} size="icon" variant="destructive" className="rounded-full"><Send className="h-5 w-5" /></Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
+                <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+                </Button>
+                <Button variant="ghost" size="icon" onClick={() => toast({ title: "GIFs aren’t configured yet", description: "You can attach an image or video instead." })} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button>
+                <Input value={messageText} onChange={(event) => setMessageText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
+                <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label="Add emoji" className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
+                <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
+                  <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="hidden h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white sm:inline-flex"><Mic className="h-4 w-4" /></Button>
+              </div>
+            )}
+          </footer>
+        </>
+      ) : (
+        <div className="hidden flex-1 flex-col items-center justify-center gap-4 text-center text-zinc-400 lg:flex">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full border border-fuchsia-300/20 bg-white/[0.04] shadow-[0_0_40px_rgba(217,70,239,0.12)]"><MessageCircle className="h-9 w-9 text-fuchsia-200" /></div>
+          <div><h2 className="text-lg font-semibold text-zinc-100">Your messages</h2><p className="mt-1 text-sm">Choose a conversation or start a new one.</p></div>
+          <Button onClick={() => navigate("/people")} className="bg-gradient-to-r from-fuchsia-500 to-rose-500 text-white"><UserPlus className="mr-2 h-4 w-4" />New message</Button>
+        </div>
+      )}
+    </section>
+  );
+
+  const shellNavigation = (
+    <aside className="hidden h-full w-[220px] shrink-0 flex-col border-r border-white/10 bg-[#07070a]/80 px-3 py-6 lg:flex">
+      <Link to="/home" aria-label="PIXEL Home" className="mb-8 px-3"><Logo /></Link>
+      <nav className="flex flex-col gap-1" aria-label="Main navigation">
+        {navigationItems.map(({ to, label, icon: Icon }) => (
+          <Link key={label} to={to} aria-current={label === "Messages" ? "page" : undefined} className={`flex h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors ${label === "Messages" ? "border border-rose-300/20 bg-gradient-to-r from-fuchsia-500/25 to-rose-500/15 text-white shadow-[0_0_20px_rgba(217,70,239,0.12)]" : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"}`}>
+            <Icon className="h-5 w-5" />{label}
+          </Link>
+        ))}
+      </nav>
+      <div className="mt-auto space-y-1">
+        <Link to="/settings" className="flex h-11 items-center gap-3 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><Settings className="h-5 w-5" />Settings</Link>
+        <Link to="/about" className="flex h-11 items-center gap-3 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><CircleHelp className="h-5 w-5" />Help</Link>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="relative z-10 flex h-[100dvh] w-full overflow-hidden bg-[#050505] text-white">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_68%_45%,rgba(126,24,94,0.2),transparent_42%),radial-gradient(ellipse_at_12%_82%,rgba(55,37,120,0.18),transparent_38%),radial-gradient(ellipse_at_88%_100%,rgba(156,91,23,0.1),transparent_30%)]" />
+      {shellNavigation}
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1">
+        <div className={`flex min-h-0 w-full flex-col lg:hidden ${selectedChat ? "hidden" : "flex"}`}>
+          <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0b0a0e]/85 px-4 py-3 backdrop-blur-xl">
+            <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Back home" onClick={() => navigate("/home")} className="text-zinc-300"><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-xl font-semibold">Messages</h1></div>
+            <div className="flex items-center gap-1"><Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="border-white/10 bg-white/[0.04] text-zinc-200"><Users className="mr-1.5 h-4 w-4" />Groups</Button><Button variant="ghost" size="icon" aria-label="New message" onClick={() => navigate("/people")} className="text-zinc-300"><UserPlus className="h-5 w-5" /></Button></div>
+          </header>
+          <div className="border-b border-white/10 px-4 py-3"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search messages..." className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white placeholder:text-zinc-500" /></label></div>
+          <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            {filteredProfiles.map((profile) => {
+              const last = lastMessages[profile.id];
+              const unread = unreadCounts[profile.id] ?? 0;
+              const preview = last ? last.content.startsWith("[image]") ? "Photo" : last.content.startsWith("[video]") ? "Video" : last.content.startsWith("[voice]") ? "Voice message" : last.content : `@${profile.username}`;
+              return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:bg-white/[0.07]">
+                <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.full_name || profile.username}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}{unread > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold">{unread}</span>}</span>
+              </button>;
+            })}
+            {filteredProfiles.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">{searchText ? "No conversations match your search." : "No conversations yet. Find people to start chatting."}</p>}
+          </div>
+          <nav className="flex h-16 shrink-0 items-center justify-around border-t border-white/10 bg-[#0d0d12]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl" aria-label="Bottom navigation">
+            {[{ to: "/home", label: "Home", icon: Home }, { to: "/explore", label: "Explore", icon: Compass }, { to: "/create", label: "Create", icon: Plus }, { to: "/live", label: "Live", icon: Radio }, { to: user ? `/profile/${user.id}` : "/auth", label: "Profile", icon: UserPlus }].map(({ to, label, icon: Icon }) => <Link key={label} to={to} className={`flex flex-col items-center gap-1 text-[10px] ${label === "Messages" ? "text-fuchsia-300" : "text-zinc-400"}`}><Icon className="h-5 w-5" />{label}</Link>)}
+          </nav>
+        </div>
+        <div className={`hidden min-h-0 min-w-0 flex-1 lg:flex ${selectedChat ? "lg:flex" : ""}`}>
+          {conversationList}
+          {chatThread}
+        </div>
+        {selectedChat && <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:hidden">{chatThread}</div>}
+      </main>
 
       {incomingCall && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center">
@@ -594,6 +742,9 @@ const Messages = () => {
             </div>
           </div>
         </div>
+      )}
+      {activeCall && user && selectedChat && (
+        <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={() => setActiveCall(null)} />
       )}
     </div>
   );

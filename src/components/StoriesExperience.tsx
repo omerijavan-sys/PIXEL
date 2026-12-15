@@ -22,7 +22,7 @@ const REACTIONS = ["❤️", "😂", "😍", "😮", "👏", "🔥"];
 export function StoriesExperience() {
   const { user } = useAuth();
   const [stories, setStories] = useState<Story[]>([]);
-  const [archivedStories, setArchivedStories] = useState<Story[]>([]);
+  const [archivedStories, setArchivedStories] = useState<Tables<"stories">[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [closeFriends, setCloseFriends] = useState<CloseFriendCandidate[]>([]);
   const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
@@ -437,39 +437,41 @@ export function StoriesExperience() {
 
   return (
     <>
-      <div className="border-b border-border px-4 py-3">
-        <div className="flex gap-4 overflow-x-auto">
-          {user && (
-            <button onClick={() => fileInputRef.current?.click()} className="flex shrink-0 flex-col items-center gap-1">
-              <Avatar className="h-16 w-16 border-2 border-border">
-                <AvatarFallback><Plus className="h-6 w-6 text-primary" /></AvatarFallback>
+      <div className="liquid-glass mb-4 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3">
+        <div className="scrollbar-hide flex gap-4 overflow-x-auto">
+          <button onClick={() => user ? fileInputRef.current?.click() : toast.info("Sign in to share a story.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
+            <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
+              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900">
+                <AvatarFallback><Plus className="h-6 w-6 text-fuchsia-300" /></AvatarFallback>
               </Avatar>
-              <span className="max-w-16 truncate text-[10px] text-muted-foreground">Your story</span>
-            </button>
-          )}
+            </span>
+            <span className="max-w-16 truncate text-[10px]">Your story</span>
+          </button>
           <Input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={handleFilesSelected} />
-          {user && (
-            <>
-              <button onClick={() => void showArchive()} className="flex shrink-0 flex-col items-center gap-1">
-                <Avatar className="h-16 w-16 border-2 border-muted"><AvatarFallback><Archive className="h-5 w-5" /></AvatarFallback></Avatar>
-                <span className="text-[10px] text-muted-foreground">Archive</span>
-              </button>
-              <button onClick={() => void loadCloseFriends().catch((error: unknown) => {
-                console.error("[stories] Could not load Close Friends", error);
-                toast.error("Could not load Close Friends.");
-              })} className="flex shrink-0 flex-col items-center gap-1">
-                <Avatar className="h-16 w-16 border-2 border-muted"><AvatarFallback><Users className="h-5 w-5" /></AvatarFallback></Avatar>
-                <span className="text-[10px] text-muted-foreground">Close Friends</span>
-              </button>
-            </>
-          )}
+          <button onClick={() => user ? void showArchive() : toast.info("Sign in to view your story archive.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
+            <span className="rounded-full bg-gradient-to-br from-fuchsia-500/80 via-rose-400/80 to-amber-300/80 p-[2px]">
+              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Archive className="h-5 w-5" /></AvatarFallback></Avatar>
+            </span>
+            <span className="text-[10px]">Archive</span>
+          </button>
+          <button onClick={() => user ? void loadCloseFriends().catch((error: unknown) => {
+            console.error("[stories] Could not load Close Friends", error);
+            toast.error("Could not load Close Friends.");
+          }) : toast.info("Sign in to manage Close Friends.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
+            <span className="rounded-full bg-gradient-to-br from-fuchsia-500/80 via-rose-400/80 to-amber-300/80 p-[2px]">
+              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Users className="h-5 w-5" /></AvatarFallback></Avatar>
+            </span>
+            <span className="text-[10px]">Close Friends</span>
+          </button>
           {storyGroups.map((group) => (
-            <button key={group.userId} onClick={() => openGroup(group)} className="flex shrink-0 flex-col items-center gap-1">
-              <Avatar className="h-16 w-16 ring-2 ring-primary ring-offset-2 ring-offset-background">
-                <AvatarImage src={group.profile?.avatar_url ?? undefined} />
-                <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
-              </Avatar>
-              <span className="max-w-16 truncate text-[10px] text-muted-foreground">
+            <button key={group.userId} onClick={() => openGroup(group)} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
+              <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
+                <Avatar className="h-16 w-16 border-2 border-[#050505]">
+                  <AvatarImage src={group.profile?.avatar_url ?? undefined} />
+                  <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
+                </Avatar>
+              </span>
+              <span className="max-w-16 truncate text-[10px]">
                 {group.userId === user?.id ? "Your story" : group.profile?.username}
               </span>
             </button>
@@ -494,10 +496,12 @@ export function StoriesExperience() {
                   }),
                 });
               }}
-              className="flex shrink-0 flex-col items-center gap-1"
+              className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white"
             >
-              <Avatar className="h-16 w-16 border-2 border-primary"><AvatarFallback><Heart className="h-5 w-5 text-primary" /></AvatarFallback></Avatar>
-              <span className="max-w-16 truncate text-[10px] text-muted-foreground">{highlight.profile?.username ?? "PIXEL"} · {highlight.title}</span>
+              <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
+                <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Heart className="h-5 w-5 text-fuchsia-300" /></AvatarFallback></Avatar>
+              </span>
+              <span className="max-w-16 truncate text-[10px]">{highlight.profile?.username ?? "PIXEL"} · {highlight.title}</span>
             </button>
           ))}
         </div>

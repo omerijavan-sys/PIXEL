@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "src": "/about/?", "dest": "/about/index.html" },
+    { "src": "/(auth|home|profile|messages|settings|notifications|create|camera|reset-password|landing|explore|reels|people|music|trading|sports)(/.*)?", "headers": { "X-Robots-Tag": "noindex, nofollow" }, "dest": "/app/index.html" },
+    { "src": "/\\.lovable/oauth/consent", "headers": { "X-Robots-Tag": "noindex, nofollow" }, "dest": "/app/index.html" },
+    { "handle": "filesystem" },
+    { "src": "/.*", "status": 404, "headers": { "X-Robots-Tag": "noindex, nofollow" }, "dest": "/404.html" }
+  ]
+}

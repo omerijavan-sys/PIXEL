@@ -1,0 +1,23 @@
+# Public content is limited to the welcome page and /about.
+# Empty Disallow permits both pages; all other pages carry noindex metadata.
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: *
+Allow: /$
+Allow: /about$
+Allow: /about/$
+Allow: /assets/
+Allow: /favicon.png
+Allow: /apple-touch-icon.png
+Allow: /primegram-share.png
+Allow: /sitemap.xml
+Disallow: /
+
+# Training crawler policy is independent from search discovery.
+# Change this Disallow to an empty value only if training access is desired.
+User-agent: GPTBot
+Disallow: /
+
+Sitemap: https://primegram-extreme.vercel.app/sitemap.xml

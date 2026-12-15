@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { Header } from "@/components/Header";
+import { BottomNav } from "@/components/BottomNav";
+import { PrimeAI } from "@/components/PrimeAI";
+import { Card, CardContent } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { Bell } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+
+interface Notification {
+  id: string;
+  user_id: string;
+  from_user_id: string | null;
+  type: string;
+  title: string;
+  body: string | null;
+  read: boolean;
+  created_at: string;
+}
+
+const Notifications = () => {
+  const { user } = useAuth();
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const fetch = async () => {
+      const { data } = await supabase
+        .from("notifications")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+      setNotifications((data as Notification[]) || []);
+    };
+    fetch();
+
+    // Mark all as read
+    supabase.from("notifications").update({ read: true }).eq("user_id", user.id).eq("read", false).then(() => {});
+
+    const channel = supabase
+      .channel("notifications-realtime")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` }, (payload) => {
+        setNotifications((prev) => [payload.new as Notification, ...prev]);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  return (
+    <div className="min-h-screen pb-16 relative z-10">
+      <Header />
+      <main className="container mx-auto px-4 py-6 max-w-2xl">
+        <h1 className="text-2xl font-bold mb-6">Notifications</h1>
+        {notifications.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              <Bell className="h-10 w-10 mx-auto mb-3 text-muted-foreground/50" />
+              No notifications yet. Start following people and interacting with posts!
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {notifications.map((n) => (
+              <Card key={n.id} className={`${!n.read ? "border-primary/30 bg-primary/5" : ""}`}>
+                <CardContent className="p-4 flex items-start gap-3">
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback><Bell className="h-4 w-4" /></AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm">{n.title}</p>
+                    {n.body && <p className="text-sm text-muted-foreground">{n.body}</p>}
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </main>
+      <PrimeAI />
+      <BottomNav />
+    </div>
+  );
+};
+
+export default Notifications;

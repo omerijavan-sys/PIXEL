@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes story-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.animate-story-progress {
+  animation: story-progress 6s linear forwards;
+}
+
 /* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
 All colors MUST be HSL.
 */

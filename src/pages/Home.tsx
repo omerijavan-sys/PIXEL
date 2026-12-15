@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback, memo } from "react";
+import { useState, useEffect, useCallback, memo, ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { PrimeAI } from "@/components/PrimeAI";
 import { PostCard } from "@/components/PostCard";
-import { StoriesBar } from "@/components/StoriesBar";
+import { StoriesExperience } from "@/components/StoriesExperience";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -14,7 +14,7 @@ const MemoizedPostCard = memo(PostCard);
 const Home = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<ComponentProps<typeof PostCard>["post"][]>([]);
   const [loading, setLoading] = useState(true);
   const isGuest = sessionStorage.getItem("guest_mode") === "true";
 
@@ -30,7 +30,19 @@ const Home = () => {
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;
-      setPosts(data || []);
+      setPosts((data ?? []).flatMap((post) => {
+        if (!post.profiles) return [];
+        return [{
+          ...post,
+          image_url: post.image_url ?? "",
+          video_url: post.video_url ?? undefined,
+          caption: post.caption ?? "",
+          profiles: {
+            ...post.profiles,
+            avatar_url: post.profiles.avatar_url ?? "",
+          },
+        }];
+      }));
     } catch (error) {
       console.error("Error fetching posts:", error);
     } finally {
@@ -55,7 +67,7 @@ const Home = () => {
   return (
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
-      <StoriesBar />
+      <StoriesExperience />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <div className="space-y-6">
           {posts.length === 0 ? (

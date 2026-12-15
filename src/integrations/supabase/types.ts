@@ -748,29 +748,173 @@ export type Database = {
       }
       stories: {
         Row: {
+          archived: boolean
+          audience: string
           caption: string | null
           created_at: string
           expires_at: string
           id: string
           image_url: string
+          media_type: string
           user_id: string
+          video_url: string | null
         }
         ComputedFields: never
         Insert: {
+          archived?: boolean
+          audience?: string
           caption?: string | null
           created_at?: string
           expires_at?: string
           id?: string
           image_url: string
+          media_type?: string
           user_id: string
+          video_url?: string | null
         }
         Update: {
+          archived?: boolean
+          audience?: string
           caption?: string | null
           created_at?: string
           expires_at?: string
           id?: string
           image_url?: string
+          media_type?: string
           user_id?: string
+          video_url?: string | null
+        }
+        Relationships: []
+      }
+      close_friends: {
+        Row: {
+          created_at: string
+          friend_id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          friend_id: string
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          friend_id?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
+      story_views: {
+        Row: {
+          story_id: string
+          viewed_at: string
+          viewer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          story_id: string
+          viewed_at?: string
+          viewer_id: string
+        }
+        Update: {
+          story_id?: string
+          viewed_at?: string
+          viewer_id?: string
+        }
+        Relationships: []
+      }
+      story_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          story_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji: string
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      story_replies: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          sender_id: string
+          story_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          sender_id: string
+          story_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          sender_id?: string
+          story_id?: string
+        }
+        Relationships: []
+      }
+      story_highlights: {
+        Row: {
+          created_at: string
+          id: string
+          owner_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          owner_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          owner_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      story_highlight_items: {
+        Row: {
+          created_at: string
+          highlight_id: string
+          position: number
+          story_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          highlight_id: string
+          position?: number
+          story_id: string
+        }
+        Update: {
+          created_at?: string
+          highlight_id?: string
+          position?: number
+          story_id?: string
         }
         Relationships: []
       }
@@ -835,6 +979,10 @@ export type Database = {
       leave_live_stream: {
         Args: { p_stream_id: string }
         Returns: undefined
+      }
+      can_view_story: {
+        Args: { p_story_id: string }
+        Returns: boolean
       }
       request_to_follow: {
         Args: { p_target_id: string }

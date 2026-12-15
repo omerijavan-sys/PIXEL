@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Grid, Settings, Trash2, Play, BadgeCheck } from "lucide-react";
+import { Loader2, Grid, Settings, Trash2, Play, BadgeCheck, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,16 +25,65 @@ interface SuggestedProfile {
 
 type FriendStatus = "self" | "none" | "incoming" | "outgoing" | "friends";
 type ProfilePreview = "owner" | "public" | "friend";
+type ProfileVisibility = "public" | "friends" | "only_me";
+type ExperienceType = "work" | "education";
+
+interface ProfileDetails {
+  current_city: string;
+  hometown: string;
+  relationship_status: string;
+  visibility: ProfileVisibility;
+}
+
+interface ProfileExperience {
+  id: string;
+  experience_type: ExperienceType;
+  title: string;
+  organization: string;
+  description: string;
+  start_date: string | null;
+  end_date: string | null;
+  visibility: ProfileVisibility;
+}
+
+interface ProfileRecord {
+  id: string;
+  username: string;
+  full_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  website: string | null;
+  is_private: boolean;
+  profile_locked: boolean;
+  profile_slug: string | null;
+  professional_mode: boolean;
+  pixel_verified: boolean;
+  show_activity: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ProfilePost {
+  id: string;
+  image_url: string | null;
+  video_url: string | null;
+  media_type: string;
+  caption: string | null;
+  created_at: string;
+  user_id: string;
+}
 
 const Profile = () => {
   const { userId: userIdParam } = useParams();
   const { user, loading: authLoading } = useAuth();
-  const userId = userIdParam && userIdParam !== "undefined" ? userIdParam : user?.id;
+  const routeIdentifier = userIdParam && userIdParam !== "undefined" ? userIdParam : undefined;
   const navigate = useNavigate();
-  const [profile, setProfile] = useState<any>(null);
-  const [posts, setPosts] = useState<any[]>([]);
+  const [profile, setProfile] = useState<ProfileRecord | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [followers, setFollowers] = useState(0);
   const [following, setFollowing] = useState(0);
+  const [recentFollowers, setRecentFollowers] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followRequested, setFollowRequested] = useState(false);
   const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
@@ -45,24 +94,37 @@ const Profile = () => {
   const [editName, setEditName] = useState("");
   const [editBio, setEditBio] = useState("");
   const [editWebsite, setEditWebsite] = useState("");
+  const [editSlug, setEditSlug] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editHometown, setEditHometown] = useState("");
+  const [editRelationship, setEditRelationship] = useState("prefer_not_to_say");
+  const [editDetailsVisibility, setEditDetailsVisibility] = useState<ProfileVisibility>("friends");
+  const [editExperienceType, setEditExperienceType] = useState<ExperienceType>("work");
+  const [editExperienceTitle, setEditExperienceTitle] = useState("");
+  const [editExperienceOrganization, setEditExperienceOrganization] = useState("");
+  const [editExperienceStart, setEditExperienceStart] = useState("");
+  const [editExperienceEnd, setEditExperienceEnd] = useState("");
+  const [editExperienceVisibility, setEditExperienceVisibility] = useState<ProfileVisibility>("friends");
+  const [details, setDetails] = useState<ProfileDetails | null>(null);
+  const [experiences, setExperiences] = useState<ProfileExperience[]>([]);
   const [saving, setSaving] = useState(false);
   const [suggested, setSuggested] = useState<SuggestedProfile[]>([]);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   const [followRequestIds, setFollowRequestIds] = useState<Set<string>>(new Set());
 
-  const isOwnProfile = user?.id === userId;
+  const isOwnProfile = user?.id === profileId;
   const isPreviewing = isOwnProfile && previewMode !== "owner";
 
   const loadFriendship = useCallback(async () => {
-    if (!user || !userId) return;
-    if (user.id === userId) {
+    if (!user || !profileId) return;
+    if (user.id === profileId) {
       setFriendStatus("self");
       setMutualFriends(0);
       return;
     }
     const [{ data: status, error: statusError }, { data: mutualCount, error: mutualError }] = await Promise.all([
-      supabase.rpc("get_friend_status", { p_other_user: userId }),
-      supabase.rpc("get_mutual_friend_count", { p_other_user: userId }),
+      supabase.rpc("get_friend_status", { p_other_user: profileId }),
+      supabase.rpc("get_mutual_friend_count", { p_other_user: profileId }),
     ]);
     if (statusError) {
       console.error("[profile] Could not load friendship status", statusError);
@@ -76,69 +138,97 @@ const Profile = () => {
       setFriendStatus(status);
     }
     setMutualFriends(mutualCount ?? 0);
-  }, [user, userId]);
+  }, [user, profileId]);
 
   useEffect(() => {
     if (!authLoading && !user) navigate("/auth");
   }, [authLoading, user, navigate]);
 
   useEffect(() => {
-    if (userId) {
-      fetchProfile();
-      fetchPosts();
-      fetchFollowStats();
-      checkIfFollowing();
-      void loadFriendship();
-      if (user) fetchSuggested();
-    }
-  }, [userId, user, loadFriendship]);
+    const identifier = routeIdentifier || user?.id;
+    if (!identifier) return;
+    let active = true;
+    setLoading(true);
+    setProfile(null);
+    setProfileId(null);
+    setPosts([]);
+    setFollowers(0);
+    setFollowing(0);
+    setRecentFollowers(0);
+    setDetails(null);
+    setExperiences([]);
+    setIsFollowing(false);
+    setFollowRequested(false);
+    setFriendStatus("none");
+    setMutualFriends(0);
+    const loadProfile = async () => {
+      try {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(identifier);
+        const query = supabase.from("profiles").select("*");
+        const { data, error } = await (isUuid
+          ? query.eq("id", identifier).single()
+          : query.eq("profile_slug", identifier.toLowerCase()).single());
+        if (error) throw error;
+        if (active) {
+          setProfile(data);
+          setProfileId(data.id);
+        }
+      } catch (error) {
+        console.error("[profile] Could not load profile", error);
+        if (active) setProfile(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadProfile();
+    return () => { active = false; };
+  }, [routeIdentifier, user?.id]);
 
-  const fetchProfile = async () => {
-    try {
-      const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
-      if (error) throw error;
-      setProfile(data);
-    } catch {
-      console.error("Error fetching profile");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchPosts = async () => {
+  const fetchPosts = useCallback(async (targetId: string) => {
     try {
       const { data, error } = await supabase
         .from("posts")
         .select("id, image_url, video_url, media_type, caption, created_at, user_id")
-        .eq("user_id", userId)
+        .eq("user_id", targetId)
         .order("created_at", { ascending: false });
       if (error) throw error;
       setPosts(data || []);
     } catch {
       console.error("Error fetching posts");
     }
-  };
+  }, []);
 
-  const fetchFollowStats = async () => {
+  const fetchFollowStats = useCallback(async (targetId: string) => {
     try {
-      const { count: followersCount } = await supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", userId);
-      const { count: followingCount } = await supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", userId);
-      setFollowers(followersCount || 0);
-      setFollowing(followingCount || 0);
-    } catch {}
-  };
+      const since = new Date();
+      since.setDate(since.getDate() - 30);
+      const [followersResult, followingResult, recentFollowersResult] = await Promise.all([
+        supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", targetId),
+        supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", targetId),
+        supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", targetId).gte("created_at", since.toISOString()),
+      ]);
+      if (followersResult.error) throw followersResult.error;
+      if (followingResult.error) throw followingResult.error;
+      if (recentFollowersResult.error) throw recentFollowersResult.error;
+      setFollowers(followersResult.count || 0);
+      setFollowing(followingResult.count || 0);
+      setRecentFollowers(recentFollowersResult.count || 0);
+    } catch (error) {
+      console.error("[profile] Could not load follower analytics", error);
+    }
+  }, []);
 
-  const checkIfFollowing = async () => {
-    if (!user || isOwnProfile) return;
+  const checkIfFollowing = useCallback(async (targetId: string) => {
+    if (!user || user.id === targetId) return;
     try {
-      const { data } = await supabase.from("follows").select("*").eq("follower_id", user.id).eq("following_id", userId).maybeSingle();
+      const { data } = await supabase.from("follows").select("*").eq("follower_id", user.id).eq("following_id", targetId).maybeSingle();
       setIsFollowing(!!data);
       if (!data) {
         const { data: request, error } = await supabase
           .from("follow_requests")
           .select("requester_id")
           .eq("requester_id", user.id)
-          .eq("target_id", userId)
+          .eq("target_id", targetId)
           .maybeSingle();
         if (error) throw error;
         setFollowRequested(!!request);
@@ -148,14 +238,14 @@ const Profile = () => {
     } catch (error) {
       console.error("[profile] Could not load follow status", error);
     }
-  };
+  }, [user]);
 
   const handleFriendAction = async (action: "send" | "accept" | "decline" | "cancel" | "remove") => {
-    if (!user || !userId || friendStatus === "self") return;
+    if (!user || !profileId || friendStatus === "self") return;
     if (action === "remove" && !window.confirm("Remove this friend?")) return;
     try {
       if (action === "send") {
-        const { data, error } = await supabase.rpc("send_friend_request", { p_target_id: userId });
+        const { data, error } = await supabase.rpc("send_friend_request", { p_target_id: profileId });
         if (error) throw error;
         if (data === "incoming") {
           setFriendStatus("incoming");
@@ -166,18 +256,18 @@ const Profile = () => {
         toast.success(data === "friends" ? "You are already friends." : "Friend request sent.");
       } else if (action === "accept" || action === "decline") {
         const { error } = await supabase.rpc("respond_to_friend_request", {
-          p_sender_id: userId,
+          p_sender_id: profileId,
           p_accept: action === "accept",
         });
         if (error) throw error;
         toast.success(action === "accept" ? "Friend request accepted." : "Friend request declined.");
         await loadFriendship();
       } else if (action === "cancel") {
-        const { error } = await supabase.rpc("cancel_friend_request", { p_target_id: userId });
+        const { error } = await supabase.rpc("cancel_friend_request", { p_target_id: profileId });
         if (error) throw error;
         setFriendStatus("none");
       } else {
-        const { error } = await supabase.rpc("remove_friend", { p_target_id: userId });
+        const { error } = await supabase.rpc("remove_friend", { p_target_id: profileId });
         if (error) throw error;
         setFriendStatus("none");
         setMutualFriends(0);
@@ -189,17 +279,17 @@ const Profile = () => {
     }
   };
 
-  const fetchSuggested = async () => {
+  const fetchSuggested = useCallback(async () => {
     if (!user) return;
     try {
       // Get who user already follows
       const { data: followData } = await supabase.from("follows").select("following_id").eq("follower_id", user.id);
-      const followedIds = new Set((followData || []).map((f: any) => f.following_id));
+      const followedIds = new Set((followData || []).map((follow) => follow.following_id));
       setFollowingIds(followedIds);
 
       // Get suggested people (not already followed, not self)
       const { data } = await supabase.from("profiles").select("id, username, avatar_url, is_private").neq("id", user.id).limit(20);
-      const notFollowed = (data || []).filter((p: any) => !followedIds.has(p.id)).slice(0, 10);
+      const notFollowed = (data || []).filter((profileRow) => !followedIds.has(profileRow.id)).slice(0, 10);
       setSuggested(notFollowed);
       const { data: requests, error: requestsError } = await supabase
         .from("follow_requests")
@@ -207,25 +297,55 @@ const Profile = () => {
         .eq("requester_id", user.id);
       if (requestsError) throw requestsError;
       setFollowRequestIds(new Set((requests ?? []).map((request) => request.target_id)));
-    } catch {}
-  };
+    } catch (error) {
+      console.error("[profile] Could not load suggested profiles", error);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!profileId || !user) return;
+    void fetchPosts(profileId);
+    void fetchFollowStats(profileId);
+    void checkIfFollowing(profileId);
+    void loadFriendship();
+    void fetchSuggested();
+    let active = true;
+    const loadProfileDetails = async () => {
+      const [{ data: detail, error: detailError }, { data: experienceRows, error: experienceError }] = await Promise.all([
+        supabase.from("profile_details").select("current_city, hometown, relationship_status, visibility").eq("user_id", profileId).maybeSingle(),
+        supabase.from("profile_experiences").select("id, experience_type, title, organization, description, start_date, end_date, visibility").eq("user_id", profileId).order("start_date", { ascending: false }),
+      ]);
+      if (detailError) console.error("[profile] Could not load profile details", detailError);
+      if (experienceError) console.error("[profile] Could not load profile experience", experienceError);
+      if (active) {
+        setDetails(detail ? { ...detail, visibility: detail.visibility as ProfileVisibility } : null);
+        setExperiences((experienceRows ?? []).map((experience) => ({
+          ...experience,
+          experience_type: experience.experience_type as ExperienceType,
+          visibility: experience.visibility as ProfileVisibility,
+        })));
+      }
+    };
+    void loadProfileDetails();
+    return () => { active = false; };
+  }, [profileId, user, fetchPosts, fetchFollowStats, checkIfFollowing, loadFriendship, fetchSuggested]);
 
   const handleFollow = async () => {
-    if (!user || !userId) return;
+    if (!user || !profileId) return;
     try {
       if (isFollowing) {
-        const { error } = await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", userId);
+        const { error } = await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", profileId);
         if (error) throw error;
         setIsFollowing(false);
         setFollowers((prev) => prev - 1);
         toast.success("Unfollowed");
       } else if (followRequested) {
-        const { error } = await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", userId);
+        const { error } = await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", profileId);
         if (error) throw error;
         setFollowRequested(false);
         toast.success("Follow request cancelled");
       } else {
-        const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: userId });
+        const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: profileId });
         if (error) throw error;
         if (data === "requested") {
           setFollowRequested(true);
@@ -263,6 +383,31 @@ const Profile = () => {
     }
   };
 
+  const handleProfessionalMode = async (enabled: boolean) => {
+    try {
+      const { error } = await supabase.rpc("set_professional_mode", { p_enabled: enabled });
+      if (error) throw error;
+      setProfile({ ...profile, professional_mode: enabled });
+      toast.success(enabled ? "Professional Mode enabled." : "Professional Mode disabled.");
+    } catch (error) {
+      console.error("[profile] Could not change Professional Mode", error);
+      const message = typeof error === "object" && error !== null && "message" in error
+        ? String(error.message)
+        : "Could not update Professional Mode.";
+      toast.error(message);
+    }
+  };
+
+  const handleDeleteExperience = async (experienceId: string) => {
+    const { error } = await supabase.from("profile_experiences").delete().eq("id", experienceId);
+    if (error) {
+      console.error("[profile] Could not delete experience", error);
+      toast.error("Could not remove this profile detail.");
+      return;
+    }
+    setExperiences((current) => current.filter((experience) => experience.id !== experienceId));
+  };
+
   const handleDeletePost = async (postId: string) => {
     if (!user || !isOwnProfile) return;
     try {
@@ -298,6 +443,11 @@ const Profile = () => {
     || previewMode === "friend"
     || (!profile.is_private && !profile.profile_locked);
   const visiblePosts = previewCanSeePosts ? posts : [];
+  const canPreviewField = (visibility: ProfileVisibility) => !isPreviewing
+    || (previewMode === "friend" && visibility !== "only_me")
+    || (previewMode === "public" && !profile.is_private && !profile.profile_locked && visibility === "public");
+  const visibleExperiences = experiences.filter((experience) => canPreviewField(experience.visibility));
+  const visibleDetails = details && canPreviewField(details.visibility) ? details : null;
 
   return (
     <div className="min-h-screen pb-16 relative z-10">
@@ -306,7 +456,16 @@ const Profile = () => {
         <div className="mb-8">
           <div className="flex items-start gap-4 sm:gap-8 mb-6">
             {isOwnProfile ? (
-              <AvatarUpload userId={userId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={fetchProfile} />
+              <AvatarUpload userId={profileId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={() => {
+                void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
+                  if (error) {
+                    console.error("[profile] Could not refresh avatar", error);
+                    toast.error("Avatar updated, but the profile could not be refreshed.");
+                  } else {
+                    setProfile(data);
+                  }
+                });
+              }} />
             ) : (
               <Avatar className="h-20 w-20 sm:h-32 sm:w-32">
                 <AvatarImage src={profile.avatar_url} />
@@ -318,7 +477,8 @@ const Profile = () => {
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
                 <h1 className="flex items-center gap-1.5 text-lg font-semibold sm:text-2xl">
                   {profile.username}
-                  {profile.pixel_verified && <BadgeCheck aria-label="PIXEL Verified" title="PIXEL Verified" className="h-5 w-5 shrink-0 text-primary" />}
+                  {profile.pixel_verified && <span title="PIXEL Verified"><BadgeCheck aria-label="PIXEL Verified" className="h-5 w-5 shrink-0 text-primary" /></span>}
+                  {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
                 </h1>
                 {isOwnProfile ? (
                   <>
@@ -326,6 +486,11 @@ const Profile = () => {
                       setEditName(profile.full_name || "");
                       setEditBio(profile.bio || "");
                       setEditWebsite(profile.website || "");
+                      setEditSlug(profile.profile_slug || "");
+                      setEditCity(details?.current_city || "");
+                      setEditHometown(details?.hometown || "");
+                      setEditRelationship(details?.relationship_status || "prefer_not_to_say");
+                      setEditDetailsVisibility((details?.visibility as ProfileVisibility) || "friends");
                       setEditOpen(true);
                     }}>
                       <Settings className="h-4 w-4 mr-2" /> Edit Profile
@@ -378,9 +543,80 @@ const Profile = () => {
                   {profile.website}
                 </a>
               )}
+              {profile.profile_slug && <p className="text-xs text-muted-foreground mt-1">pixel/profile/{profile.profile_slug}</p>}
             </div>
           </div>
         </div>
+
+        {isOwnProfile && (
+          <Card className="mb-6 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">Professional Mode</h2>
+                <p className="text-sm text-muted-foreground">
+                  Keep your friends while allowing people to follow your public creator profile.
+                  {profile.is_private && !profile.professional_mode ? " Switch your account to public before enabling." : ""}
+                </p>
+              </div>
+              <Button
+                variant={profile.professional_mode ? "outline" : "default"}
+                disabled={profile.is_private && !profile.professional_mode}
+                onClick={() => void handleProfessionalMode(!profile.professional_mode)}
+              >
+                {profile.professional_mode ? "Turn off" : "Turn on"}
+              </Button>
+            </div>
+          </Card>
+        )}
+        {isOwnProfile && profile.professional_mode && (
+          <Card className="mb-6 p-4">
+            <h2 className="font-semibold">Creator analytics</h2>
+            <div className="mt-2 flex flex-wrap gap-6 text-sm">
+              <p><span className="font-semibold">{followers}</span> total followers</p>
+              <p><span className="font-semibold">+{recentFollowers}</span> followers in the last 30 days</p>
+              <p><span className="font-semibold">{posts.length}</span> published posts</p>
+            </div>
+          </Card>
+        )}
+
+        {(visibleDetails || visibleExperiences.length > 0) && (
+          <Card className="mb-6 p-4 space-y-4">
+            {visibleDetails && (
+              <div className="space-y-1 text-sm">
+                {visibleDetails.current_city && <p>Lives in {visibleDetails.current_city}</p>}
+                {visibleDetails.hometown && <p>From {visibleDetails.hometown}</p>}
+                {visibleDetails.relationship_status !== "prefer_not_to_say" && (
+                  <p>{visibleDetails.relationship_status.replace(/_/g, " ")}</p>
+                )}
+              </div>
+            )}
+            {visibleExperiences.map((experience) => (
+              <div key={experience.id} className="flex items-start justify-between gap-3 text-sm">
+                <div className="flex items-start gap-2">
+                  {experience.experience_type === "work"
+                    ? <BriefcaseBusiness className="mt-0.5 h-4 w-4" />
+                    : <GraduationCap className="mt-0.5 h-4 w-4" />}
+                  <div>
+                    <p className="font-medium">{experience.title} · {experience.organization}</p>
+                    {(experience.start_date || experience.end_date) && (
+                      <p className="text-muted-foreground">
+                        {experience.start_date ? new Date(`${experience.start_date}T00:00:00`).getFullYear() : ""}
+                        {" – "}
+                        {experience.end_date ? new Date(`${experience.end_date}T00:00:00`).getFullYear() : "Present"}
+                      </p>
+                    )}
+                    {experience.description && <p className="text-muted-foreground">{experience.description}</p>}
+                  </div>
+                </div>
+                {isOwnProfile && (
+                  <Button variant="ghost" size="sm" onClick={() => void handleDeleteExperience(experience.id)} aria-label="Remove profile experience">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            ))}
+          </Card>
+        )}
 
         {/* Suggested People Bar */}
         {!isPreviewing && suggested.length > 0 && (
@@ -446,7 +682,7 @@ const Profile = () => {
 
       {/* Edit Profile Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="glass">
+        <DialogContent className="glass max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Edit Profile</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div>
@@ -461,17 +697,131 @@ const Profile = () => {
               <label className="text-sm font-medium">Website</label>
               <Input value={editWebsite} onChange={(e) => setEditWebsite(e.target.value)} placeholder="https://yoursite.com" />
             </div>
+            <div>
+              <label className="text-sm font-medium">Profile URL</label>
+              <Input value={editSlug} onChange={(e) => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="your-name" maxLength={30} />
+              <p className="text-xs text-muted-foreground mt-1">3–30 lowercase letters, numbers, or hyphens. Leave blank to use your account ID.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-sm font-medium">Current city</label>
+                <Input value={editCity} onChange={(e) => setEditCity(e.target.value)} maxLength={100} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Hometown</label>
+                <Input value={editHometown} onChange={(e) => setEditHometown(e.target.value)} maxLength={100} />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Relationship status</label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editRelationship} onChange={(e) => setEditRelationship(e.target.value)}>
+                <option value="prefer_not_to_say">Prefer not to say</option>
+                <option value="single">Single</option>
+                <option value="in_relationship">In a relationship</option>
+                <option value="engaged">Engaged</option>
+                <option value="married">Married</option>
+                <option value="partnered">Partnered</option>
+                <option value="complicated">It’s complicated</option>
+                <option value="separated">Separated</option>
+                <option value="widowed">Widowed</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Details audience</label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editDetailsVisibility} onChange={(e) => setEditDetailsVisibility(e.target.value as ProfileVisibility)}>
+                <option value="public">Public</option>
+                <option value="friends">Friends</option>
+                <option value="only_me">Only me</option>
+              </select>
+            </div>
+            <div className="border-t pt-4 space-y-3">
+              <h3 className="font-medium">Add work or education</h3>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editExperienceType} onChange={(e) => setEditExperienceType(e.target.value as ExperienceType)}>
+                <option value="work">Work</option>
+                <option value="education">Education</option>
+              </select>
+              <Input value={editExperienceTitle} onChange={(e) => setEditExperienceTitle(e.target.value)} placeholder={editExperienceType === "work" ? "Job title" : "Degree or program"} maxLength={100} />
+              <Input value={editExperienceOrganization} onChange={(e) => setEditExperienceOrganization(e.target.value)} placeholder={editExperienceType === "work" ? "Company" : "School"} maxLength={120} />
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-xs text-muted-foreground">Start</label><Input type="month" value={editExperienceStart} onChange={(e) => setEditExperienceStart(e.target.value)} /></div>
+                <div><label className="text-xs text-muted-foreground">End (optional)</label><Input type="month" value={editExperienceEnd} onChange={(e) => setEditExperienceEnd(e.target.value)} /></div>
+              </div>
+              <div>
+                <label className="text-sm font-medium">Experience audience</label>
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editExperienceVisibility} onChange={(e) => setEditExperienceVisibility(e.target.value as ProfileVisibility)}>
+                  <option value="public">Public</option>
+                  <option value="friends">Friends</option>
+                  <option value="only_me">Only me</option>
+                </select>
+              </div>
+            </div>
             <Button className="w-full" disabled={saving} onClick={async () => {
+              const normalizedSlug = editSlug.trim().toLowerCase();
+              if (normalizedSlug && !/^[a-z0-9][a-z0-9-]{2,29}$/.test(normalizedSlug)) {
+                toast.error("Profile URL must be 3–30 characters and start with a letter or number.");
+                return;
+              }
+              const experienceTitle = editExperienceTitle.trim();
+              const experienceOrganization = editExperienceOrganization.trim();
+              if (Boolean(experienceTitle) !== Boolean(experienceOrganization)) {
+                toast.error("Enter both a title and an organization, or leave both blank.");
+                return;
+              }
+              if (editExperienceStart && editExperienceEnd && editExperienceEnd < editExperienceStart) {
+                toast.error("Experience end date must be after its start date.");
+                return;
+              }
               setSaving(true);
               try {
-                const { error } = await supabase.from("profiles").update({
-                  full_name: editName, bio: editBio, website: editWebsite
-                }).eq("id", user!.id);
+                const { data: createdExperienceId, error } = await supabase.rpc("save_profile_identity", {
+                  p_profile_slug: normalizedSlug,
+                  p_full_name: editName,
+                  p_bio: editBio,
+                  p_website: editWebsite,
+                  p_current_city: editCity.trim(),
+                  p_hometown: editHometown.trim(),
+                  p_relationship_status: editRelationship,
+                  p_details_visibility: editDetailsVisibility,
+                  p_experience_type: editExperienceType,
+                  p_experience_title: experienceTitle,
+                  p_experience_organization: experienceOrganization,
+                  p_experience_start: editExperienceStart ? `${editExperienceStart}-01` : null,
+                  p_experience_end: editExperienceEnd ? `${editExperienceEnd}-01` : null,
+                  p_experience_visibility: editExperienceVisibility,
+                });
                 if (error) throw error;
+                setDetails({
+                  current_city: editCity.trim(),
+                  hometown: editHometown.trim(),
+                  relationship_status: editRelationship,
+                  visibility: editDetailsVisibility,
+                });
+                setProfile({
+                  ...profile,
+                  full_name: editName,
+                  bio: editBio,
+                  website: editWebsite,
+                  profile_slug: normalizedSlug || null,
+                });
+                if (createdExperienceId) {
+                  setExperiences((current) => [...current, {
+                    id: createdExperienceId,
+                    experience_type: editExperienceType,
+                    title: experienceTitle,
+                    organization: experienceOrganization,
+                    description: "",
+                    start_date: editExperienceStart ? `${editExperienceStart}-01` : null,
+                    end_date: editExperienceEnd ? `${editExperienceEnd}-01` : null,
+                    visibility: editExperienceVisibility,
+                  }]);
+                }
                 toast.success("Profile updated!");
                 setEditOpen(false);
-                fetchProfile();
-              } catch { toast.error("Failed to update profile"); }
+                navigate(`/profile/${normalizedSlug || user!.id}`, { replace: true });
+              } catch (error) {
+                console.error("[profile] Could not save profile", error);
+                toast.error(error instanceof Error ? error.message : "Failed to update profile.");
+              }
               finally { setSaving(false); }
             }}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Changes"}

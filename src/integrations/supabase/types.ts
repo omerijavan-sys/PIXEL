@@ -721,7 +721,9 @@ export type Database = {
           id: string
           is_private: boolean
           pixel_verified: boolean
+          profile_slug: string | null
           profile_locked: boolean
+          professional_mode: boolean
           show_activity: boolean
           updated_at: string
           username: string
@@ -736,7 +738,9 @@ export type Database = {
           id: string
           is_private?: boolean
           pixel_verified?: boolean
+          profile_slug?: string | null
           profile_locked?: boolean
+          professional_mode?: boolean
           show_activity?: boolean
           updated_at?: string
           username: string
@@ -750,11 +754,79 @@ export type Database = {
           id?: string
           is_private?: boolean
           pixel_verified?: boolean
+          profile_slug?: string | null
           profile_locked?: boolean
+          professional_mode?: boolean
           show_activity?: boolean
           updated_at?: string
           username?: string
           website?: string | null
+        }
+        Relationships: []
+      }
+      profile_details: {
+        Row: {
+          current_city: string
+          hometown: string
+          relationship_status: string
+          updated_at: string
+          user_id: string
+          visibility: string
+        }
+        Insert: {
+          current_city?: string
+          hometown?: string
+          relationship_status?: string
+          updated_at?: string
+          user_id: string
+          visibility?: string
+        }
+        Update: {
+          current_city?: string
+          hometown?: string
+          relationship_status?: string
+          updated_at?: string
+          user_id?: string
+          visibility?: string
+        }
+        Relationships: []
+      }
+      profile_experiences: {
+        Row: {
+          created_at: string
+          description: string
+          end_date: string | null
+          experience_type: string
+          id: string
+          organization: string
+          start_date: string | null
+          title: string
+          user_id: string
+          visibility: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          end_date?: string | null
+          experience_type: string
+          id?: string
+          organization: string
+          start_date?: string | null
+          title: string
+          user_id: string
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          end_date?: string | null
+          experience_type?: string
+          id?: string
+          organization?: string
+          start_date?: string | null
+          title?: string
+          user_id?: string
+          visibility?: string
         }
         Relationships: []
       }
@@ -1128,6 +1200,10 @@ export type Database = {
       Args: { _profile_id: string }
       Returns: boolean
     }
+    can_view_profile_field: {
+      Args: { p_owner_id: string; p_visibility: string }
+      Returns: boolean
+    }
       cleanup_expired_stories: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -1168,6 +1244,26 @@ export type Database = {
       set_community_group_moderator: {
         Args: { p_group_id: string; p_make_moderator: boolean; p_user_id: string }
         Returns: undefined
+      }
+      set_professional_mode: { Args: { p_enabled: boolean }; Returns: undefined }
+      save_profile_identity: {
+        Args: {
+          p_bio: string
+          p_current_city: string
+          p_details_visibility: string
+          p_experience_end: string | null
+          p_experience_organization: string
+          p_experience_start: string | null
+          p_experience_title: string
+          p_experience_type: string
+          p_experience_visibility: string
+          p_full_name: string
+          p_hometown: string
+          p_profile_slug: string
+          p_relationship_status: string
+          p_website: string
+        }
+        Returns: string | null
       }
       review_pixel_verification: {
         Args: { p_request_id: string; p_review_note?: string; p_status: string }

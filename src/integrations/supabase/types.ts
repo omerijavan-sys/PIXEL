@@ -131,6 +131,84 @@ export type Database = {
         }
         Relationships: []
       }
+      community_group_members: {
+        Row: {
+          created_at: string
+          group_id: string
+          role: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          group_id: string
+          role?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          role?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      community_group_posts: {
+        Row: {
+          body: string
+          created_at: string
+          group_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          group_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          group_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      community_groups: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          name: string
+          privacy: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          name: string
+          privacy?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          name?: string
+          privacy?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           created_at: string
@@ -597,6 +675,7 @@ export type Database = {
           full_name: string | null
           id: string
           is_private: boolean
+          pixel_verified: boolean
           show_activity: boolean
           updated_at: string
           username: string
@@ -610,6 +689,7 @@ export type Database = {
           full_name?: string | null
           id: string
           is_private?: boolean
+          pixel_verified?: boolean
           show_activity?: boolean
           updated_at?: string
           username: string
@@ -622,6 +702,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           is_private?: boolean
+          pixel_verified?: boolean
           show_activity?: boolean
           updated_at?: string
           username?: string
@@ -644,6 +725,42 @@ export type Database = {
         Update: {
           created_at?: string
           post_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pixel_verification_requests: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          reason: string
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          reason: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          reason?: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
           user_id?: string
         }
         Relationships: []
@@ -972,6 +1089,10 @@ export type Database = {
         Returns: undefined
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_community_group_admin: { Args: { p_group_id: string }; Returns: boolean }
+      is_community_group_member: { Args: { p_group_id: string }; Returns: boolean }
+      is_community_group_owner: { Args: { p_group_id: string }; Returns: boolean }
+      is_community_group_participant: { Args: { p_group_id: string }; Returns: boolean }
       join_live_stream: {
         Args: { p_stream_id: string }
         Returns: number
@@ -983,6 +1104,20 @@ export type Database = {
       can_view_story: {
         Args: { p_story_id: string }
         Returns: boolean
+      }
+      join_community_group: { Args: { p_group_id: string }; Returns: string }
+      leave_community_group: { Args: { p_group_id: string }; Returns: undefined }
+      review_community_group_member: {
+        Args: { p_accept: boolean; p_group_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_community_group_moderator: {
+        Args: { p_group_id: string; p_make_moderator: boolean; p_user_id: string }
+        Returns: undefined
+      }
+      review_pixel_verification: {
+        Args: { p_request_id: string; p_review_note?: string; p_status: string }
+        Returns: undefined
       }
       request_to_follow: {
         Args: { p_target_id: string }

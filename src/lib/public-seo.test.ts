@@ -47,6 +47,8 @@ describe("public SEO boundaries", () => {
     expect(app.headers["X-Robots-Tag"]).toBe("noindex, nofollow");
     expect(new RegExp(`^${app.src}$`).test("/messages")).toBe(true);
     expect(new RegExp(`^${app.src}$`).test("/profile/example-user")).toBe(true);
+    expect(new RegExp(`^${app.src}$`).test("/groups/example-group")).toBe(true);
+    expect(new RegExp(`^${app.src}$`).test("/verification")).toBe(true);
     expect(config.routes.at(-1)).toMatchObject({ status: 404, dest: "/404.html" });
   });
 });

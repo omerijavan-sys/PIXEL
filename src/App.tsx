@@ -35,6 +35,8 @@ import About from "./pages/About";
 import Live from "./pages/Live";
 import SavedPosts from "./pages/SavedPosts";
 import AdminReports from "./pages/AdminReports";
+import Groups from "./pages/Groups";
+import Verification from "./pages/Verification";
 import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
@@ -78,6 +80,9 @@ const App = () => (
               <Route path="/sports" element={<Sports />} />
               <Route path="/camera" element={<Camera />} />
               <Route path="/people" element={<People />} />
+              <Route path="/groups" element={<Groups />} />
+              <Route path="/groups/:groupId" element={<Groups />} />
+              <Route path="/verification" element={<Verification />} />
               <Route path="/live" element={<Live />} />
               <Route path="/saved" element={<SavedPosts />} />
               <Route path="/admin/reports" element={<AdminReports />} />

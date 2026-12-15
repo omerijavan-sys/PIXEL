@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Grid, Settings, Trash2, Play } from "lucide-react";
+import { Loader2, Grid, Settings, Trash2, Play, BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -239,7 +239,10 @@ const Profile = () => {
 
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
-                <h1 className="text-lg sm:text-2xl font-semibold">{profile.username}</h1>
+                <h1 className="flex items-center gap-1.5 text-lg font-semibold sm:text-2xl">
+                  {profile.username}
+                  {profile.pixel_verified && <BadgeCheck aria-label="PIXEL Verified" title="PIXEL Verified" className="h-5 w-5 shrink-0 text-primary" />}
+                </h1>
                 {isOwnProfile ? (
                   <Button variant="outline" size="sm" className="text-xs sm:text-sm h-8" onClick={() => {
                     setEditName(profile.full_name || "");

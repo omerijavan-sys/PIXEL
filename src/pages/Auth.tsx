@@ -143,6 +143,12 @@ const Auth = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    if (Capacitor.isNativePlatform()) {
+      // Google refuses OAuth inside embedded WebViews (disallowed_useragent), so the
+      // in-app button cannot complete the flow until a system-browser handoff exists.
+      toast.info("Google blocks sign-in inside apps. Use email here, or sign in with Google on the PIXEL website.");
+      return;
+    }
     setLoading(true);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
@@ -370,7 +376,6 @@ const Auth = () => {
             </Button>
           </form>
 
-          {!Capacitor.isNativePlatform() && <>
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-white/10" />
@@ -396,6 +401,7 @@ const Auth = () => {
             Continue with Google
           </Button>
 
+          {!Capacitor.isNativePlatform() && <>
           <Button
             type="button"
             variant="outline"

@@ -5,7 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -20,6 +20,10 @@ const Settings = () => {
   };
 
   const menuItems: { icon: LucideIcon; label: string; onClick?: () => void; href?: string }[] = [
+    { icon: HomeIcon, label: "Home", onClick: () => navigate("/home") },
+    { icon: Search, label: "Explore", onClick: () => navigate("/explore") },
+    { icon: Radio, label: "Live", onClick: () => navigate("/live") },
+    { icon: UserPlus, label: "Find people", onClick: () => navigate("/people") },
     { icon: User, label: "Edit Profile", onClick: () => navigate(`/profile/${user?.id}`) },
     { icon: Bell, label: "Notifications", onClick: () => navigate("/notifications") },
     { icon: Palette, label: "Appearance", onClick: () => navigate("/settings/appearance") },

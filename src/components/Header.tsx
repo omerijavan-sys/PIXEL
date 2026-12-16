@@ -1,58 +1,58 @@
-import { useEffect, useState } from "react";
-import { Users, MessageCircle, Settings, UsersRound } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft, Clapperboard, Home, MessageCircle, Menu, Search, UserRound, Users, UsersRound } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { Logo } from "./Logo";
+
+const iconLink = (active: boolean) =>
+  `flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-accent ${active ? "text-primary" : "text-muted-foreground"}`;
 
 export const Header = () => {
   const location = useLocation();
-  const isActive = (path: string) => location.pathname === path;
-  const [scrolled, setScrolled] = useState(false);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const path = location.pathname;
+  const isHome = path === "/home";
+  const profilePath = user ? `/profile/${user.id}` : "/auth";
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  // Back goes to the previous screen, or Home when the page was opened directly.
+  const goBack = () => {
+    if (window.history.length > 1 && location.key !== "default") navigate(-1);
+    else navigate("/home");
+  };
+
+  const centerLinks = [
+    { to: "/home", icon: Home, label: "Home", active: isHome },
+    { to: "/friends", icon: Users, label: "Friends", active: path === "/friends" || path === "/people" },
+    { to: "/reels", icon: Clapperboard, label: "Reels", active: path.startsWith("/reels") },
+    { to: profilePath, icon: UserRound, label: "Profile", active: path.startsWith("/profile") },
+  ];
 
   return (
-    <header
-      className={`sticky top-0 z-50 border-b transition-all duration-500 ${
-        scrolled
-          ? "bg-transparent backdrop-blur-md border-transparent"
-          : "glass border-border"
-      }`}
-    >
-      <div className="container mx-auto px-4 h-14 flex items-center justify-between relative">
-        <div
-          className={`transition-all duration-500 ease-out ${
-            scrolled
-              ? "absolute left-1/2 -translate-x-1/2 opacity-90"
-              : "relative translate-x-0"
-          }`}
-        >
-          <Logo />
+    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
+      <div className="container mx-auto flex h-14 items-center justify-between gap-2 px-2 sm:px-4">
+        <div className="flex items-center gap-1">
+          {!isHome && (
+            <button type="button" onClick={goBack} aria-label="Go back" className={iconLink(false)}>
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <Link to="/home" aria-label="PIXEL home"><Logo /></Link>
         </div>
-        <nav
-          className={`flex items-center gap-5 transition-opacity duration-500 ${
-            scrolled ? "opacity-0 pointer-events-none" : "opacity-100"
-          }`}
-        >
-          <Link to="/people" className={`transition-colors hover:text-primary ${isActive("/people") ? "text-primary" : "text-muted-foreground"}`}>
-            <Users className="h-6 w-6" />
-          </Link>
-          <Link to="/friends" aria-label="Friends" className={`transition-colors hover:text-primary ${isActive("/friends") ? "text-primary" : "text-muted-foreground"}`}>
-            <Users className="h-6 w-6" />
-          </Link>
-          <Link to="/groups" aria-label="Groups" className={`transition-colors hover:text-primary ${location.pathname.startsWith("/groups") ? "text-primary" : "text-muted-foreground"}`}>
-            <UsersRound className="h-6 w-6" />
-          </Link>
-          <Link to="/messages" className={`transition-colors hover:text-primary ${isActive("/messages") ? "text-primary" : "text-muted-foreground"}`}>
-            <MessageCircle className="h-6 w-6" />
-          </Link>
-          <Link to="/settings" className={`transition-colors hover:text-primary ${isActive("/settings") ? "text-primary" : "text-muted-foreground"}`}>
-            <Settings className="h-6 w-6" />
-          </Link>
+
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+          {centerLinks.map(({ to, icon: Icon, label, active }) => (
+            <Link key={label} to={to} aria-label={label} aria-current={active ? "page" : undefined}
+              className={`flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors hover:bg-accent ${active ? "bg-primary/10 text-primary" : "text-muted-foreground"}`}>
+              <Icon className="h-5 w-5" />{label}
+            </Link>
+          ))}
+        </nav>
+
+        <nav className="flex items-center gap-1" aria-label="Shortcuts">
+          <Link to="/explore" aria-label="Search" className={iconLink(path === "/explore")}><Search className="h-5 w-5" /></Link>
+          <Link to="/groups" aria-label="Groups" className={iconLink(path.startsWith("/groups"))}><UsersRound className="h-5 w-5" /></Link>
+          <Link to="/messages" aria-label="Messages" className={iconLink(path === "/messages")}><MessageCircle className="h-5 w-5" /></Link>
+          <Link to="/settings" aria-label="Menu" className={iconLink(path.startsWith("/settings"))}><Menu className="h-5 w-5" /></Link>
         </nav>
       </div>
     </header>

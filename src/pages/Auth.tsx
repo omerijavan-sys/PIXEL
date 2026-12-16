@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { lovable } from "@/integrations/lovable";
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,19 +145,15 @@ const Auth = () => {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: nextUrl,
-        },
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: `${window.location.origin}${nextPath}`,
       });
-      if (error) throw error;
-    } catch (error: any) {
-      if (error?.message?.toLowerCase().includes("missing oauth secret")) {
-        toast.error("Google sign-in is not configured in Supabase. Add the Google OAuth client ID and secret.");
-      } else {
-        toast.error(error.message);
-      }
+      if (result.redirected) return;
+      if (result.error) throw result.error;
+      navigate(nextPath, { replace: true });
+    } catch (error) {
+      console.error("[auth] Google sign-in failed", error);
+      toast.error(error instanceof Error && error.message ? error.message : "Google sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -164,19 +162,15 @@ const Auth = () => {
   const handleAppleSignIn = async () => {
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "apple",
-        options: {
-          redirectTo: nextUrl,
-        },
+      const result = await lovable.auth.signInWithOAuth("apple", {
+        redirect_uri: `${window.location.origin}${nextPath}`,
       });
-      if (error) throw error;
-    } catch (error: any) {
-      if (error?.message?.toLowerCase().includes("missing oauth secret")) {
-        toast.error("Apple sign-in is not configured in Supabase. Add the Apple Services ID and secret.");
-      } else {
-        toast.error(error.message);
-      }
+      if (result.redirected) return;
+      if (result.error) throw result.error;
+      navigate(nextPath, { replace: true });
+    } catch (error) {
+      console.error("[auth] Apple sign-in failed", error);
+      toast.error(error instanceof Error && error.message ? error.message : "Apple sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -376,6 +370,7 @@ const Auth = () => {
             </Button>
           </form>
 
+          {!Capacitor.isNativePlatform() && <>
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-white/10" />
@@ -413,6 +408,7 @@ const Auth = () => {
             </svg>
             Continue with Apple
           </Button>
+          </>}
 
           <div className="mt-4 text-center text-sm">
             <button type="button" onClick={() => setIsLogin(!isLogin)} className="text-primary hover:underline">

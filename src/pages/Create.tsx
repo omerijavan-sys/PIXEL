@@ -9,7 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Upload, Loader2, Camera as CameraIcon } from "lucide-react";
+import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { POST_AUDIENCES, type PostAudience } from "@/lib/reactions";
+
+const AUDIENCE_ICONS = { public: Globe, friends: Users, only_me: Lock } as const;
 import { Input } from "@/components/ui/input";
 
 const FILTERS = [
@@ -32,6 +36,7 @@ const Create = () => {
   const [loading, setLoading] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState(0);
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
+  const [audience, setAudience] = useState<PostAudience>("public");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Pick up a photo captured from the /camera route
@@ -120,6 +125,7 @@ const Create = () => {
           video_url: urlData.publicUrl,
           media_type: "video",
           caption,
+          audience,
         });
         if (insertError) throw insertError;
       } else {
@@ -134,13 +140,14 @@ const Create = () => {
           image_url: urlData.publicUrl,
           media_type: "image",
           caption,
+          audience,
         });
         if (insertError) throw insertError;
       }
       toast.success("Post created successfully!");
       navigate("/home");
-    } catch (error: any) {
-      toast.error(error.message);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Could not create post");
     } finally {
       setLoading(false);
     }
@@ -206,6 +213,29 @@ const Create = () => {
                 )}
 
                 <Textarea placeholder="Write a caption..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
+
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">Who can see this post?</p>
+                  <Select value={audience} onValueChange={(value) => setAudience(value as PostAudience)}>
+                    <SelectTrigger aria-label="Post audience">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {POST_AUDIENCES.map((option) => {
+                        const Icon = AUDIENCE_ICONS[option.key];
+                        return (
+                          <SelectItem key={option.key} value={option.key}>
+                            <span className="flex items-center gap-2">
+                              <Icon className="h-4 w-4" />
+                              <span className="font-medium">{option.label}</span>
+                              <span className="text-xs text-muted-foreground">{option.description}</span>
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
               <Button type="submit" disabled={!file || loading} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">

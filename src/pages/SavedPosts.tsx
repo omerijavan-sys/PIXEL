@@ -17,8 +17,9 @@ type SavedPost = {
   caption: string | null;
   created_at: string;
   user_id: string;
+  audience: string;
   profiles: { id: string; username: string; avatar_url: string | null };
-  likes: { user_id: string }[];
+  likes: { user_id: string; reaction: string }[];
 };
 
 const SavedPosts = () => {
@@ -48,7 +49,7 @@ const SavedPosts = () => {
         }
         const { data, error: postsError } = await supabase
           .from("posts")
-          .select("id, image_url, video_url, media_type, caption, created_at, user_id, profiles:user_id(id, username, avatar_url), likes(user_id)")
+          .select("id, image_url, video_url, media_type, caption, created_at, user_id, audience, profiles:user_id(id, username, avatar_url), likes(user_id, reaction)")
           .in("id", postIds);
         if (postsError) throw postsError;
         const postById = new Map((data ?? []).map((post) => [post.id, post as SavedPost]));

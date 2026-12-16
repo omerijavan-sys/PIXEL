@@ -14,6 +14,7 @@ import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Logo } from "@/components/Logo";
+import { MESSAGE_REACTIONS } from "@/lib/reactions";
 import { BottomNav } from "@/components/BottomNav";
 
 interface Message {
@@ -23,6 +24,12 @@ interface Message {
   content: string;
   created_at: string;
   read_at: string | null;
+}
+
+interface MessageReaction {
+  message_id: string;
+  user_id: string;
+  emoji: string;
 }
 
 interface Profile {
@@ -185,6 +192,8 @@ const Messages = () => {
     try { return new Set(JSON.parse(localStorage.getItem("ai_chats") || "[]")); } catch { return new Set(); }
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [messageReactions, setMessageReactions] = useState<Record<string, MessageReaction[]>>({});
+  const [reactingTo, setReactingTo] = useState<string | null>(null);
 
   const persistAiChats = (s: Set<string>) => {
     setAiChats(new Set(s));
@@ -302,9 +311,9 @@ const Messages = () => {
             })).filter((m) => !m.content.startsWith("["));
             const reply = await generateAiReply(convo, "auto_reply");
             if (reply) {
-              await supabase.from("messages").insert({ sender_id: user.id, receiver_id: msg.sender_id, content: reply });
-              if (msg.sender_id === selectedChat) {
-                setMessages((prev) => [...prev, { id: Math.random().toString(), sender_id: user.id, receiver_id: msg.sender_id, content: reply, created_at: new Date().toISOString(), read_at: null }]);
+              const { data: sentReply } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: msg.sender_id, content: reply }).select().single();
+              if (sentReply && msg.sender_id === selectedChat) {
+                setMessages((prev) => [...prev, sentReply]);
               }
             }
           } catch (e) {
@@ -324,6 +333,19 @@ const Messages = () => {
         .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedChat}),and(sender_id.eq.${selectedChat},receiver_id.eq.${user.id})`)
         .order("created_at", { ascending: true });
       setMessages(data || []);
+      const ids = (data ?? []).map((message) => message.id);
+      if (ids.length > 0) {
+        const { data: reactionRows, error: reactionError } = await supabase
+          .from("message_reactions")
+          .select("message_id, user_id, emoji")
+          .in("message_id", ids);
+        if (reactionError) console.error("[messages] Could not load reactions", reactionError);
+        const grouped: Record<string, MessageReaction[]> = {};
+        for (const row of reactionRows ?? []) (grouped[row.message_id] ??= []).push(row);
+        setMessageReactions(grouped);
+      } else {
+        setMessageReactions({});
+      }
       const { error: readError } = await supabase.from("messages")
         .update({ read_at: new Date().toISOString() })
         .eq("sender_id", selectedChat)
@@ -347,20 +369,55 @@ const Messages = () => {
     return () => { supabase.removeChannel(channel); };
   }, [user, selectedChat]);
 
+  useEffect(() => {
+    if (!user) return;
+    const applyChange = (payload: { eventType: string; new: Partial<MessageReaction>; old: Partial<MessageReaction> }) => {
+      setMessageReactions((prev) => {
+        const row = (payload.eventType === "DELETE" ? payload.old : payload.new) as MessageReaction;
+        if (!row?.message_id || !row.user_id) return prev;
+        const others = (prev[row.message_id] ?? []).filter((reaction) => reaction.user_id !== row.user_id);
+        return { ...prev, [row.message_id]: payload.eventType === "DELETE" ? others : [...others, row] };
+      });
+    };
+    const channel = supabase
+      .channel("message-reactions-" + user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, applyChange)
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user]);
+
+  const reactToMessage = async (messageId: string, emoji: string) => {
+    setReactingTo(null);
+    if (!user) return;
+    const previous = messageReactions[messageId] ?? [];
+    const mine = previous.find((reaction) => reaction.user_id === user.id);
+    const others = previous.filter((reaction) => reaction.user_id !== user.id);
+    const removing = mine?.emoji === emoji;
+    setMessageReactions((prev) => ({ ...prev, [messageId]: removing ? others : [...others, { message_id: messageId, user_id: user.id, emoji }] }));
+    const { error } = removing
+      ? await supabase.from("message_reactions").delete().eq("message_id", messageId).eq("user_id", user.id)
+      : await supabase.from("message_reactions").upsert({ message_id: messageId, user_id: user.id, emoji }, { onConflict: "message_id,user_id" });
+    if (error) {
+      console.error("[messages] Could not update reaction", error);
+      setMessageReactions((prev) => ({ ...prev, [messageId]: previous }));
+      toast({ title: "Couldn't react to that message", variant: "destructive" });
+    }
+  };
+
   const sendMessage = async () => {
     if (!messageText.trim() || !selectedChat || !user) return;
-    const { error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content: messageText });
+    const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content: messageText }).select().single();
     if (error) { toast({ title: "Error", description: "Failed to send message", variant: "destructive" }); return; }
-    setMessages((prev) => [...prev, { id: Math.random().toString(), sender_id: user.id, receiver_id: selectedChat, content: messageText, created_at: new Date().toISOString(), read_at: null }]);
+    setMessages((prev) => [...prev, sent]);
     await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: messageText.substring(0, 100) });
     setMessageText("");
   };
 
   const insertMessage = async (content: string) => {
     if (!selectedChat || !user) return;
-    const { error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content });
+    const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content }).select().single();
     if (error) { toast({ title: "Error", description: "Failed to send", variant: "destructive" }); return; }
-    setMessages((prev) => [...prev, { id: Math.random().toString(), sender_id: user.id, receiver_id: selectedChat, content, created_at: new Date().toISOString(), read_at: null }]);
+    setMessages((prev) => [...prev, sent]);
     await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: content.substring(0, 100) });
   };
 
@@ -618,7 +675,34 @@ const Messages = () => {
                       <AvatarFallback className="text-[10px]">{selectedProfile.username[0]?.toUpperCase()}</AvatarFallback>
                     </Avatar>
                   )}
-                  <div className={`max-w-[82%] sm:max-w-[72%] ${own ? "items-end" : "items-start"} flex flex-col`}>
+                  <div className={`group relative max-w-[82%] sm:max-w-[72%] ${own ? "items-end" : "items-start"} flex flex-col`}>
+                    <div className={`absolute top-1 z-10 ${own ? "right-full mr-1" : "left-full ml-1"}`}>
+                      <button
+                        type="button"
+                        onClick={() => setReactingTo((current) => (current === message.id ? null : message.id))}
+                        aria-label="React to message"
+                        aria-expanded={reactingTo === message.id}
+                        className={`rounded-full p-1.5 text-zinc-400 transition-opacity hover:bg-white/10 hover:text-amber-200 focus:opacity-100 ${reactingTo === message.id ? "opacity-100" : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"}`}
+                      >
+                        <Smile className="h-4 w-4" />
+                      </button>
+                      {reactingTo === message.id && (
+                        <div role="menu" aria-label="Choose a reaction" className={`absolute bottom-full mb-1 flex gap-0.5 rounded-full border border-white/10 bg-[#15131a]/95 px-1.5 py-1 shadow-xl backdrop-blur-xl ${own ? "right-0" : "left-0"}`}>
+                          {MESSAGE_REACTIONS.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => void reactToMessage(message.id, emoji)}
+                              aria-label={`React with ${emoji}`}
+                              className={`rounded-full p-1 text-xl leading-none transition-transform hover:scale-125 ${messageReactions[message.id]?.some((reaction) => reaction.user_id === user?.id && reaction.emoji === emoji) ? "bg-white/15" : ""}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <div className={`rounded-2xl border px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:px-4 ${
                       own
                         ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
@@ -626,6 +710,17 @@ const Messages = () => {
                     } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") ? "p-1.5" : ""}`}>
                       <MessageContent content={message.content} own={own} />
                     </div>
+                    {(messageReactions[message.id]?.length ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setReactingTo(message.id)}
+                        aria-label={`Reactions: ${messageReactions[message.id].map((reaction) => reaction.emoji).join(" ")}`}
+                        className={`-mt-2 flex items-center gap-0.5 rounded-full border border-white/10 bg-[#1b1920] px-1.5 py-0.5 text-xs shadow ${own ? "mr-2 self-end" : "ml-2 self-start"}`}
+                      >
+                        {[...new Set(messageReactions[message.id].map((reaction) => reaction.emoji))].join("")}
+                        {messageReactions[message.id].length > 1 && <span className="pl-0.5 text-[10px] text-zinc-400">{messageReactions[message.id].length}</span>}
+                      </button>
+                    )}
                     <span className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500">
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}

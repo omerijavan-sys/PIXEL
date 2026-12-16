@@ -11,3 +11,4 @@
 - [ ] Verify SEO changes, lint, and deployment limitations; report exact files and owner actions
 - [x] Reject client-supplied system roles in Prime AI messages
 - [ ] Resolve likes and comments visibility findings after owner confirms intended audience
+- [x] Post reactions (Like, Love, Haha, Wow, Sad, Angry), comment replies, per-post audience, and direct-message reactions — needs the `20261216090000_pixel_reactions_replies_audience` migration applied to the live database

@@ -213,6 +213,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          parent_id: string | null
           post_id: string
           text: string
           updated_at: string
@@ -222,6 +223,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          parent_id?: string | null
           post_id: string
           text: string
           updated_at?: string
@@ -230,12 +232,20 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          parent_id?: string | null
           post_id?: string
           text?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "comments_post_id_fkey"
             columns: ["post_id"]
@@ -391,6 +401,7 @@ export type Database = {
           created_at: string
           id: string
           post_id: string
+          reaction: string
           user_id: string
         }
         ComputedFields: never
@@ -398,12 +409,14 @@ export type Database = {
           created_at?: string
           id?: string
           post_id: string
+          reaction?: string
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
           post_id?: string
+          reaction?: string
           user_id?: string
         }
         Relationships: [
@@ -419,6 +432,36 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          message_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji: string
+          message_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
             referencedColumns: ["id"]
           },
         ]
@@ -672,6 +715,7 @@ export type Database = {
       }
       posts: {
         Row: {
+          audience: string
           caption: string | null
           created_at: string
           id: string
@@ -683,6 +727,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audience?: string
           caption?: string | null
           created_at?: string
           id?: string
@@ -693,6 +738,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          audience?: string
           caption?: string | null
           created_at?: string
           id?: string
@@ -937,6 +983,96 @@ export type Database = {
           target_user_id?: string
         }
         Relationships: []
+      }
+      reel_comments: {
+        Row: {
+          created_at: string
+          id: string
+          parent_id: string | null
+          reel_id: string
+          text: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          parent_id?: string | null
+          reel_id: string
+          text: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          parent_id?: string | null
+          reel_id?: string
+          text?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "reel_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reel_comments_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reel_comments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reel_likes: {
+        Row: {
+          created_at: string
+          id: string
+          reel_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reel_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reel_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_likes_reel_id_fkey"
+            columns: ["reel_id"]
+            isOneToOne: false
+            referencedRelation: "reels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reel_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reels: {
         Row: {
@@ -1188,6 +1324,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+    are_friends: {
+      Args: { _a: string; _b: string }
+      Returns: boolean
+    }
+    can_access_message: {
+      Args: { _message_id: string }
+      Returns: boolean
+    }
+    can_view_post: {
+      Args: { _post_id: string }
+      Returns: boolean
+    }
+    can_view_reel: {
+      Args: { _reel_id: string }
+      Returns: boolean
+    }
     block_user: {
       Args: { p_target_id: string }
       Returns: undefined

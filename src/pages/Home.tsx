@@ -41,7 +41,7 @@ const Home = () => {
     try {
       const { data, error } = await supabase
         .from("posts")
-        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, profiles:user_id (id, username, avatar_url), likes (user_id)`)
+        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;

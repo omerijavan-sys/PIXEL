@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Heart, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
+import { Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { POST_AUDIENCES, POST_REACTIONS, getPostReaction, topReactions, type PostAudience, type PostReaction } from "@/lib/reactions";
 
 interface PostCardProps {
   post: {
@@ -30,7 +31,8 @@ interface PostCardProps {
       username: string;
       avatar_url: string;
     };
-    likes: { user_id: string }[];
+    likes: { user_id: string; reaction?: string | null }[];
+    audience?: string;
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
@@ -38,10 +40,13 @@ interface PostCardProps {
 
 export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const { user } = useAuth();
-  const [liked, setLiked] = useState(
-    post.likes.some((like) => like.user_id === user?.id)
-  );
-  const [likeCount, setLikeCount] = useState(post.likes.length);
+  const [reactions, setReactions] = useState(post.likes);
+  const myReaction = reactions.find((like) => like.user_id === user?.id);
+  const currentReaction = myReaction ? getPostReaction(myReaction.reaction) : null;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [audience, setAudience] = useState(post.audience ?? "public");
+  const pickerTimer = useRef<ReturnType<typeof setTimeout>>();
+  const longPressed = useRef(false);
   const [loading, setLoading] = useState(false);
   const [muted, setMuted] = useGlobalMute();
   const [videoLoading, setVideoLoading] = useState(true);
@@ -110,38 +115,79 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   }, [securedVideoUrl]);
 
 
-  const handleLike = async () => {
+  useEffect(() => {
+    setReactions(post.likes);
+  }, [post.likes]);
+
+  useEffect(() => () => clearTimeout(pickerTimer.current), []);
+
+  const handleReact = async (next: PostReaction | null) => {
+    setPickerOpen(false);
     if (!user || isGuest) {
-      if (isGuest) toast.info("Sign in to like posts");
+      toast.info("Sign in to react to posts");
       return;
     }
-    
+    if (loading) return;
+    const previous = reactions;
+    const others = reactions.filter((like) => like.user_id !== user.id);
+    setReactions(next ? [...others, { user_id: user.id, reaction: next }] : others);
     setLoading(true);
     try {
-      if (liked) {
-        const { error } = await supabase
-          .from("likes")
-          .delete()
-          .eq("post_id", post.id)
-          .eq("user_id", user.id);
-        if (error) throw error;
-        setLiked(false);
-        setLikeCount((prev) => prev - 1);
-      } else {
-        const { error } = await supabase
-          .from("likes")
-          .insert({ post_id: post.id, user_id: user.id });
-        if (error) throw error;
-        setLiked(true);
-        setLikeCount((prev) => prev + 1);
-      }
+      const { error } = !next
+        ? await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", user.id)
+        : myReaction
+          ? await supabase.from("likes").update({ reaction: next }).eq("post_id", post.id).eq("user_id", user.id)
+          : await supabase.from("likes").insert({ post_id: post.id, user_id: user.id, reaction: next });
+      if (error) throw error;
       onLikeChange?.();
     } catch (error: unknown) {
-      console.error("[post-card] Could not update like", error);
-      toast.error("Failed to update like");
+      console.error("[post-card] Could not update reaction", error);
+      setReactions(previous);
+      toast.error("Failed to update reaction");
     } finally {
       setLoading(false);
     }
+  };
+
+  const openPickerSoon = (delay: number, fromTouch = false) => {
+    clearTimeout(pickerTimer.current);
+    pickerTimer.current = setTimeout(() => {
+      if (fromTouch) longPressed.current = true;
+      setPickerOpen(true);
+    }, delay);
+  };
+
+  const closePickerSoon = () => {
+    clearTimeout(pickerTimer.current);
+    pickerTimer.current = setTimeout(() => setPickerOpen(false), 300);
+  };
+
+  const handleReactButtonClick = () => {
+    if (longPressed.current) {
+      longPressed.current = false;
+      return;
+    }
+    clearTimeout(pickerTimer.current);
+    void handleReact(currentReaction ? null : "like");
+  };
+
+  const reactionSummary = topReactions(reactions);
+  const AudienceIcon = audience === "only_me" ? Lock : audience === "friends" ? Users : Globe;
+  const audienceLabel = POST_AUDIENCES.find((option) => option.key === audience)?.label ?? "Public";
+
+  const handleAudienceChange = async (next: PostAudience) => {
+    setShowMenu(false);
+    if (next === audience) return;
+    const previous = audience;
+    setAudience(next);
+    const { error } = await supabase.from("posts").update({ audience: next }).eq("id", post.id);
+    if (error) {
+      console.error("[post-card] Could not change audience", error);
+      setAudience(previous);
+      toast.error("Could not change who can see this post.");
+      return;
+    }
+    toast.success(`Post is now visible to: ${POST_AUDIENCES.find((option) => option.key === next)?.label}`);
   };
 
   const isVideo = post.media_type === "video" && securedVideoUrl && !videoFailed;
@@ -258,7 +304,12 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               {post.profiles.username.charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <span className="font-semibold text-white">{post.profiles.username}</span>
+          <span className="flex flex-col">
+            <span className="font-semibold text-white">{post.profiles.username}</span>
+            <span className="flex items-center gap-1 text-[11px] text-zinc-400">
+              {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
+            </span>
+          </span>
         </Link>
         <div className="relative">
           <Button variant="ghost" size="icon" onClick={() => setShowMenu(!showMenu)}>
@@ -281,6 +332,17 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                     <Ban className="h-4 w-4" /> Block @{post.profiles.username}
                   </button>
                 </>
+              )}
+              {isOwnPost && (
+                <div className="border-y border-white/10 py-1">
+                  <p className="px-4 py-1 text-[11px] uppercase tracking-wide text-zinc-500">Who can see this</p>
+                  {POST_AUDIENCES.map((option) => (
+                    <button key={option.key} onClick={() => void handleAudienceChange(option.key)} className={`w-full px-4 py-2 text-sm hover:bg-accent/10 flex items-center justify-between gap-2 ${audience === option.key ? "text-fuchsia-200" : ""}`}>
+                      {option.label}
+                      {audience === option.key && <span aria-label="Current audience">✓</span>}
+                    </button>
+                  ))}
+                </div>
               )}
               {isOwnPost && (
                 <button onClick={handleDelete} className="w-full px-4 py-2.5 text-sm hover:bg-destructive/10 flex items-center gap-2 text-destructive">
@@ -351,9 +413,49 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
       <div className="space-y-2 p-3 sm:p-4">
         <div className="grid grid-cols-4 gap-0.5 sm:gap-1">
-          <Button variant="ghost" size="sm" onClick={handleLike} disabled={loading} aria-label={liked ? "Unlike post" : "Like post"} className="group gap-1 px-0 text-zinc-300 hover:bg-rose-400/10 hover:text-rose-300 sm:gap-2">
-            <Heart className={`h-4 w-4 shrink-0 transition-colors sm:h-5 sm:w-5 ${liked ? "fill-rose-400 text-rose-400" : "group-hover:text-rose-300"}`} /><span className="text-[11px] sm:text-sm">Like</span>
-          </Button>
+          <div
+            className="relative"
+            onMouseEnter={() => openPickerSoon(450)}
+            onMouseLeave={closePickerSoon}
+          >
+            {pickerOpen && (
+              <div
+                role="menu"
+                aria-label="Choose a reaction"
+                className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-white/10 bg-[#15131a]/95 px-2 py-1.5 shadow-xl backdrop-blur-xl"
+                onMouseEnter={() => clearTimeout(pickerTimer.current)}
+                onMouseLeave={closePickerSoon}
+              >
+                {POST_REACTIONS.map((reaction) => (
+                  <button
+                    key={reaction.key}
+                    role="menuitem"
+                    type="button"
+                    aria-label={reaction.label}
+                    title={reaction.label}
+                    onClick={() => void handleReact(reaction.key)}
+                    className={`rounded-full p-1 text-2xl leading-none transition-transform hover:-translate-y-1 hover:scale-125 ${currentReaction?.key === reaction.key ? "bg-white/15" : ""}`}
+                  >
+                    {reaction.emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleReactButtonClick}
+              onTouchStart={() => { longPressed.current = false; openPickerSoon(400, true); }}
+              onTouchEnd={() => clearTimeout(pickerTimer.current)}
+              onContextMenu={(event) => event.preventDefault()}
+              disabled={loading}
+              aria-label={currentReaction ? `Remove ${currentReaction.label} reaction` : "Like post (hold for more reactions)"}
+              className={`w-full gap-1 px-0 hover:bg-white/5 sm:gap-2 ${currentReaction ? currentReaction.color : "text-zinc-300"}`}
+            >
+              <span className="text-base leading-none sm:text-lg" aria-hidden>{currentReaction ? currentReaction.emoji : "👍"}</span>
+              <span className="text-[11px] font-medium sm:text-sm">{currentReaction ? currentReaction.label : "Like"}</span>
+            </Button>
+          </div>
           <Button variant="ghost" size="sm" onClick={() => isGuest ? toast.info("Sign in to comment") : setShowComments(!showComments)} aria-label="Comment on post" className="gap-1 px-0 text-zinc-300 hover:bg-fuchsia-400/10 hover:text-fuchsia-200 sm:gap-2">
             <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">Comment</span>
           </Button>
@@ -366,20 +468,17 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
 
         <div className="space-y-1.5 pt-1">
-          <p className="text-xs text-zinc-400"><span className="font-medium text-zinc-200">{likeCount.toLocaleString()} likes</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{commentCount.toLocaleString()} comments</button></p>
+          <p className="text-xs text-zinc-400"><span className="inline-flex items-center gap-1 font-medium text-zinc-200">{reactionSummary.length > 0 && <span aria-hidden className="tracking-tighter">{reactionSummary.map((reaction) => reaction.emoji).join("")}</span>}{reactions.length.toLocaleString()} {reactions.length === 1 ? "reaction" : "reactions"}</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{commentCount.toLocaleString()} comments</button></p>
           <p className="text-sm leading-relaxed text-zinc-200">
             <Link to={`/profile/${post.profiles.id}`} className="font-semibold mr-2">
               {post.profiles.username}
             </Link>
             {post.caption}
           </p>
-          <p className="text-xs text-zinc-500">
-            {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-          </p>
         </div>
       </div>
 
-      <CommentsSection postId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
+      <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>

@@ -9,20 +9,22 @@ import { CommentsSection } from "@/components/CommentsSection";
 import { useVideoOutro } from "@/components/VideoOutro";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
-interface ReelCardProps {
-  reel: {
+export interface ReelCardReel {
+  id: string;
+  video_url: string;
+  caption: string | null;
+  views: number | null;
+  likes_count?: number;
+  comments_count?: number;
+  profiles: {
     id: string;
-    video_url: string;
-    caption: string;
-    views: number;
-    likes_count?: number;
-    comments_count?: number;
-    profiles: {
-      id: string;
-      username: string;
-      avatar_url: string;
-    };
+    username: string;
+    avatar_url: string | null;
   };
+}
+
+interface ReelCardProps {
+  reel: ReelCardReel;
   isActive?: boolean;
 }
 
@@ -44,11 +46,11 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
     const url = `${window.location.origin}/reels`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Reel by ${reel.profiles.username}`, text: reel.caption, url });
+        await navigator.share({ title: `Reel by ${reel.profiles.username}`, text: reel.caption ?? undefined, url });
         return;
       }
-    } catch (e: any) {
-      if (e?.name === "AbortError") return;
+    } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
     }
     try {
       await navigator.clipboard.writeText(url);
@@ -64,9 +66,9 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
       // Check whether current user liked this reel
       if (user) {
         const { data } = await supabase
-          .from("likes")
+          .from("reel_likes")
           .select("id")
-          .eq("post_id", reel.id)
+          .eq("reel_id", reel.id)
           .eq("user_id", user.id)
           .maybeSingle();
         if (!cancelled) setLiked(!!data);
@@ -108,11 +110,10 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
     setLiked(!wasLiked);
     setLikeCount((c) => c + (wasLiked ? -1 : 1));
     try {
-      if (wasLiked) {
-        await supabase.from("likes").delete().eq("post_id", reel.id).eq("user_id", user.id);
-      } else {
-        await supabase.from("likes").insert({ post_id: reel.id, user_id: user.id });
-      }
+      const { error } = wasLiked
+        ? await supabase.from("reel_likes").delete().eq("reel_id", reel.id).eq("user_id", user.id)
+        : await supabase.from("reel_likes").insert({ reel_id: reel.id, user_id: user.id });
+      if (error) throw error;
     } catch {
       // revert
       setLiked(wasLiked);
@@ -152,7 +153,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
         <div className="flex items-center gap-2">
           <Link to={`/profile/${reel.profiles.id}`}>
             <Avatar className="h-10 w-10 border-2 border-white">
-              <AvatarImage src={reel.profiles.avatar_url} />
+              <AvatarImage src={reel.profiles.avatar_url ?? undefined} />
               <AvatarFallback className="bg-primary text-white">
                 {reel.profiles.username.charAt(0).toUpperCase()}
               </AvatarFallback>
@@ -204,7 +205,8 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
       {showComments && (
         <div className="absolute bottom-20 left-0 right-0 z-20 bg-black/80 backdrop-blur-md rounded-t-2xl max-h-[50vh] overflow-y-auto">
           <CommentsSection
-            postId={reel.id}
+            targetType="reel"
+            targetId={reel.id}
             isOpen={showComments}
             onClose={() => setShowComments(false)}
             onCountChange={(n) => setCommentCount(n)}

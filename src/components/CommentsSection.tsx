@@ -22,16 +22,21 @@ interface Comment {
   } | null;
 }
 
+export type CommentTargetType = "post" | "reel";
+
 interface CommentsSectionProps {
-  postId: string;
+  /** Posts and reels keep their comments in separate tables. */
+  targetType: CommentTargetType;
+  targetId: string;
   isOpen: boolean;
   onClose: () => void;
   onCountChange?: (n: number) => void;
 }
 
 const COLLAPSED_REPLY_COUNT = 2;
+const COMMENT_COLUMNS = "id, text, user_id, parent_id, created_at, profiles:user_id(id, username, avatar_url)";
 
-export const CommentsSection = ({ postId, isOpen, onClose, onCountChange }: CommentsSectionProps) => {
+export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCountChange }: CommentsSectionProps) => {
   const { user } = useAuth();
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
@@ -46,11 +51,18 @@ export const CommentsSection = ({ postId, isOpen, onClose, onCountChange }: Comm
   const fetchComments = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("comments")
-        .select("id, text, user_id, parent_id, created_at, profiles:user_id(id, username, avatar_url)")
-        .eq("post_id", postId)
-        .order("created_at", { ascending: true });
+      const { data, error } =
+        targetType === "reel"
+          ? await supabase
+              .from("reel_comments")
+              .select(COMMENT_COLUMNS)
+              .eq("reel_id", targetId)
+              .order("created_at", { ascending: true })
+          : await supabase
+              .from("comments")
+              .select(COMMENT_COLUMNS)
+              .eq("post_id", targetId)
+              .order("created_at", { ascending: true });
       if (error) throw error;
       const list = (data ?? []) as Comment[];
       setComments(list);
@@ -60,7 +72,7 @@ export const CommentsSection = ({ postId, isOpen, onClose, onCountChange }: Comm
     } finally {
       setLoading(false);
     }
-  }, [postId]);
+  }, [targetType, targetId]);
 
   useEffect(() => {
     if (isOpen) void fetchComments();
@@ -80,12 +92,15 @@ export const CommentsSection = ({ postId, isOpen, onClose, onCountChange }: Comm
     if (!newComment.trim() || !user || submitting) return;
     setSubmitting(true);
     try {
-      const { error } = await supabase.from("comments").insert({
-        post_id: postId,
+      const comment = {
         user_id: user.id,
         text: newComment.trim(),
         parent_id: replyingTo ? replyingTo.parent_id ?? replyingTo.id : null,
-      });
+      };
+      const { error } =
+        targetType === "reel"
+          ? await supabase.from("reel_comments").insert({ ...comment, reel_id: targetId })
+          : await supabase.from("comments").insert({ ...comment, post_id: targetId });
       if (error) throw error;
       setNewComment("");
       setReplyingTo(null);
@@ -99,7 +114,10 @@ export const CommentsSection = ({ postId, isOpen, onClose, onCountChange }: Comm
 
   const handleDelete = async (commentId: string) => {
     try {
-      const { error } = await supabase.from("comments").delete().eq("id", commentId);
+      const { error } = await supabase
+        .from(targetType === "reel" ? "reel_comments" : "comments")
+        .delete()
+        .eq("id", commentId);
       if (error) throw error;
       // Replies are removed with their parent by the database.
       setComments((prev) => {

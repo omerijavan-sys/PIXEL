@@ -478,7 +478,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
-      <CommentsSection postId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
+      <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>

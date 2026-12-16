@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ReelCard } from "@/components/ReelCard";
+import { ReelCard, type ReelCardReel } from "@/components/ReelCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, ArrowLeft, Plus } from "lucide-react";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 const Reels = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const [reels, setReels] = useState<any[]>([]);
+  const [reels, setReels] = useState<ReelCardReel[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -24,43 +24,21 @@ const Reels = () => {
 
   const fetchReels = async () => {
     try {
-      let { data, error } = await supabase
+      const { data, error } = await supabase
         .from("reels")
-        .select(`id, video_url, caption, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), likes(count), comments(count)`)
+        .select(
+          "id, video_url, caption, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)"
+        )
         .order("created_at", { ascending: false })
         .limit(30);
-      if (error) {
-        const fb = await supabase
-          .from("reels")
-          .select(`id, video_url, caption, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url)`)
-          .order("created_at", { ascending: false })
-          .limit(30);
-        if (fb.error) throw fb.error;
-        data = fb.data as any;
-      }
-      const items = (data || []) as any[];
-      const enriched = await Promise.all(
-        items.map(async (r: any) => {
-          let likes_count = r.likes?.[0]?.count;
-          let comments_count = r.comments?.[0]?.count;
-          if (likes_count === undefined) {
-            const { count } = await supabase
-              .from("likes")
-              .select("id", { count: "exact", head: true })
-              .eq("post_id", r.id);
-            likes_count = count ?? 0;
-          }
-          if (comments_count === undefined) {
-            const { count } = await supabase
-              .from("comments")
-              .select("id", { count: "exact", head: true })
-              .eq("post_id", r.id);
-            comments_count = count ?? 0;
-          }
-          return { ...r, likes_count, comments_count };
-        })
+      if (error) throw error;
+      setReels(
+        (data ?? []).map(({ reel_likes, reel_comments, ...reel }) => ({
+          ...reel,
+          likes_count: reel_likes[0]?.count ?? 0,
+          comments_count: reel_comments[0]?.count ?? 0,
+        }))
       );
-      setReels(enriched);
     } catch (e) {
       console.error("Error fetching reels", e);
     } finally {

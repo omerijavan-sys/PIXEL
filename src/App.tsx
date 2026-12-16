@@ -37,6 +37,7 @@ import AdminReports from "./pages/AdminReports";
 import Groups from "./pages/Groups";
 import Verification from "./pages/Verification";
 import Friends from "./pages/Friends";
+import SocialSuite from "./pages/SocialSuite";
 import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
@@ -73,6 +74,7 @@ const App = () => (
               <Route path="/messages" element={<Messages />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/ecosystem" element={<SocialSuite />} />
               <Route path="/settings/appearance" element={<Appearance />} />
               <Route path="/settings/privacy" element={<PrivacySecurity />} />
               <Route path="/music" element={<MusicHub />} />

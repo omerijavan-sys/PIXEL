@@ -31,7 +31,7 @@ function publicSeoHtml(basePath: string): Plugin {
         "auth", "home", "profile", "create", "explore", "reels", "reels/dashboard",
         "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
         "music", "trading", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
-        "admin/reports", "reset-password", "landing",
+        "admin/reports", "reset-password", "landing", "ecosystem",
         ".lovable/oauth/consent",
       ]) {
         this.emitFile({ type: "asset", fileName: `${route}/index.html`, source: renderPrivateHtml(shell) });

@@ -38,6 +38,16 @@ import Groups from "./pages/Groups";
 import Verification from "./pages/Verification";
 import Friends from "./pages/Friends";
 import { HelmetProvider } from "react-helmet-async";
+import Events from "@/pages/Events";
+import PagesBiz from "@/pages/Pages";
+import Marketplace from "@/pages/Marketplace";
+import Jobs from "@/pages/Jobs";
+import Fundraisers from "@/pages/Fundraisers";
+import Birthdays from "@/pages/Birthdays";
+import Watch from "@/pages/Watch";
+import Albums from "@/pages/Albums";
+import Hashtag from "@/pages/Hashtag";
+import UserLookup from "@/pages/UserLookup";
 import { RouteMetadata } from "@/components/RouteMetadata";
 
 const queryClient = new QueryClient();
@@ -86,6 +96,18 @@ const App = () => (
               <Route path="/verification" element={<Verification />} />
               <Route path="/live" element={<Live />} />
               <Route path="/saved" element={<SavedPosts />} />
+              <Route path="/events" element={<Events />} />
+              <Route path="/pages" element={<PagesBiz />} />
+              <Route path="/pages/:pageId" element={<PagesBiz />} />
+              <Route path="/marketplace" element={<Marketplace />} />
+              <Route path="/jobs" element={<Jobs />} />
+              <Route path="/fundraisers" element={<Fundraisers />} />
+              <Route path="/birthdays" element={<Birthdays />} />
+              <Route path="/watch" element={<Watch />} />
+              <Route path="/albums" element={<Albums />} />
+              <Route path="/albums/:userId" element={<Albums />} />
+              <Route path="/tag/:tag" element={<Hashtag />} />
+              <Route path="/u/:username" element={<UserLookup />} />
               <Route path="/admin/reports" element={<AdminReports />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />

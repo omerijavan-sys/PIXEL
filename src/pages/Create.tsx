@@ -159,6 +159,13 @@ const Create = () => {
         });
         if (insertError) throw insertError;
       }
+      const mentioned = Array.from(new Set((caption.match(/@[A-Za-z0-9_.]{2,30}/g) ?? []).map((m) => m.slice(1).toLowerCase()))).slice(0, 10);
+      if (mentioned.length) {
+        const { data: people } = await db.from("profiles").select("id, username").in("username", mentioned);
+        const rows = ((people ?? []) as { id: string }[]).filter((person) => person.id !== user.id)
+          .map((person) => ({ user_id: person.id, from_user_id: user.id, type: "mention", title: "You were mentioned", body: caption.substring(0, 100) }));
+        if (rows.length) await db.from("notifications").insert(rows);
+      }
       toast.success("Post created successfully!");
       navigate("/home");
     } catch (error: unknown) {

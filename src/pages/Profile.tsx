@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, Grid, Settings, Trash2, Play, BadgeCheck, BriefcaseBusiness, GraduationCap } from "lucide-react";
@@ -71,6 +72,9 @@ interface ProfilePost {
   caption: string | null;
   created_at: string;
   user_id: string;
+  is_pinned?: boolean;
+  repost_of?: string | null;
+  poll_options?: string[] | null;
 }
 
 const Profile = () => {
@@ -186,13 +190,14 @@ const Profile = () => {
 
   const fetchPosts = useCallback(async (targetId: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("posts")
-        .select("id, image_url, video_url, media_type, caption, created_at, user_id")
+        .select("id, image_url, video_url, media_type, caption, created_at, user_id, is_pinned, repost_of, poll_options")
         .eq("user_id", targetId)
+        .order("is_pinned", { ascending: false })
         .order("created_at", { ascending: false });
       if (error) throw error;
-      setPosts(data || []);
+      setPosts((data ?? []) as ProfilePost[]);
     } catch {
       console.error("Error fetching posts");
     }
@@ -645,6 +650,8 @@ const Profile = () => {
         <div className="border-t pt-6">
           <div className="flex items-center justify-center gap-2 mb-6 text-sm font-semibold">
             <Grid className="h-4 w-4" /> POSTS
+            <span className="text-muted-foreground">·</span>
+            <Link to={`/albums/${profile.id}`} className="font-normal text-sky-300 hover:underline">Photo albums</Link>
           </div>
 
           <div className="grid grid-cols-3 gap-1">
@@ -655,9 +662,14 @@ const Profile = () => {
                     <ProtectedVideo src={post.video_url} bucket="posts" className="w-full h-full object-cover" muted />
                     <Play className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />
                   </div>
-                ) : (
+                ) : post.image_url ? (
                   <ProtectedImage src={post.image_url} bucket="posts" alt="Post" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
+                    <span className="line-clamp-5">{post.repost_of ? "🔁 Reposted" : post.poll_options ? "📊 " : ""}{post.caption}</span>
+                  </div>
                 )}
+                {post.is_pinned && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px]">📌 Pinned</span>}
                 {isOwnProfile && (
                   <button onClick={() => handleDeletePost(post.id)}
                     className="absolute top-1 right-1 bg-black/60 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">

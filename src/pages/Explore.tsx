@@ -5,6 +5,7 @@ import { PrimeAI } from "@/components/PrimeAI";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { SearchExtras } from "@/components/SearchExtras";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -131,6 +132,8 @@ const Explore = () => {
             ))}
           </div>
         )}
+
+        <SearchExtras query={searchQuery} />
 
         {searchMode === "people" ? (
           <div className="space-y-2">

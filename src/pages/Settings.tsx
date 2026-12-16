@@ -5,7 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus, CalendarDays, Store, Flag, Briefcase, HeartHandshake, PlayCircle, Cake, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -29,6 +29,14 @@ const Settings = () => {
     { icon: Palette, label: "Appearance", onClick: () => navigate("/settings/appearance") },
     { icon: Shield, label: "Privacy & Security", onClick: () => navigate("/settings/privacy") },
     { icon: Bookmark, label: "Saved Posts", onClick: () => navigate("/saved") },
+    { icon: CalendarDays, label: "Events", onClick: () => navigate("/events") },
+    { icon: Store, label: "Marketplace", onClick: () => navigate("/marketplace") },
+    { icon: Flag, label: "Pages", onClick: () => navigate("/pages") },
+    { icon: Briefcase, label: "Jobs", onClick: () => navigate("/jobs") },
+    { icon: HeartHandshake, label: "Fundraisers", onClick: () => navigate("/fundraisers") },
+    { icon: PlayCircle, label: "Watch", onClick: () => navigate("/watch") },
+    { icon: Cake, label: "Birthdays & memories", onClick: () => navigate("/birthdays") },
+    { icon: Images, label: "Photo albums", onClick: () => navigate("/albums") },
     { icon: Users, label: "Friends", onClick: () => navigate("/friends") },
     { icon: UsersRound, label: "Community Groups", onClick: () => navigate("/groups") },
     { icon: BadgeCheck, label: "PIXEL Verified", onClick: () => navigate("/verification") },

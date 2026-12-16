@@ -8,7 +8,7 @@ import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft
 import { generateAiReply } from "@/lib/primeAiClient";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
@@ -170,6 +170,40 @@ const Messages = () => {
   const navigate = useNavigate();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [messageText, setMessageText] = useState("");
+  const [searchParams] = useSearchParams();
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typingChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTypingSent = useRef(0);
+
+  // Open a chat straight from a link such as /messages?with=<user id>
+  useEffect(() => {
+    const target = searchParams.get("with");
+    if (target) setSelectedChat(target);
+  }, [searchParams]);
+
+  // Typing indicator over a broadcast channel shared by the two people in this chat.
+  useEffect(() => {
+    setPeerTyping(false);
+    if (!user || !selectedChat) return;
+    const room = `typing-${[user.id, selectedChat].sort().join("-")}`;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase.channel(room, { config: { broadcast: { self: false } } })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        if (payload?.from !== selectedChat) return;
+        setPeerTyping(true);
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => setPeerTyping(false), 3000);
+      })
+      .subscribe();
+    typingChannel.current = channel;
+    return () => { clearTimeout(hideTimer); typingChannel.current = null; void supabase.removeChannel(channel); };
+  }, [user, selectedChat]);
+
+  const announceTyping = () => {
+    if (!user || Date.now() - lastTypingSent.current < 1500) return;
+    lastTypingSent.current = Date.now();
+    void typingChannel.current?.send({ type: "broadcast", event: "typing", payload: { from: user.id } });
+  };
   const [messages, setMessages] = useState<Message[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
@@ -742,18 +776,21 @@ const Messages = () => {
                 <Button onClick={stopRecording} size="icon" variant="destructive" className="rounded-full"><Send className="h-5 w-5" /></Button>
               </div>
             ) : (
+              <>
+              {peerTyping && <p className="px-3 pb-1 text-xs italic text-fuchsia-200" aria-live="polite">typing…</p>}
               <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
                 <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
                 <Button variant="ghost" size="icon" onClick={() => toast({ title: "GIFs aren’t configured yet", description: "You can attach an image or video instead." })} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button>
-                <Input value={messageText} onChange={(event) => setMessageText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
+                <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
                 <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label="Add emoji" className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
                 <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
                   <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
                 </Button>
                 <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="hidden h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white sm:inline-flex"><Mic className="h-4 w-4" /></Button>
               </div>
+              </>
             )}
           </footer>
         </>

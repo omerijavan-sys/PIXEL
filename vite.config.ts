@@ -31,6 +31,7 @@ function publicSeoHtml(basePath: string): Plugin {
         "auth", "home", "profile", "create", "explore", "reels", "reels/dashboard",
         "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
         "music", "trading", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
+        "events", "pages", "marketplace", "jobs", "fundraisers", "birthdays", "watch", "albums", "tag", "u",
         "admin/reports", "reset-password", "landing",
         ".lovable/oauth/consent",
       ]) {

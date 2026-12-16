@@ -6,6 +6,7 @@ import { PrimeAI } from "@/components/PrimeAI";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -37,6 +38,10 @@ const Create = () => {
   const [selectedFilter, setSelectedFilter] = useState(0);
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [audience, setAudience] = useState<PostAudience>("public");
+  const [feeling, setFeeling] = useState("");
+  const [location, setLocation] = useState("");
+  const [pollOn, setPollOn] = useState(false);
+  const [pollOptions, setPollOptions] = useState(["", ""]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Pick up a photo captured from the /camera route
@@ -110,16 +115,26 @@ const Create = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !user) return;
+    if (!user) return;
+    const options = pollOn ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
+    if (!file && pollOn && options.length < 2) return toast.error("A poll needs at least two options");
+    if (!file && !caption.trim() && !pollOn) return toast.error("Add a photo, video or some text");
+    const extra = { feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null };
     setLoading(true);
     try {
-      if (mediaType === "video") {
+      if (!file) {
+        const { data: safety, error: safetyError } = await supabase.functions.invoke("post-safety-check", { body: { caption: [caption, ...options].join("\n") } });
+        if (safetyError) throw new Error("Couldn't run the safety check. Please try again.");
+        if (safety && safety.safe === false) throw new Error(safety.reason || "This post looks like it breaks our community guidelines.");
+        const { error: insertError } = await db.from("posts").insert({ user_id: user.id, media_type: "image", caption, audience, ...extra });
+        if (insertError) throw insertError;
+      } else if (mediaType === "video") {
         const fileName = `${user.id}/${crypto.randomUUID()}.mp4`;
         const { error: uploadError } = await supabase.storage.from("posts").upload(fileName, file);
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from("posts").getPublicUrl(fileName);
         await runSafetyCheck(undefined, fileName);
-        const { error: insertError } = await supabase.from("posts").insert({
+        const { error: insertError } = await db.from("posts").insert({ ...extra,
           user_id: user.id,
           image_url: urlData.publicUrl,
           video_url: urlData.publicUrl,
@@ -135,7 +150,7 @@ const Create = () => {
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from("posts").getPublicUrl(fileName);
         await runSafetyCheck(urlData.publicUrl, fileName);
-        const { error: insertError } = await supabase.from("posts").insert({
+        const { error: insertError } = await db.from("posts").insert({ ...extra,
           user_id: user.id,
           image_url: urlData.publicUrl,
           media_type: "image",
@@ -188,7 +203,7 @@ const Create = () => {
                       <p className="text-sm text-muted-foreground">Upload image or video</p>
                     </div>
                   )}
-                  <Input id="file-upload" type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} required />
+                  <Input id="file-upload" type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
                 </label>
 
                 {preview && mediaType === "image" && (
@@ -214,6 +229,27 @@ const Create = () => {
 
                 <Textarea placeholder="Write a caption..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
 
+                <div className="grid grid-cols-2 gap-2">
+                  <Input value={feeling} onChange={(e) => setFeeling(e.target.value)} maxLength={60} placeholder="😊 Feeling… (optional)" aria-label="Feeling" />
+                  <Input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder="📍 Location (optional)" aria-label="Location" />
+                </div>
+                <p className="text-xs text-muted-foreground">Tip: use #hashtags and @username mentions in your caption.</p>
+
+                <div className="space-y-2 rounded-lg border border-white/10 p-3">
+                  <label className="flex items-center justify-between text-sm font-medium">
+                    Add a poll
+                    <input type="checkbox" checked={pollOn} onChange={(e) => setPollOn(e.target.checked)} aria-label="Add a poll" />
+                  </label>
+                  {pollOn && (
+                    <div className="space-y-2">
+                      {pollOptions.map((option, i) => (
+                        <Input key={i} value={option} maxLength={80} placeholder={`Option ${i + 1}`} onChange={(e) => setPollOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))} />
+                      ))}
+                      {pollOptions.length < 6 && <Button type="button" size="sm" variant="secondary" onClick={() => setPollOptions((prev) => [...prev, ""])}>+ Add option</Button>}
+                    </div>
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-muted-foreground">Who can see this post?</p>
                   <Select value={audience} onValueChange={(value) => setAudience(value as PostAudience)}>
@@ -238,7 +274,7 @@ const Create = () => {
                 </div>
               </div>
 
-              <Button type="submit" disabled={!file || loading} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
+              <Button type="submit" disabled={loading || (!file && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
                 {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Posting...</>) : "Share Post"}
               </Button>
             </form>

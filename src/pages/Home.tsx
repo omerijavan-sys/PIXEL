@@ -8,6 +8,7 @@ import { PrimeAI } from "@/components/PrimeAI";
 import { PostCard } from "@/components/PostCard";
 import { StoriesExperience } from "@/components/StoriesExperience";
 import { BottomNav } from "@/components/BottomNav";
+import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -39,13 +40,17 @@ const Home = () => {
 
   const fetchPosts = useCallback(async () => {
     try {
-      const { data, error } = await supabase
+      type Row = Omit<ComponentProps<typeof PostCard>["post"], "image_url" | "video_url" | "caption" | "profiles"> & {
+        image_url: string | null; video_url: string | null; caption: string | null;
+        profiles: { id: string; username: string; avatar_url: string | null } | null;
+      };
+      const { data, error } = await db
         .from("posts")
-        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
+        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;
-      setPosts((data ?? []).flatMap((post) => {
+      setPosts(((data ?? []) as unknown as Row[]).flatMap((post) => {
         if (!post.profiles) return [];
         return [{
           ...post,

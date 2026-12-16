@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
+import { Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,9 @@ import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { RichText } from "@/components/RichText";
+import { PollBlock, RepostEmbed } from "@/components/PostExtras";
+import { db, errMessage } from "@/lib/db";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { POST_AUDIENCES, POST_REACTIONS, getPostReaction, topReactions, type PostAudience, type PostReaction } from "@/lib/reactions";
 
@@ -33,6 +36,12 @@ interface PostCardProps {
     };
     likes: { user_id: string; reaction?: string | null }[];
     audience?: string;
+    feeling?: string | null;
+    location?: string | null;
+    is_pinned?: boolean;
+    edited_at?: string | null;
+    repost_of?: string | null;
+    poll_options?: string[] | null;
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
@@ -56,6 +65,11 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [commentCount, setCommentCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [showMenu, setShowMenu] = useState(false);
+  const [caption, setCaption] = useState(post.caption);
+  const [pinned, setPinned] = useState(Boolean(post.is_pinned));
+  const [edited, setEdited] = useState(Boolean(post.edited_at));
+  const [editOpen, setEditOpen] = useState(false);
+  const [editText, setEditText] = useState("");
   const [showComments, setShowComments] = useState(false);
   const [savingPost, setSavingPost] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -207,6 +221,30 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     setShowMenu(false);
   };
 
+  const handleEditSave = async () => {
+    const { error } = await db.from("posts").update({ caption: editText, edited_at: new Date().toISOString() }).eq("id", post.id);
+    if (error) return toast.error(errMessage(error, "Couldn't save changes"));
+    setCaption(editText); setEdited(true); setEditOpen(false); toast.success("Post updated");
+  };
+
+  const handleTogglePin = async () => {
+    setShowMenu(false);
+    const next = !pinned;
+    if (next) await db.from("posts").update({ is_pinned: false }).eq("user_id", post.profiles.id).eq("is_pinned", true);
+    const { error } = await db.from("posts").update({ is_pinned: next }).eq("id", post.id);
+    if (error) return toast.error(errMessage(error, "Couldn't update pin"));
+    setPinned(next); toast.success(next ? "Pinned to your profile" : "Unpinned"); onLikeChange?.();
+  };
+
+  const handleRepost = async () => {
+    setShowMenu(false);
+    if (!user || isGuest) return toast.info("Sign in to repost");
+    const target = post.repost_of ?? post.id;
+    const { error } = await db.from("posts").insert({ user_id: user.id, repost_of: target, media_type: "image", caption: "", audience: "public" });
+    if (error) return toast.error(errMessage(error, "Couldn't repost"));
+    toast.success("Reposted to your timeline"); onLikeChange?.();
+  };
+
   const handleShare = async () => {
     setShowMenu(false);
     const url = `${window.location.origin}/profile/${post.profiles.id}`;
@@ -305,9 +343,10 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </AvatarFallback>
           </Avatar>
           <span className="flex flex-col">
-            <span className="font-semibold text-white">{post.profiles.username}</span>
+            <span className="font-semibold text-white">{post.profiles.username}{post.feeling && <span className="font-normal text-zinc-300"> is feeling {post.feeling}</span>}{post.location && <span className="font-normal text-zinc-300"> · at {post.location}</span>}</span>
             <span className="flex items-center gap-1 text-[11px] text-zinc-400">
-              {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
+              {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label="Pinned" />}
+              {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}{edited && " · edited"} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
             </span>
           </span>
         </Link>
@@ -319,6 +358,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-lg border border-white/10 bg-[#15131a]/95 shadow-lg backdrop-blur-xl">
               <button onClick={handleShare} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                 <Share2 className="h-4 w-4" /> Share
+              </button>
+              <button onClick={() => void handleRepost()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                <Repeat2 className="h-4 w-4" /> Repost to my timeline
               </button>
               <button onClick={handleCopyLink} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                 <Copy className="h-4 w-4" /> Copy Link
@@ -345,6 +387,16 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                 </div>
               )}
               {isOwnPost && (
+                <>
+                  <button onClick={() => { setEditText(caption); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                    <Pencil className="h-4 w-4" /> Edit post
+                  </button>
+                  <button onClick={() => void handleTogglePin()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                    {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} {pinned ? "Unpin from profile" : "Pin to profile"}
+                  </button>
+                </>
+              )}
+              {isOwnPost && (
                 <button onClick={handleDelete} className="w-full px-4 py-2.5 text-sm hover:bg-destructive/10 flex items-center gap-2 text-destructive">
                   <Trash2 className="h-4 w-4" /> Delete
                 </button>
@@ -354,7 +406,17 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
+      {post.repost_of && <RepostEmbed postId={post.repost_of} />}
+      {!post.repost_of && post.poll_options && post.poll_options.length > 1 && (
+        <>
+          {caption && <p className="px-3 pb-2 pt-3 text-base font-medium text-zinc-100 sm:px-4"><RichText text={caption} /></p>}
+          <PollBlock postId={post.id} options={post.poll_options} />
+        </>
+      )}
+      {!post.repost_of && !post.poll_options && !post.image_url && !post.video_url && caption && (
+        <p className="px-3 py-6 text-lg leading-relaxed text-zinc-100 sm:px-4"><RichText text={caption} /></p>
+      )}
+      {(post.image_url || post.video_url) && !post.repost_of && <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
       {isVideo ? (
         <div className="absolute inset-0">
           {videoLoading && (
@@ -409,7 +471,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           <span className="text-sm">Media unavailable</span>
         </div>
       )}
-      </div>
+      </div>}
 
       <div className="space-y-2 p-3 sm:p-4">
         <div className="grid grid-cols-4 gap-0.5 sm:gap-1">
@@ -473,12 +535,19 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             <Link to={`/profile/${post.profiles.id}`} className="font-semibold mr-2">
               {post.profiles.username}
             </Link>
-            {post.caption}
+            {(post.image_url || post.video_url || post.repost_of) && !post.poll_options && <RichText text={caption} />}
           </p>
         </div>
       </div>
 
       <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit post</DialogTitle></DialogHeader>
+          <Textarea value={editText} onChange={(event) => setEditText(event.target.value)} maxLength={2200} rows={5} />
+          <Button onClick={() => void handleEditSave()}>Save changes</Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={reportOpen} onOpenChange={setReportOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>

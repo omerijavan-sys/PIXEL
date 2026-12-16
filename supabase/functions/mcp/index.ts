@@ -2,7 +2,155 @@
 // To take ownership, delete this banner line; the plugin then leaves the file alone.
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
+// src/lib/mcp/index.ts
+import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.7.1";
+
+// src/lib/mcp/tools/get-my-profile.ts
+import { defineTool, ToolError } from "npm:@lovable.dev/mcp-js@3.7.1";
+
+// src/lib/mcp/supabase.ts
+import { createClient } from "npm:@supabase/supabase-js@2.76.1";
+function runtimeEnv(name) {
+  const runtime = globalThis;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
+function configuredEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  return void 0;
+}
+function supabaseProjectUrl() {
+  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  if (!url) throw new Error("SUPABASE_URL (or VITE_SUPABASE_URL) is required");
+  return url;
+}
+function supabasePublishableKey() {
+  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
+  if (direct) return direct;
+  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  if (keyset) {
+    try {
+      const parsed = JSON.parse(keyset);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const keys = parsed;
+        const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
+        if (key) return key;
+      }
+    } catch {
+    }
+  }
+  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
+  if (legacy) return legacy;
+  throw new Error("SUPABASE_PUBLISHABLE_KEY, SUPABASE_PUBLISHABLE_KEYS, or SUPABASE_ANON_KEY is required");
+}
+function supabaseForUser(ctx) {
+  const token = ctx.getToken();
+  if (!token) throw new Error("supabaseForUser requires a verified OAuth token");
+  return createClient(supabaseProjectUrl(), supabasePublishableKey(), {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+}
+
+// src/lib/mcp/tools/get-my-profile.ts
+var get_my_profile_default = defineTool({
+  name: "get_my_profile",
+  title: "Get my profile",
+  description: "Return the signed-in user's PIXEL profile (username, name, bio, website).",
+  inputSchema: {},
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async (_args, ctx) => {
+    const userId = ctx.getUserId();
+    if (!userId) throw new ToolError("Not authenticated");
+    const supabase = supabaseForUser(ctx);
+    const { data, error } = await supabase.from("profiles").select("id, username, full_name, bio, website, avatar_url").eq("id", userId).maybeSingle();
+    if (error) throw new ToolError(error.message);
+    if (!data) throw new ToolError("Profile not found");
+    const profile = {
+      id: data.id,
+      username: data.username,
+      full_name: data.full_name ?? null,
+      bio: data.bio ?? null,
+      website: data.website ?? null,
+      avatar_url: data.avatar_url ?? null
+    };
+    return { content: [{ type: "text", text: JSON.stringify(profile) }], structuredContent: { profile } };
+  }
+});
+
+// src/lib/mcp/tools/list-my-posts.ts
+import { defineTool as defineTool2, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { z } from "npm:zod@^3.25.76";
+var list_my_posts_default = defineTool2({
+  name: "list_my_posts",
+  title: "List my posts",
+  description: "List the signed-in user's most recent PIXEL posts with captions and media links.",
+  inputSchema: { limit: z.number().int().min(1).max(50).optional().describe("How many posts to return (default 20).") },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ limit }, ctx) => {
+    const userId = ctx.getUserId();
+    if (!userId) throw new ToolError2("Not authenticated");
+    const supabase = supabaseForUser(ctx);
+    const { data, error } = await supabase.from("posts").select("id, caption, image_url, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit ?? 20);
+    if (error) throw new ToolError2(error.message);
+    const posts = (data ?? []).map((p) => ({
+      id: p.id,
+      caption: p.caption ?? null,
+      media_url: p.image_url,
+      created_at: String(p.created_at)
+    }));
+    return { content: [{ type: "text", text: JSON.stringify(posts) }], structuredContent: { posts } };
+  }
+});
+
+// src/lib/mcp/tools/list-my-notifications.ts
+import { defineTool as defineTool3, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { z as z2 } from "npm:zod@^3.25.76";
+var list_my_notifications_default = defineTool3({
+  name: "list_my_notifications",
+  title: "List my notifications",
+  description: "List the signed-in user's recent PIXEL notifications, optionally only unread ones.",
+  inputSchema: {
+    unread_only: z2.boolean().optional().describe("Only return unread notifications."),
+    limit: z2.number().int().min(1).max(50).optional().describe("How many to return (default 20).")
+  },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ unread_only, limit }, ctx) => {
+    const userId = ctx.getUserId();
+    if (!userId) throw new ToolError3("Not authenticated");
+    const supabase = supabaseForUser(ctx);
+    let q = supabase.from("notifications").select("id, type, title, body, read, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(limit ?? 20);
+    if (unread_only) q = q.eq("read", false);
+    const { data, error } = await q;
+    if (error) throw new ToolError3(error.message);
+    const notifications = (data ?? []).map((n) => ({
+      id: n.id,
+      type: n.type,
+      title: n.title,
+      body: n.body ?? null,
+      read: Boolean(n.read),
+      created_at: String(n.created_at)
+    }));
+    return { content: [{ type: "text", text: JSON.stringify(notifications) }], structuredContent: { notifications } };
+  }
+});
+
+// src/lib/mcp/index.ts
+var projectRef = "wkpnngazggnmzfvgcvxw";
+var mcp_default = defineMcp({
+  name: "pixel",
+  title: "PIXEL",
+  version: "0.1.0",
+  instructions: "Tools for PIXEL. Read the signed-in user's profile, posts and notifications.",
+  auth: auth.oauth.issuer({
+    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    acceptedAudiences: "authenticated"
+  }),
+  tools: [get_my_profile_default, list_my_posts_default, list_my_notifications_default]
+});
+
 // lovable-mcp-supabase-entry.ts
-import mcp from "npm:C:\\Users\\omeri\\Downloads\\primegram-main\\src\\lib\\mcp\\index.ts";
 import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@3.7.1/stacks/supabase";
-Deno.serve(createSupabaseHandler(mcp, { functionName: "mcp" }));
+Deno.serve(createSupabaseHandler(mcp_default, { functionName: "mcp" }));

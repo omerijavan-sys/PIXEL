@@ -38,15 +38,15 @@ jobs:
           test -n "$VITE_SUPABASE_URL" || { echo "::error::Add the VITE_SUPABASE_URL Actions secret."; exit 1; }
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Add the VITE_SUPABASE_PUBLISHABLE_KEY Actions secret."; exit 1; }
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
       - name: Build web assets for Android
         run: npm run build:android
         env:
           VITE_BASE_PATH: /
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_SUPABASE_PROJECT_ID: wkpnngazggnmzfvgcvxw
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+          VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
       - name: Build APK
         working-directory: android
         run: chmod +x ./gradlew && ./gradlew --no-daemon assembleDebug

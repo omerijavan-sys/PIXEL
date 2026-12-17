@@ -75,7 +75,7 @@ const Live = () => {
     void refresh();
     const channel = supabase
       .channel("live-stream-directory")
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_streams" }, () => {
+      .on("postgres_changes", { event: "*", schema: "pixel", table: "live_streams" }, () => {
         void refresh();
       })
       .subscribe();
@@ -111,7 +111,7 @@ const Live = () => {
       .channel(`live-room-${streamId}`)
       .on("postgres_changes", {
         event: "INSERT",
-        schema: "public",
+        schema: "pixel",
         table: "live_stream_messages",
         filter: `stream_id=eq.${streamId}`,
       }, (change) => {
@@ -122,7 +122,7 @@ const Live = () => {
       })
       .on("postgres_changes", {
         event: "UPDATE",
-        schema: "public",
+        schema: "pixel",
         table: "live_streams",
         filter: `id=eq.${streamId}`,
       }, (change) => {

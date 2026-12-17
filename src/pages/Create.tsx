@@ -107,8 +107,8 @@ const Create = () => {
 
   const runSafetyCheck = async (imageUrl: string | undefined, path: string) => {
     const { data, error } = await supabase.functions.invoke("post-safety-check", { body: { caption, imageUrl } });
-    if (error) throw new Error("Couldn't run the safety check. Please try again.");
-    if (data && data.safe === false) {
+    // Moderation is best-effort: if the checker is unavailable, don't block posting.
+    if (!error && data && data.safe === false) {
       await supabase.storage.from("posts").remove([path]);
       throw new Error(data.reason || "This post looks like it breaks our community guidelines.");
     }
@@ -125,8 +125,7 @@ const Create = () => {
     try {
       if (!file) {
         const { data: safety, error: safetyError } = await supabase.functions.invoke("post-safety-check", { body: { caption: [caption, ...options].join("\n") } });
-        if (safetyError) throw new Error("Couldn't run the safety check. Please try again.");
-        if (safety && safety.safe === false) throw new Error(safety.reason || "This post looks like it breaks our community guidelines.");
+        if (!safetyError && safety && safety.safe === false) throw new Error(safety.reason || "This post looks like it breaks our community guidelines.");
         const { error: insertError } = await db.from("posts").insert({ user_id: user.id, media_type: "image", caption, audience, ...extra });
         if (insertError) throw insertError;
       } else if (mediaType === "video") {

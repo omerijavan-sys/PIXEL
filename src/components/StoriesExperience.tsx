@@ -97,7 +97,7 @@ export function StoriesExperience() {
     });
     const channel = supabase
       .channel("pixel-stories")
-      .on("postgres_changes", { event: "*", schema: "public", table: "stories" }, () => {
+      .on("postgres_changes", { event: "*", schema: "pixel", table: "stories" }, () => {
         void loadStories().catch((error: unknown) => console.error("[stories] Refresh failed", error));
       })
       .subscribe();

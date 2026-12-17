@@ -307,7 +307,7 @@ const Messages = () => {
     if (!user) return;
     const channel = supabase
       .channel("call-incoming-" + user.id)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "call_sessions", filter: `receiver_id=eq.${user.id}` }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "call_sessions", filter: `receiver_id=eq.${user.id}` }, (payload) => {
         const session = payload.new as any;
         if (session.status === "ringing") {
           setIncomingCall({ callerId: session.caller_id, type: session.call_type });
@@ -322,7 +322,7 @@ const Messages = () => {
     if (!user) return;
     const channel = supabase
       .channel("msg-notifications")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${user.id}` }, async (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "messages", filter: `receiver_id=eq.${user.id}` }, async (payload) => {
         const msg = payload.new as Message;
         setLastMessages((prev) => ({ ...prev, [msg.sender_id]: msg }));
         if (msg.sender_id !== selectedChat) {
@@ -391,7 +391,7 @@ const Messages = () => {
     fetchMessages();
     const channel = supabase
       .channel("messages")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `sender_id=eq.${selectedChat}` }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "messages", filter: `sender_id=eq.${selectedChat}` }, (payload) => {
         const incoming = payload.new as Message;
         setMessages((prev) => prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]);
         setLastMessages((prev) => ({ ...prev, [selectedChat]: incoming }));
@@ -415,7 +415,7 @@ const Messages = () => {
     };
     const channel = supabase
       .channel("message-reactions-" + user.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, applyChange)
+      .on("postgres_changes", { event: "*", schema: "pixel", table: "message_reactions" }, applyChange)
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user]);

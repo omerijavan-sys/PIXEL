@@ -22,6 +22,15 @@ export const useAuth = () => {
   return context;
 };
 
+// Primegram X's auth has no PIXEL sign-up trigger, so create the PIXEL profile and wallet on first login.
+const ensured = new Set<string>();
+const ensureProfile = async (userId: string) => {
+  if (ensured.has(userId)) return;
+  ensured.add(userId);
+  const { error } = await supabase.rpc("ensure_profile" as never);
+  if (error) ensured.delete(userId);
+};
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -33,6 +42,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
+        if (session?.user) void ensureProfile(session.user.id);
       }
     );
 
@@ -40,6 +50,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+      if (session?.user) void ensureProfile(session.user.id);
     });
 
     return () => subscription.unsubscribe();

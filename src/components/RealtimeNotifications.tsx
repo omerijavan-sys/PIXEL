@@ -31,7 +31,7 @@ export const RealtimeNotifications = () => {
         "postgres_changes",
         {
           event: "INSERT",
-          schema: "public",
+          schema: "pixel",
           table: "call_sessions",
           filter: `receiver_id=eq.${user.id}`,
         },
@@ -66,7 +66,7 @@ export const RealtimeNotifications = () => {
         "postgres_changes",
         {
           event: "INSERT",
-          schema: "public",
+          schema: "pixel",
           table: "messages",
           filter: `receiver_id=eq.${user.id}`,
         },

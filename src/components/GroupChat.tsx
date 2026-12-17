@@ -87,7 +87,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     fetchMessages(selectedGroup);
     const channel = supabase
       .channel("group-" + selectedGroup)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "group_messages", filter: `group_id=eq.${selectedGroup}` }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "group_messages", filter: `group_id=eq.${selectedGroup}` }, (payload) => {
         setMessages(prev => [...prev, payload.new as GroupMessage]);
       })
       .subscribe();

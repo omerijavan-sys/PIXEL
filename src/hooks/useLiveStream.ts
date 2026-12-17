@@ -83,7 +83,7 @@ export function useLiveStream(userId: string) {
       .channel(`live-signals-${activeStreamId}-${userId}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "live_stream_signals", filter: `recipient_id=eq.${userId}` },
+        { event: "INSERT", schema: "pixel", table: "live_stream_signals", filter: `recipient_id=eq.${userId}` },
         (change) => {
           const signal = change.new as Signal;
           if (signal.stream_id === activeStreamId) {

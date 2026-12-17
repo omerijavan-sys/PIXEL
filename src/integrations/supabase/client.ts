@@ -9,10 +9,13 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
+// PIXEL lives in its own `pixel` schema inside the shared Primegram X project.
+// The generated types still describe the old `public` layout, so the options are cast.
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storage: brokeredPreviewStorage(),
     persistSession: true,
     autoRefreshToken: true,
-  }
-});
+  },
+  db: { schema: "pixel" },
+} as unknown as Parameters<typeof createClient<Database>>[2]);

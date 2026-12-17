@@ -11,10 +11,11 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Ban, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Ban, Cake, Heart, Home, Link2, MapPin, Sparkles, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ProfileTabs } from "@/components/ProfileTabs";
+import { FollowListDialog } from "@/components/FollowListDialog";
 import { mediaStorage } from "@/lib/media-storage";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -64,6 +65,7 @@ interface ProfileRecord {
   pixel_verified: boolean;
   accent_color?: string | null;
   cover_url?: string | null;
+  hobbies?: string | null;
   show_activity: boolean;
   created_at: string;
   updated_at: string;
@@ -106,6 +108,8 @@ const Profile = () => {
   const [editWebsite, setEditWebsite] = useState("");
   const [editSlug, setEditSlug] = useState("");
   const [editCity, setEditCity] = useState("");
+  const [editHobbies, setEditHobbies] = useState("");
+  const [followListTab, setFollowListTab] = useState<"followers" | "following" | null>(null);
   const [editHometown, setEditHometown] = useState("");
   const [editRelationship, setEditRelationship] = useState("prefer_not_to_say");
   const [editDetailsVisibility, setEditDetailsVisibility] = useState<ProfileVisibility>("friends");
@@ -503,23 +507,21 @@ const Profile = () => {
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
       <main className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="relative -mx-4 -mt-8 mb-0 h-44 overflow-hidden sm:mx-0 sm:mt-0 sm:h-60 sm:rounded-2xl">
+        <div className="relative -mx-4 -mt-8 h-72 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-2xl">
           {profile.cover_url ? (
-            <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_45%,transparent_100%)]" />
+            <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
           ) : (
             <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${profile.accent_color || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />
           )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-background/10 to-background" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background" />
           {isOwnProfile && !isPreviewing && (
-            <label className="absolute right-3 top-3 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
+            <label className="absolute right-3 top-3 z-20 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
               <Camera className="h-3.5 w-3.5" /> {uploadingCover ? "Uploading…" : profile.cover_url ? "Change cover" : "Add cover"}
               <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={(e) => void handleCoverChange(e)} />
             </label>
           )}
-        </div>
-        <div className="mb-8 px-1">
-          <div className="-mt-14 mb-6 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-start sm:gap-8">
-            <div className="shrink-0 self-start rounded-full bg-background p-[3px] shadow-lg ring-4 ring-background" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
+          <div className="absolute inset-x-0 top-8 z-10 flex justify-center sm:top-10">
+            <div className="shrink-0 rounded-full bg-background p-[3px] shadow-xl ring-4 ring-background" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
             {isOwnProfile ? (
               <AvatarUpload userId={profileId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={() => {
                 void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
@@ -532,89 +534,103 @@ const Profile = () => {
                 });
               }} />
             ) : (
-              <Avatar className="h-20 w-20 sm:h-32 sm:w-32">
+              <Avatar className="h-24 w-24 sm:h-32 sm:w-32">
                 <AvatarImage src={profile.avatar_url} />
                 <AvatarFallback className="text-3xl">{profile.username.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
             )}
             </div>
-
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
-                <h1 className="flex items-center gap-1.5 text-lg font-semibold sm:text-2xl">
-                  {profile.username}
-                  <PrimegramBadge userId={profile.id} className="h-5 w-5" />
-                  {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
-                </h1>
-                {isOwnProfile ? (
-                  <>
-                    {!isPreviewing && <Button variant="outline" size="sm" className="text-xs sm:text-sm h-8" onClick={() => {
-                      setEditName(profile.full_name || "");
-                      setEditBio(profile.bio || "");
-                      setEditWebsite(profile.website || "");
-                      setEditSlug(profile.profile_slug || "");
-                      setEditCity(details?.current_city || "");
-                      setEditHometown(details?.hometown || "");
-                      setEditRelationship(details?.relationship_status || "prefer_not_to_say");
-                      setEditDetailsVisibility((details?.visibility as ProfileVisibility) || "friends");
-                      setEditOpen(true);
-                    }}>
-                      <Settings className="h-4 w-4 mr-2" /> Edit Profile
-                    </Button>}
-                    <Button variant="outline" size="sm" className="h-8" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />Share</Button>
-                    <label className="flex items-center gap-2 text-xs">
-                      <span>View as</span>
-                      <select
-                        className="h-8 rounded-md border border-input bg-background px-2"
-                        value={previewMode}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          if (value === "owner" || value === "public" || value === "friend") setPreviewMode(value);
-                        }}
-                        aria-label="Profile preview audience"
-                      >
-                        <option value="owner">Me</option>
-                        <option value="public">Public</option>
-                        <option value="friend">Friend</option>
-                      </select>
-                    </label>
-                  </>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <Button onClick={handleFollow} variant={isFollowing || followRequested ? "outline" : "default"}
-                      className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
-                      {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
-                    </Button>
-                    {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>Add Friend</Button>}
-                    {friendStatus === "outgoing" && <Button variant="outline" onClick={() => void handleFriendAction("cancel")}>Cancel Request</Button>}
-                    {friendStatus === "incoming" && <>
-                      <Button onClick={() => void handleFriendAction("accept")}>Accept Request</Button>
-                      <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
-                    </>}
-                    {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
-                    <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
-                    <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
-                  </div>
-                )}
-              </div>
-
-              <div className="mb-4 grid max-w-md grid-cols-3 gap-2 text-center text-xs text-muted-foreground sm:text-sm [&>div]:rounded-xl [&>div]:bg-muted/40 [&>div]:py-2 [&_span]:block [&_span]:text-base [&_span]:text-foreground sm:[&_span]:text-lg">
-                <div><span className="font-semibold">{visiblePosts.length}</span> posts</div>
-                <div><span className="font-semibold">{followers}</span> followers</div>
-                <div><span className="font-semibold">{following}</span> following</div>
-                {!isOwnProfile && mutualFriends > 0 && <div><span className="font-semibold">{mutualFriends}</span> mutual friends</div>}
-              </div>
-
-              {profile.full_name && <p className="font-semibold">{profile.full_name}</p>}
-              {profile.bio && <p className="text-sm mt-1">{profile.bio}</p>}
-              {profile.website && (
-                <a href={profile.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">
-                  {profile.website}
-                </a>
-              )}
-              {profile.profile_slug && <p className="text-xs text-muted-foreground mt-1">pixel/profile/{profile.profile_slug}</p>}
-            </div>
           </div>
+          <div className="absolute inset-x-0 bottom-3 z-10 mx-auto grid max-w-sm grid-cols-3 gap-2 px-4 text-center">
+            {([["posts", visiblePosts.length, "Posts"], ["followers", followers, "Followers"], ["following", following, "Following"]] as const).map(([key, n, label]) => (
+              <button key={key} type="button" onClick={() => key === "posts" ? document.getElementById("profile-tabs")?.scrollIntoView({ behavior: "smooth" }) : setFollowListTab(key)}
+                className="rounded-xl bg-black/45 py-2 text-white backdrop-blur transition hover:bg-black/60">
+                <span className="block text-lg font-bold leading-tight">{n}</span>
+                <span className="block text-[11px] opacity-90">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="relative z-10 mb-8 px-1 text-center">
+          <h1 className="mt-3 flex items-center justify-center gap-1.5 text-xl font-bold sm:text-2xl">
+            {profile.full_name || profile.username}
+            <PrimegramBadge userId={profile.id} className="h-5 w-5" />
+            {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
+          </h1>
+          <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? ` · ${mutualFriends} mutual friends` : ""}</p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {isOwnProfile ? (
+              <>
+                {!isPreviewing && <Button size="sm" onClick={() => {
+                  setEditName(profile.full_name || "");
+                  setEditBio(profile.bio || "");
+                  setEditWebsite(profile.website || "");
+                  setEditSlug(profile.profile_slug || "");
+                  setEditCity(details?.current_city || "");
+                  setEditHometown(details?.hometown || "");
+                  setEditHobbies(profile.hobbies || "");
+                  setEditRelationship(details?.relationship_status || "prefer_not_to_say");
+                  setEditDetailsVisibility((details?.visibility as ProfileVisibility) || "friends");
+                  setEditOpen(true);
+                }}>
+                  <Settings className="h-4 w-4 mr-2" /> Edit Profile
+                </Button>}
+                <Button variant="outline" size="sm" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />Share</Button>
+                <label className="flex items-center gap-2 text-xs">
+                  <span>View as</span>
+                  <select
+                    className="h-8 rounded-md border border-input bg-background px-2"
+                    value={previewMode}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "owner" || value === "public" || value === "friend") setPreviewMode(value);
+                    }}
+                    aria-label="Profile preview audience"
+                  >
+                    <option value="owner">Me</option>
+                    <option value="public">Public</option>
+                    <option value="friend">Friend</option>
+                  </select>
+                </label>
+              </>
+            ) : (
+              <>
+                <Button onClick={() => void handleFollow()} variant={isFollowing || followRequested ? "outline" : "default"}
+                  className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
+                  {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
+                </Button>
+                {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>Add Friend</Button>}
+                {friendStatus === "outgoing" && <Button variant="outline" onClick={() => void handleFriendAction("cancel")}>Cancel Request</Button>}
+                {friendStatus === "incoming" && <>
+                  <Button onClick={() => void handleFriendAction("accept")}>Accept Request</Button>
+                  <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
+                </>}
+                {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
+                <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
+                <Button variant="outline" size="icon" aria-label="Share profile" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
+              </>
+            )}
+          </div>
+
+          {profile.bio && <p className="mx-auto mt-4 max-w-md text-sm">{profile.bio}</p>}
+          {profile.website && (
+            <a href={profile.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-primary hover:underline">
+              <Link2 className="h-3.5 w-3.5" />{profile.website.replace(/^https?:\/\//, "")}
+            </a>
+          )}
+          <div className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+            {visibleExperiences.filter((e) => e.experience_type === "work").slice(0, 1).map((e) => <span key={e.id} className="flex items-center gap-1"><BriefcaseBusiness className="h-4 w-4" />{e.title} · {e.organization}</span>)}
+            {visibleExperiences.filter((e) => e.experience_type === "education").slice(0, 1).map((e) => <span key={e.id} className="flex items-center gap-1"><GraduationCap className="h-4 w-4" />{e.organization}</span>)}
+            {visibleDetails?.current_city && <span className="flex items-center gap-1"><Home className="h-4 w-4" />Lives in {visibleDetails.current_city}</span>}
+            {visibleDetails?.hometown && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />From {visibleDetails.hometown}</span>}
+            {profile.hobbies && <span className="flex items-center gap-1"><Sparkles className="h-4 w-4" />{profile.hobbies}</span>}
+            {visibleDetails && visibleDetails.relationship_status !== "prefer_not_to_say" && <span className="flex items-center gap-1 capitalize"><Heart className="h-4 w-4" />{visibleDetails.relationship_status.replace(/_/g, " ")}</span>}
+            <span className="flex items-center gap-1"><Cake className="h-4 w-4" />Joined {new Date(profile.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>
+          </div>
+          {profile.profile_slug && <p className="mt-2 text-xs text-muted-foreground">pixel/profile/{profile.profile_slug}</p>}
         </div>
 
         {isOwnProfile && (
@@ -736,6 +752,7 @@ const Profile = () => {
         </div>
         </ProfileTabs>
       </main>
+      <FollowListDialog profileId={profile.id} tab={followListTab} onClose={() => setFollowListTab(null)} />
 
       {/* Edit Profile Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
@@ -749,6 +766,10 @@ const Profile = () => {
             <div>
               <label className="text-sm font-medium">Bio</label>
               <Textarea value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder="Tell us about yourself" />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Hobbies &amp; interests</label>
+              <Input value={editHobbies} onChange={(e) => setEditHobbies(e.target.value)} placeholder="Football, music, travel" maxLength={120} />
             </div>
             <div>
               <label className="text-sm font-medium">Website</label>
@@ -847,6 +868,7 @@ const Profile = () => {
                   p_experience_visibility: editExperienceVisibility,
                 });
                 if (error) throw error;
+                await supabase.from("profiles").update({ hobbies: editHobbies.trim() || null } as never).eq("id", profile.id);
                 setDetails({
                   current_city: editCity.trim(),
                   hometown: editHometown.trim(),
@@ -858,6 +880,7 @@ const Profile = () => {
                   full_name: editName,
                   bio: editBio,
                   website: editWebsite,
+                  hobbies: editHobbies.trim() || null,
                   profile_slug: normalizedSlug || null,
                 });
                 if (createdExperienceId) {

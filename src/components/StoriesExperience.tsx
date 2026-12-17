@@ -4,6 +4,7 @@ import { compressVideo } from "@/lib/compress-video";
 import { useSearchParams } from "react-router-dom";
 import { Heart, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
+import { db } from "@/lib/db";
 import { MusicPicker } from "@/components/MusicPicker";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
@@ -18,7 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Story = Tables<"stories"> & { profile: StoryProfile | null };
-type StoryProfile = Pick<Tables<"profiles">, "id" | "username" | "avatar_url">;
+type StoryProfile = Pick<Tables<"profiles">, "id" | "username" | "avatar_url"> & { cover_url?: string | null };
 type StoryGroup = { userId: string; profile: StoryProfile | null; stories: Story[] };
 type CloseFriendCandidate = StoryProfile & { selected: boolean };
 type Highlight = Tables<"story_highlights"> & { storyIds: string[]; profile: StoryProfile | null };
@@ -59,7 +60,7 @@ export function StoriesExperience() {
     if (storyError) throw storyError;
     const userIds = [...new Set((storyRows ?? []).map((story) => story.user_id))];
     const { data: profiles, error: profilesError } = userIds.length
-      ? await supabase.from("profiles").select("id, username, avatar_url").in("id", userIds)
+      ? await db.from("profiles").select("id, username, avatar_url, cover_url").in("id", userIds)
       : { data: [], error: null };
     if (profilesError) throw profilesError;
     const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
@@ -502,6 +503,7 @@ export function StoriesExperience() {
                     ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload="metadata" />
                     : <ProtectedImage src={cover.image_url} bucket="posts" alt="" className="h-full w-full object-cover" />}
                   <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+                  {group.profile?.cover_url && <img src={group.profile.cover_url} alt="" className="absolute inset-x-0 top-0 h-14 w-full object-cover opacity-90 [mask-image:linear-gradient(to_bottom,black,transparent)]" />}
                   <span className="absolute left-2 top-2 rounded-full bg-primary p-[2px]">
                     <Avatar className="h-9 w-9 border-2 border-zinc-900">
                       <AvatarImage src={group.profile?.avatar_url ?? undefined} />
@@ -631,6 +633,7 @@ export function StoriesExperience() {
         <DialogContent className="max-w-md overflow-hidden border-none bg-black p-0 text-white">
           {activeStory && selectedGroup && (
             <div className="relative flex min-h-[min(80vh,680px)] flex-col justify-between overflow-hidden bg-black">
+              {selectedGroup.profile?.cover_url && <img src={selectedGroup.profile.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60 blur-sm" />}
               <div className="absolute inset-0">
                 {activeStory.media_type === "video" && activeStory.video_url
                   ? <ProtectedVideo key={activeStory.id} src={activeStory.video_url} bucket="posts" autoPlay muted controls playsInline onEnded={goNext} className="h-full w-full object-contain" />

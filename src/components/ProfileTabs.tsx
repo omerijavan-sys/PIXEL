@@ -39,19 +39,22 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      const { data: fr } = await db.from("friendships").select("user_low_id, user_high_id")
-        .or(`user_low_id.eq.${profileId},user_high_id.eq.${profileId}`).limit(60);
-      const ids = (fr ?? []).map((f: { user_low_id: string; user_high_id: string }) => (f.user_low_id === profileId ? f.user_high_id : f.user_low_id));
-      if (ids.length) {
-        const { data } = await db.from("profiles").select("id, username, avatar_url").in("id", ids);
-        if (!cancelled) setFriends((data ?? []) as Person[]);
-      } else if (!cancelled) setFriends([]);
-      const { data: rl } = await db.from("reels").select("id, video_url, thumbnail_url").eq("user_id", profileId).order("created_at", { ascending: false }).limit(30);
-      if (!cancelled) setReels(rl ?? []);
-      const { data: hl } = await db.from("story_highlights").select("id, title").eq("owner_id", profileId).order("created_at", { ascending: false }).limit(12);
-      if (!cancelled) setHighlights(hl ?? []);
-    })();
+    void Promise.all([
+      db.from("friendships").select("user_low_id, user_high_id").or(`user_low_id.eq.${profileId},user_high_id.eq.${profileId}`).limit(60)
+        .then(async ({ data: fr }) => {
+          const ids = (fr ?? []).map((f: { user_low_id: string; user_high_id: string }) => (f.user_low_id === profileId ? f.user_high_id : f.user_low_id));
+          if (!ids.length) return [] as Person[];
+          const { data } = await db.from("profiles").select("id, username, avatar_url").in("id", ids);
+          return (data ?? []) as Person[];
+        }),
+      db.from("reels").select("id, video_url, thumbnail_url").eq("user_id", profileId).order("created_at", { ascending: false }).limit(30),
+      db.from("story_highlights").select("id, title").eq("owner_id", profileId).order("created_at", { ascending: false }).limit(12),
+    ]).then(([f, r, h]) => {
+      if (cancelled) return;
+      setFriends(f);
+      setReels(r.data ?? []);
+      setHighlights(h.data ?? []);
+    });
     return () => { cancelled = true; };
   }, [profileId]);
 
@@ -106,7 +109,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
         </div>
       )}
 
-      <div className="sticky top-0 z-20 -mx-4 mb-4 flex overflow-x-auto border-b bg-background/95 px-2 backdrop-blur scrollbar-hide">
+      <div id="profile-tabs" className="sticky top-0 z-20 -mx-4 mb-4 flex overflow-x-auto border-b bg-background/95 px-2 backdrop-blur scrollbar-hide">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={`relative shrink-0 px-4 py-3 text-sm font-semibold ${tab === t.id ? "text-primary" : "text-muted-foreground"}`}>
@@ -119,7 +122,6 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
 
       {tab === "posts" && (
         <div className="space-y-4">
-          {intro}
           {friends.length > 0 && (
             <Card className="space-y-3 p-4">
               <div className="flex items-center justify-between"><h2 className="text-base font-bold">Friends <span className="text-xs font-normal text-muted-foreground">{friends.length}</span></h2>

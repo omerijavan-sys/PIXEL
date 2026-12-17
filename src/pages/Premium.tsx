@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 type Plan = { tier: string; price_kes: number };
-type Mine = { badge: string | null; premium_tier: string | null; premium_until: string | null; is_verified: boolean; premium_active: boolean };
+type Mine = { badge: string | null; premium_tier: string | null; premium_until: string | null; is_verified: boolean; is_official: boolean };
+const activeNow = (m: Mine | null) => !!m?.premium_until && new Date(m.premium_until).getTime() > Date.now();
 
 const PRIMEGRAM_URL = "https://primegramx.co.ke";
 
@@ -39,8 +40,8 @@ const Premium = () => {
         <Card className="space-y-1 p-4">
           <div className="flex items-center gap-2 font-semibold">Your status <PrimegramBadge userId={user?.id} className="h-5 w-5" /></div>
           <p className="text-sm text-muted-foreground">
-            {mine?.premium_active
-              ? `${mine.premium_tier} plan${mine.premium_until ? ` · renews until ${new Date(mine.premium_until).toLocaleDateString()}` : ""}`
+            {activeNow(mine)
+              ? `${mine?.premium_tier} plan · until ${new Date(mine!.premium_until!).toLocaleDateString()}`
               : mine?.is_verified || mine?.badge ? "Verified on Primegram X" : "No Primegram plan yet"}
           </p>
         </Card>
@@ -50,7 +51,7 @@ const Premium = () => {
               <p className="font-semibold capitalize">{plan.tier}</p>
               <p className="text-sm text-muted-foreground">KES {Number(plan.price_kes).toLocaleString()} / month</p>
             </div>
-            {mine?.premium_active && mine.premium_tier === plan.tier ? <span className="text-sm font-medium">Current</span> : null}
+            {activeNow(mine) && mine?.premium_tier === plan.tier ? <span className="text-sm font-medium">Current</span> : null}
           </Card>
         ))}
         <Button asChild className="w-full"><a href={PRIMEGRAM_URL} target="_blank" rel="noreferrer">Manage plan on Primegram X</a></Button>

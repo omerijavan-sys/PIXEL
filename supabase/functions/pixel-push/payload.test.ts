@@ -61,6 +61,15 @@ describe("pixel-push message text", () => {
     expect(buildPush(row({ type: "reel_like", title: "Ben liked your reel", body: null, reel_id: "r1" }), "Ben").tag).toBe("reel-like-r1");
   });
 
+  test("follows and friend requests link to the person or the page to answer them", () => {
+    expect(buildPush(row({ type: "follow", title: "Ben started following you" }), "Ben")).toEqual({
+      title: "PIXEL", body: "Ben started following you", url: "/profile/u2", tag: "follow-u2",
+    });
+    expect(buildPush(row({ type: "follow_request", title: "Ben asked to follow you" }), "Ben").url).toBe("/settings/privacy");
+    expect(buildPush(row({ type: "friend_request", title: "Ben sent you a friend request" }), "Ben").url).toBe("/friends");
+    expect(buildPush(row({ type: "friend_accept", title: "Ben accepted your friend request" }), "Ben").url).toBe("/profile/u2");
+  });
+
   test("unknown types fall back to the stored title", () => {
     expect(buildPush(row({ type: "event_invite", title: "You're invited" }), "Ben")).toEqual({
       title: "You're invited", body: "From Ben", url: "/notifications", tag: `n-${id}`,

@@ -18,4 +18,5 @@
 - [ ] Android push: add `GOOGLE_SERVICES_JSON` (GitHub) and `PIXEL_FCM_SERVICE_ACCOUNT` (Supabase) secrets from a Firebase project with `com.pixel.social`
 - [x] Notifications (and pushes) for reactions and comments on posts and reels, including replies (`20261217150000_pixel_like_comment_notifications`)
 - [x] Apply `20261217150000_pixel_like_comment_notifications` to the live `pixel` schema, then redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
-- [ ] Notifications for follows and friend requests
+- [x] Notifications (and pushes) for follows, follow requests and friend requests, including acceptances (`20261217170000_pixel_follow_friend_notifications`)
+- [ ] Apply `20261217170000_pixel_follow_friend_notifications` to the live `pixel` schema and redeploy `pixel-push`

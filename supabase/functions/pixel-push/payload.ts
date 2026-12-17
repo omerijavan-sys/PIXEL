@@ -76,6 +76,15 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
     case "reel_comment":
     case "reel_comment_reply":
       return { title: "PIXEL", body: withStored(n, text), url: "/reels", tag: `comment-${n.id}` };
+    // Follows and friend requests: the title already says who and what.
+    case "follow":
+    case "follow_accept":
+    case "friend_accept":
+      return { title: "PIXEL", body: withStored(n, ""), url: n.from_user_id ? `/profile/${n.from_user_id}` : "/notifications", tag: `${n.type}-${n.from_user_id ?? n.id}` };
+    case "follow_request":
+      return { title: "PIXEL", body: withStored(n, ""), url: "/settings/privacy", tag: `follow_request-${n.from_user_id ?? n.id}` };
+    case "friend_request":
+      return { title: "PIXEL", body: withStored(n, ""), url: "/friends", tag: `friend_request-${n.from_user_id ?? n.id}` };
     default:
       return {
         title: clip(n.title || "PIXEL", 80),

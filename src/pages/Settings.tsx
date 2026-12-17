@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download,
+  BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download,
   Flag, Heart, HeartHandshake, Images, Info, Link2, LogOut, Music, Palette, PlayCircle, Radio, Search,
   Shield, ShieldAlert, Store, User, UserPlus, Users, UsersRound,
 } from "lucide-react";
@@ -97,7 +97,6 @@ const Settings = () => {
     {
       title: "Your activity",
       items: [
-        { icon: Archive, label: "Story archive", to: "/home?stories=archive" },
         { icon: Heart, label: "Story highlights", to: "/home?stories=highlights" },
         { icon: Bookmark, label: "Saved posts", to: "/saved" },
         { icon: Images, label: "Photo albums", to: user ? `/albums/${user.id}` : "/albums" },

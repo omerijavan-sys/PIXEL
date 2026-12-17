@@ -1,6 +1,8 @@
 import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
+import { MusicPicker } from "@/components/MusicPicker";
+import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -36,6 +38,7 @@ const Create = () => {
   const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
+  const [music, setMusic] = useState<PostMusic | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -123,7 +126,7 @@ const Create = () => {
     const options = pollOn ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
     if (!file && pollOn && options.length < 2) return toast.error("A poll needs at least two options");
     if (!file && !caption.trim() && !pollOn) return toast.error("Add a photo, video or some text");
-    const extra = { feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null };
+    const extra = { feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null, music };
     setLoading(true);
     try {
       if (!file) {
@@ -286,6 +289,8 @@ const Create = () => {
                   </Select>
                 </div>
               </div>
+
+              <MusicPicker value={music} onChange={setMusic} />
 
               <Button type="submit" disabled={loading || (!file && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
                 {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Posting...</>) : "Share Post"}

@@ -1,3 +1,4 @@
+import { mediaStorage } from "@/lib/media-storage";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -37,13 +38,13 @@ export const AvatarUpload = ({ userId, currentAvatarUrl, username, onUploadCompl
       const fileExt = file.name.split('.').pop();
       const filePath = `${userId}/${crypto.randomUUID()}.${fileExt}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await mediaStorage
         .from('avatars')
         .upload(filePath, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl } } = mediaStorage
         .from('avatars')
         .getPublicUrl(filePath);
 

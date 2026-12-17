@@ -1,0 +1,51 @@
+import { supabase } from "@/integrations/supabase/client";
+
+/**
+ * PIXEL media lives in Primegram's Cloudflare R2 bucket (under `pixel/`), served and written
+ * through the `pixel-media` Worker. Same call shape as supabase.storage.from(bucket).
+ */
+export const MEDIA_BASE = (import.meta.env.VITE_PIXEL_MEDIA_URL as string | undefined) || "https://pixel-media.omerijavan.workers.dev";
+
+const objectUrl = (bucket: string, path: string) =>
+  `${MEDIA_BASE}/m/${bucket}/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+async function authHeader(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export const mediaStorage = {
+  from(bucket: "posts" | "reels" | "avatars") {
+    return {
+      async upload(path: string, body: Blob | File, opts?: { contentType?: string; upsert?: boolean }) {
+        try {
+          const res = await fetch(objectUrl(bucket, path), {
+            method: "PUT",
+            headers: { ...(await authHeader()), "Content-Type": opts?.contentType || body.type || "application/octet-stream" },
+            body,
+          });
+          if (!res.ok) {
+            const detail = await res.json().catch(() => ({}));
+            return { data: null, error: new Error((detail as { error?: string }).error || `Upload failed (${res.status})`) };
+          }
+          return { data: { path }, error: null };
+        } catch (e) {
+          return { data: null, error: e instanceof Error ? e : new Error("Upload failed") };
+        }
+      },
+      getPublicUrl(path: string) {
+        return { data: { publicUrl: objectUrl(bucket, path) } };
+      },
+      async remove(paths: string[]) {
+        try {
+          const headers = await authHeader();
+          await Promise.all(paths.map((p) => fetch(objectUrl(bucket, p), { method: "DELETE", headers })));
+          return { data: null, error: null };
+        } catch (e) {
+          return { data: null, error: e instanceof Error ? e : new Error("Delete failed") };
+        }
+      },
+    };
+  },
+};

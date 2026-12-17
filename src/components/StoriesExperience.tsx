@@ -1,3 +1,4 @@
+import { mediaStorage } from "@/lib/media-storage";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
 import { Archive, Heart, Loader2, Plus, Send, Users, X } from "lucide-react";
@@ -239,10 +240,10 @@ export function StoriesExperience() {
         const video = isVideo ? await compressVideo(file) : null;
         const extension = video?.ext ?? (file.name.split(".").pop()?.toLowerCase() || "jpg");
         const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from("posts").upload(path, video?.file ?? file, { contentType: video?.contentType ?? file.type });
+        const { error: uploadError } = await mediaStorage.from("posts").upload(path, video?.file ?? file, { contentType: video?.contentType ?? file.type });
         if (uploadError) throw uploadError;
         uploadedPaths.push(path);
-        const { data } = supabase.storage.from("posts").getPublicUrl(path);
+        const { data } = mediaStorage.from("posts").getPublicUrl(path);
         rows.push({
           user_id: user.id,
           image_url: data.publicUrl,
@@ -258,7 +259,7 @@ export function StoriesExperience() {
       await loadStories();
     } catch (error) {
       if (uploadedPaths.length) {
-        const { error: cleanupError } = await supabase.storage.from("posts").remove(uploadedPaths);
+        const { error: cleanupError } = await mediaStorage.from("posts").remove(uploadedPaths);
         if (cleanupError) console.error("[stories] Could not clean up failed uploads", cleanupError);
       }
       console.error("[stories] Could not publish stories", error);

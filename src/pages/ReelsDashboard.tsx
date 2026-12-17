@@ -1,3 +1,4 @@
+import { mediaStorage } from "@/lib/media-storage";
 import { useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
@@ -53,13 +54,13 @@ const ReelsDashboard = () => {
       toast.dismiss(toastId);
       const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
 
-      const { error: uploadError } = await supabase.storage
+      const { error: uploadError } = await mediaStorage
         .from("reels")
         .upload(fileName, video.file, { contentType: video.contentType });
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage
+      const { data: urlData } = mediaStorage
         .from("reels")
         .getPublicUrl(fileName);
 

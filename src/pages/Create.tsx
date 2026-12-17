@@ -1,3 +1,4 @@
+import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
 import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
@@ -109,7 +110,7 @@ const Create = () => {
     const { data, error } = await supabase.functions.invoke("post-safety-check", { body: { caption, imageUrl } });
     // Moderation is best-effort: if the checker is unavailable, don't block posting.
     if (!error && data && data.safe === false) {
-      await supabase.storage.from("posts").remove([path]);
+      await mediaStorage.from("posts").remove([path]);
       throw new Error(data.reason || "This post looks like it breaks our community guidelines.");
     }
   };
@@ -133,9 +134,9 @@ const Create = () => {
         const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }));
         toast.dismiss(toastId);
         const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
-        const { error: uploadError } = await supabase.storage.from("posts").upload(fileName, video.file, { contentType: video.contentType });
+        const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, video.file, { contentType: video.contentType });
         if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from("posts").getPublicUrl(fileName);
+        const { data: urlData } = mediaStorage.from("posts").getPublicUrl(fileName);
         await runSafetyCheck(undefined, fileName);
         const { error: insertError } = await db.from("posts").insert({ ...extra,
           user_id: user.id,
@@ -149,9 +150,9 @@ const Create = () => {
       } else {
         const blob = selectedFilter > 0 ? await applyFilterAndGetBlob() : file;
         const fileName = `${user.id}/${crypto.randomUUID()}.jpg`;
-        const { error: uploadError } = await supabase.storage.from("posts").upload(fileName, blob);
+        const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, blob);
         if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from("posts").getPublicUrl(fileName);
+        const { data: urlData } = mediaStorage.from("posts").getPublicUrl(fileName);
         await runSafetyCheck(urlData.publicUrl, fileName);
         const { error: insertError } = await db.from("posts").insert({ ...extra,
           user_id: user.id,

@@ -1,3 +1,4 @@
+import { mediaStorage } from "@/lib/media-storage";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -458,9 +459,9 @@ const Messages = () => {
   const uploadToStorage = async (blob: Blob, ext: string) => {
     if (!user) return null;
     const path = `${user.id}/messages/${crypto.randomUUID()}.${ext}`;
-    const { error } = await supabase.storage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
+    const { error } = await mediaStorage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
     if (error) { toast({ title: "Upload failed", description: error.message, variant: "destructive" }); return null; }
-    const { data } = supabase.storage.from("posts").getPublicUrl(path);
+    const { data } = mediaStorage.from("posts").getPublicUrl(path);
     return data.publicUrl;
   };
 

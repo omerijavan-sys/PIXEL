@@ -1,3 +1,4 @@
+import { db } from "@/lib/db";
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { ReelCard, type ReelCardReel } from "@/components/ReelCard";
@@ -39,20 +40,20 @@ const Reels = () => {
 
   const fetchReels = async () => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from("reels")
         .select(
-          "id, video_url, caption, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)"
+          "id, video_url, caption, music, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)"
         )
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;
       setReels(
-        (data ?? []).map(({ reel_likes, reel_comments, ...reel }) => ({
+        ((data ?? []) as Array<Record<string, any> & { reel_likes: { count: number }[]; reel_comments: { count: number }[] }>).map(({ reel_likes, reel_comments, ...reel }) => ({
           ...reel,
           likes_count: reel_likes[0]?.count ?? 0,
           comments_count: reel_comments[0]?.count ?? 0,
-        }))
+        })) as ReelCardReel[]
       );
     } catch (e) {
       console.error("Error fetching reels", e);

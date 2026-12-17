@@ -244,6 +244,7 @@ const Create = () => {
                 )}
 
                 <Textarea placeholder="Write a caption..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
+                <MusicPicker value={music} onChange={setMusic} />
 
                 <div className="grid grid-cols-2 gap-2">
                   <Input value={feeling} onChange={(e) => setFeeling(e.target.value)} maxLength={60} placeholder="😊 Feeling… (optional)" aria-label="Feeling" />
@@ -289,8 +290,6 @@ const Create = () => {
                   </Select>
                 </div>
               </div>
-
-              <MusicPicker value={music} onChange={setMusic} />
 
               <Button type="submit" disabled={loading || (!file && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
                 {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Posting...</>) : "Share Post"}

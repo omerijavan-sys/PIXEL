@@ -262,15 +262,18 @@ const Messages = () => {
   useEffect(() => {
     if (!user || !profiles?.length) return;
     const fetchLastMessages = async () => {
+      // One query for the newest messages instead of one request per contact.
       const map: Record<string, Message> = {};
-      for (const p of profiles) {
-        const { data } = await supabase
-          .from("messages")
-          .select("*")
-          .or(`and(sender_id.eq.${user.id},receiver_id.eq.${p.id}),and(sender_id.eq.${p.id},receiver_id.eq.${user.id})`)
-          .order("created_at", { ascending: false })
-          .limit(1);
-        if (data && data.length > 0) map[p.id] = data[0] as Message;
+      const { data: recent, error: recentError } = await supabase
+        .from("messages")
+        .select("*")
+        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (recentError) throw recentError;
+      for (const m of (recent ?? []) as Message[]) {
+        const other = m.sender_id === user.id ? m.receiver_id : m.sender_id;
+        if (!map[other]) map[other] = m;
       }
       setLastMessages(map);
       const { data: unread, error: unreadError } = await supabase
@@ -492,7 +495,8 @@ const Messages = () => {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(t));
+      const mr = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
       recordedChunksRef.current = [];
       recordStartRef.current = Date.now();
@@ -500,9 +504,10 @@ const Messages = () => {
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-        const blob = new Blob(recordedChunksRef.current, { type: "audio/webm" });
+        const mime = (mr.mimeType || "audio/webm").split(";")[0];
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
         setUploading(true);
-        const url = await uploadToStorage(blob, "webm");
+        const url = await uploadToStorage(blob, mime.includes("mp4") ? "m4a" : "webm");
         setUploading(false);
         if (url) await insertMessage(`[voice]${url}|${duration}`);
       };
@@ -797,7 +802,7 @@ const Messages = () => {
                 <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
                   <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="hidden h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white sm:inline-flex"><Mic className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"><Mic className="h-4 w-4" /></Button>
               </div>
               </>
             )}

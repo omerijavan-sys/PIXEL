@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Music } from "lucide-react";
 import type { PostMusic } from "@/lib/music";
 
@@ -28,11 +28,22 @@ function loadYouTubeApi() {
 export const DEFAULT_CLIP = 20;
 
 /** Label plus playback of the trimmed part of a song: direct audio when we have it, else a YouTube player kept off-screen. */
-export function MusicPlayback({ music, play = true, className = "" }: { music: PostMusic; play?: boolean; className?: string }) {
+export function MusicPlayback({ music, play: wantPlay = true, className = "" }: { music: PostMusic; play?: boolean; className?: string }) {
+  const [silenced, setSilenced] = useState(false);
+  const play = wantPlay && !silenced;
   const audio = useRef<HTMLAudioElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const start = Math.max(0, music.start ?? 0);
   const len = Math.max(3, music.len ?? DEFAULT_CLIP);
+
+  useEffect(() => { if (!wantPlay) setSilenced(false); }, [wantPlay]);
+
+  // A story viewer opening silences songs elsewhere on the page (but not its own).
+  useEffect(() => {
+    const onSilence = () => { if (!host.current?.closest("[data-story-viewer]")) setSilenced(true); };
+    window.addEventListener("pixel:silence", onSilence);
+    return () => window.removeEventListener("pixel:silence", onSilence);
+  }, []);
 
   // Direct audio file
   useEffect(() => {

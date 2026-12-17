@@ -213,12 +213,28 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; };
   }, [typing, sheet, onNext, onPrevious, onClose]);
 
+  // Silence everything behind the viewer (feed videos, reels, other songs) so sounds never mix.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const silence = () => {
+      document.querySelectorAll("video, audio").forEach((el) => {
+        if (rootRef.current?.contains(el)) return;
+        const media = el as HTMLMediaElement;
+        if (!media.paused) media.pause();
+      });
+      window.dispatchEvent(new CustomEvent("pixel:silence"));
+    };
+    silence();
+    const timer = window.setInterval(silence, 400);
+    return () => window.clearInterval(timer);
+  }, []);
+
   if (!story) return null;
   const chrome = holding ? "opacity-0" : "opacity-100";
   const hasSound = story.media_type === "video" || !!music;
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${group.profile?.username ?? "PIXEL user"}'s story`}
+    <div ref={rootRef} data-story-viewer role="dialog" aria-modal="true" aria-label={`${group.profile?.username ?? "PIXEL user"}'s story`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black text-white">
       <div className="relative h-full w-full overflow-hidden bg-black transition-transform sm:h-[min(92vh,860px)] sm:w-auto sm:aspect-[9/16] sm:rounded-2xl"
         style={{ transform: dragY ? `translateY(${dragY}px) scale(${1 - Math.min(dragY, 300) / 1500})` : undefined }}>

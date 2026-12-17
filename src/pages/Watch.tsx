@@ -1,15 +1,96 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Maximize2, Volume2, VolumeX, X } from "lucide-react";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { ProtectedVideo } from "@/components/ProtectedMedia";
 import { Card } from "@/components/ui/card";
+import { useGlobalMute } from "@/hooks/useGlobalMute";
 import { db } from "@/lib/db";
 
 interface Clip { id: string; video_url: string; caption: string | null; user_id: string; kind: "post" | "reel"; created_at: string; profiles: { username: string } | null }
 
+/** The clip playing in the feed, so only one plays at a time. */
+let current: HTMLVideoElement | null = null;
+
+/** Plays while at least 60% of it is on screen, paused otherwise. */
+function useAutoplay(ref: React.RefObject<HTMLVideoElement>, enabled: boolean) {
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !enabled) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          if (current && current !== video) current.pause();
+          current = video;
+          video.play().catch(() => undefined);
+        } else {
+          video.pause();
+          if (current === video) current = null;
+        }
+      },
+      { threshold: [0, 0.6, 1] },
+    );
+    observer.observe(video);
+    return () => { observer.disconnect(); video.pause(); if (current === video) current = null; };
+  }, [ref, enabled]);
+}
+
+function ClipCard({ clip, paused, onOpen }: { clip: Clip; paused: boolean; onOpen: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useGlobalMute();
+  useAutoplay(ref, !paused);
+  return (
+    <Card className="overflow-hidden">
+      <div className="relative">
+        <button type="button" onClick={onOpen} className="block w-full" aria-label="View full screen">
+          <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} muted={muted} loop playsInline
+            preload="metadata" className="max-h-[70vh] w-full bg-black object-contain" />
+          <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white"><Maximize2 className="h-4 w-4" /></span>
+        </button>
+        <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? "Unmute" : "Mute"}
+          className="absolute bottom-3 right-3 rounded-full bg-black/60 p-2 text-white">
+          {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        </button>
+      </div>
+      <ClipInfo clip={clip} />
+    </Card>
+  );
+}
+
+const ClipInfo = ({ clip, className = "p-3 text-sm" }: { clip: Clip; className?: string }) => (
+  <div className={className}>
+    <Link to={`/profile/${clip.user_id}`} className="font-semibold hover:underline">{clip.profiles?.username ?? "someone"}</Link>
+    {clip.caption && <span className="ml-2 opacity-80">{clip.caption}</span>}
+  </div>
+);
+
+/** Full-screen player: sound on, native controls. */
+function FullScreenClip({ clip, onClose }: { clip: Clip; onClose: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; };
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Video" className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
+      <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 rounded-full bg-black/60 p-2">
+        <X className="h-6 w-6" />
+      </button>
+      <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} autoPlay controls loop playsInline
+        onLoadedData={(e) => { e.currentTarget.muted = false; e.currentTarget.play().catch(() => { if (ref.current) { ref.current.muted = true; void ref.current.play(); } }); }}
+        className="min-h-0 w-full flex-1 object-contain" />
+      <ClipInfo clip={clip} className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm" />
+    </div>
+  );
+}
+
 /** A single feed of every video on PIXEL, newest first. */
 export default function Watch() {
   const [clips, setClips] = useState<Clip[] | null>(null);
+  const [open, setOpen] = useState<Clip | null>(null);
   useEffect(() => {
     void (async () => {
       const [{ data: posts }, { data: reels }] = await Promise.all([
@@ -26,15 +107,8 @@ export default function Watch() {
   return (
     <PageLayout title="Watch" subtitle="Videos and reels from across PIXEL">
       {clips?.length === 0 && <Empty>No videos yet.</Empty>}
-      {clips?.map((c) => (
-        <Card key={`${c.kind}-${c.id}`} className="overflow-hidden">
-          <ProtectedVideo src={c.video_url} bucket={c.kind === "reel" ? "reels" : "posts"} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black" />
-          <div className="p-3 text-sm">
-            <Link to={`/profile/${c.user_id}`} className="font-semibold hover:underline">{c.profiles?.username ?? "someone"}</Link>
-            {c.caption && <span className="ml-2 text-muted-foreground">{c.caption}</span>}
-          </div>
-        </Card>
-      ))}
+      {clips?.map((c) => <ClipCard key={`${c.kind}-${c.id}`} clip={c} paused={open !== null} onOpen={() => setOpen(c)} />)}
+      {open && <FullScreenClip clip={open} onClose={() => setOpen(null)} />}
     </PageLayout>
   );
 }

@@ -60,6 +60,7 @@ interface ProfileRecord {
   profile_slug: string | null;
   professional_mode: boolean;
   pixel_verified: boolean;
+  accent_color?: string | null;
   show_activity: boolean;
   created_at: string;
   updated_at: string;
@@ -461,6 +462,7 @@ const Profile = () => {
       <main className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="mb-8">
           <div className="flex items-start gap-4 sm:gap-8 mb-6">
+            <div className="shrink-0 rounded-full p-[3px]" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
             {isOwnProfile ? (
               <AvatarUpload userId={profileId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={() => {
                 void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
@@ -478,6 +480,7 @@ const Profile = () => {
                 <AvatarFallback className="text-3xl">{profile.username.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
             )}
+            </div>
 
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">

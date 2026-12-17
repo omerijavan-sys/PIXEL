@@ -1,3 +1,4 @@
+import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
@@ -14,6 +15,7 @@ import { Upload, Loader2, Video, Play } from "lucide-react";
 
 const ReelsDashboard = () => {
   const { user } = useAuth();
+  const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -50,7 +52,7 @@ const ReelsDashboard = () => {
     setLoading(true);
     try {
       const toastId = toast.loading("Optimising video…");
-      const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }));
+      const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
       toast.dismiss(toastId);
       const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
 

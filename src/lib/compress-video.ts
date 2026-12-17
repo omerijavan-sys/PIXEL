@@ -4,6 +4,8 @@ const MIN_SIZE = 6 * 1024 * 1024; // smaller clips are already cheap to stream
 const MAX_SECONDS = 300;          // re-encoding runs at playback speed, so cap how long we'll wait
 const MAX_SHORT_SIDE = 720;
 const VIDEO_BPS = 2_500_000;
+const HD_SHORT_SIDE = 1080; // Premium Pro and up
+const HD_VIDEO_BPS = 6_000_000;
 const AUDIO_BPS = 96_000;
 
 const MIME_CANDIDATES: { mime: string; ext: string }[] = [
@@ -23,7 +25,9 @@ const original = (file: File): CompressedVideo => ({
  * Falls back to the untouched original whenever the browser can't do it, the clip is
  * already small or very long, or the result isn't meaningfully smaller.
  */
-export async function compressVideo(file: File, onProgress?: (fraction: number) => void): Promise<CompressedVideo> {
+export async function compressVideo(file: File, onProgress?: (fraction: number) => void, opts: { hd?: boolean } = {}): Promise<CompressedVideo> {
+  const shortSide = opts.hd ? HD_SHORT_SIDE : MAX_SHORT_SIDE;
+  const videoBps = opts.hd ? HD_VIDEO_BPS : VIDEO_BPS;
   if (file.size < MIN_SIZE || typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement === "undefined"
     || typeof HTMLCanvasElement.prototype.captureStream !== "function") return original(file);
   const choice = MIME_CANDIDATES.find((c) => MediaRecorder.isTypeSupported(c.mime));
@@ -44,7 +48,7 @@ export async function compressVideo(file: File, onProgress?: (fraction: number) 
     const { videoWidth, videoHeight, duration } = video;
     if (!videoWidth || !videoHeight || !Number.isFinite(duration) || duration > MAX_SECONDS) return original(file);
 
-    const scale = Math.min(1, MAX_SHORT_SIDE / Math.min(videoWidth, videoHeight));
+    const scale = Math.min(1, shortSide / Math.min(videoWidth, videoHeight));
     const width = Math.max(2, Math.round((videoWidth * scale) / 2) * 2);
     const height = Math.max(2, Math.round((videoHeight * scale) / 2) * 2);
     const canvas = document.createElement("canvas");
@@ -62,7 +66,7 @@ export async function compressVideo(file: File, onProgress?: (fraction: number) 
       destination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
     } catch { /* no audio track: record picture only */ }
 
-    const recorder = new MediaRecorder(stream, { mimeType: choice.mime, videoBitsPerSecond: VIDEO_BPS, audioBitsPerSecond: AUDIO_BPS });
+    const recorder = new MediaRecorder(stream, { mimeType: choice.mime, videoBitsPerSecond: videoBps, audioBitsPerSecond: AUDIO_BPS });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
     const finished = new Promise<void>((resolve, reject) => {

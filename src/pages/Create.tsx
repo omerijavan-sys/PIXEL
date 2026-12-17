@@ -1,3 +1,4 @@
+import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
 import { compressVideo } from "@/lib/compress-video";
@@ -32,6 +33,7 @@ const FILTERS = [
 
 const Create = () => {
   const { user } = useAuth();
+  const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -131,7 +133,7 @@ const Create = () => {
         if (insertError) throw insertError;
       } else if (mediaType === "video") {
         const toastId = toast.loading("Optimising video…");
-        const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }));
+        const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
         toast.dismiss(toastId);
         const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
         const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, video.file, { contentType: video.contentType });

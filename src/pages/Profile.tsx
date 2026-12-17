@@ -11,9 +11,11 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Ban, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { ProfileTabs } from "@/components/ProfileTabs";
+import { mediaStorage } from "@/lib/media-storage";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
@@ -61,6 +63,7 @@ interface ProfileRecord {
   professional_mode: boolean;
   pixel_verified: boolean;
   accent_color?: string | null;
+  cover_url?: string | null;
   show_activity: boolean;
   created_at: string;
   updated_at: string;
@@ -85,6 +88,7 @@ const Profile = () => {
   const routeIdentifier = userIdParam && userIdParam !== "undefined" ? userIdParam : undefined;
   const navigate = useNavigate();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [followers, setFollowers] = useState(0);
@@ -427,6 +431,45 @@ const Profile = () => {
     }
   };
 
+  const handleCoverChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !profile || !user) return;
+    if (!file.type.startsWith("image/")) return toast.error("Choose an image.");
+    if (file.size > 8 * 1024 * 1024) return toast.error("Cover photo must be under 8MB.");
+    setUploadingCover(true);
+    try {
+      const path = `${user.id}/cover-${crypto.randomUUID()}.${file.name.split(".").pop() || "jpg"}`;
+      const { error: upErr } = await mediaStorage.from("avatars").upload(path, file, { contentType: file.type });
+      if (upErr) throw upErr;
+      const url = mediaStorage.from("avatars").getPublicUrl(path).data.publicUrl;
+      const { error } = await supabase.from("profiles").update({ cover_url: url } as never).eq("id", profile.id);
+      if (error) throw error;
+      setProfile({ ...profile, cover_url: url });
+      toast.success("Cover photo updated");
+    } catch (error) {
+      console.error("[profile] cover upload failed", error);
+      toast.error("Could not update the cover photo.");
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const shareProfile = async () => {
+    if (!profile) return;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}profile/${profile.profile_slug || profile.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `${profile.username} on PIXEL`, url });
+      else { await navigator.clipboard.writeText(url); toast.success("Profile link copied"); }
+    } catch { /* cancelled */ }
+  };
+
+  const handleBlock = async () => {
+    if (!user || !profile || !window.confirm(`Block ${profile.username}?`)) return;
+    const { error } = await supabase.from("blocked_users").insert({ blocker_id: user.id, blocked_id: profile.id });
+    if (error) toast.error("Could not block this person."); else { toast.success("Blocked"); navigate("/home"); }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -460,9 +503,23 @@ const Profile = () => {
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
       <main className="container mx-auto px-4 py-8 max-w-4xl">
-        <div className="mb-8">
-          <div className="flex items-start gap-4 sm:gap-8 mb-6">
-            <div className="shrink-0 rounded-full p-[3px]" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
+        <div className="relative -mx-4 -mt-8 mb-0 h-44 overflow-hidden sm:mx-0 sm:mt-0 sm:h-60 sm:rounded-2xl">
+          {profile.cover_url ? (
+            <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_45%,transparent_100%)]" />
+          ) : (
+            <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${profile.accent_color || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-background/10 to-background" />
+          {isOwnProfile && !isPreviewing && (
+            <label className="absolute right-3 top-3 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
+              <Camera className="h-3.5 w-3.5" /> {uploadingCover ? "Uploading…" : profile.cover_url ? "Change cover" : "Add cover"}
+              <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={(e) => void handleCoverChange(e)} />
+            </label>
+          )}
+        </div>
+        <div className="mb-8 px-1">
+          <div className="-mt-14 mb-6 flex flex-col gap-4 sm:-mt-16 sm:flex-row sm:items-start sm:gap-8">
+            <div className="shrink-0 self-start rounded-full bg-background p-[3px] shadow-lg ring-4 ring-background" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
             {isOwnProfile ? (
               <AvatarUpload userId={profileId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={() => {
                 void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
@@ -504,6 +561,7 @@ const Profile = () => {
                     }}>
                       <Settings className="h-4 w-4 mr-2" /> Edit Profile
                     </Button>}
+                    <Button variant="outline" size="sm" className="h-8" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />Share</Button>
                     <label className="flex items-center gap-2 text-xs">
                       <span>View as</span>
                       <select
@@ -534,11 +592,13 @@ const Profile = () => {
                       <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
                     </>}
                     {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
+                    <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
+                    <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
                   </div>
                 )}
               </div>
 
-              <div className="flex gap-4 sm:gap-8 mb-4 text-sm sm:text-base">
+              <div className="mb-4 grid max-w-md grid-cols-3 gap-2 text-center text-xs text-muted-foreground sm:text-sm [&>div]:rounded-xl [&>div]:bg-muted/40 [&>div]:py-2 [&_span]:block [&_span]:text-base [&_span]:text-foreground sm:[&_span]:text-lg">
                 <div><span className="font-semibold">{visiblePosts.length}</span> posts</div>
                 <div><span className="font-semibold">{followers}</span> followers</div>
                 <div><span className="font-semibold">{following}</span> following</div>
@@ -588,45 +648,6 @@ const Profile = () => {
           </Card>
         )}
 
-        {(visibleDetails || visibleExperiences.length > 0) && (
-          <Card className="mb-6 p-4 space-y-4">
-            {visibleDetails && (
-              <div className="space-y-1 text-sm">
-                {visibleDetails.current_city && <p>Lives in {visibleDetails.current_city}</p>}
-                {visibleDetails.hometown && <p>From {visibleDetails.hometown}</p>}
-                {visibleDetails.relationship_status !== "prefer_not_to_say" && (
-                  <p>{visibleDetails.relationship_status.replace(/_/g, " ")}</p>
-                )}
-              </div>
-            )}
-            {visibleExperiences.map((experience) => (
-              <div key={experience.id} className="flex items-start justify-between gap-3 text-sm">
-                <div className="flex items-start gap-2">
-                  {experience.experience_type === "work"
-                    ? <BriefcaseBusiness className="mt-0.5 h-4 w-4" />
-                    : <GraduationCap className="mt-0.5 h-4 w-4" />}
-                  <div>
-                    <p className="font-medium">{experience.title} · {experience.organization}</p>
-                    {(experience.start_date || experience.end_date) && (
-                      <p className="text-muted-foreground">
-                        {experience.start_date ? new Date(`${experience.start_date}T00:00:00`).getFullYear() : ""}
-                        {" – "}
-                        {experience.end_date ? new Date(`${experience.end_date}T00:00:00`).getFullYear() : "Present"}
-                      </p>
-                    )}
-                    {experience.description && <p className="text-muted-foreground">{experience.description}</p>}
-                  </div>
-                </div>
-                {isOwnProfile && (
-                  <Button variant="ghost" size="sm" onClick={() => void handleDeleteExperience(experience.id)} aria-label="Remove profile experience">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            ))}
-          </Card>
-        )}
-
         {/* Suggested People Bar */}
         {!isPreviewing && suggested.length > 0 && (
           <div className="mb-6">
@@ -651,7 +672,26 @@ const Profile = () => {
           </div>
         )}
 
-        <div className="border-t pt-6">
+        <ProfileTabs
+          profileId={profile.id}
+          canSee={previewCanSeePosts}
+          bio={profile.bio}
+          website={profile.website}
+          joined={profile.created_at}
+          followers={followers}
+          following={following}
+          details={visibleDetails}
+          experiences={visibleExperiences}
+          posts={visiblePosts}
+        >
+          {isOwnProfile && !isPreviewing && (
+            <Card className="flex items-center gap-3 p-3">
+              <Avatar className="h-10 w-10"><AvatarImage src={profile.avatar_url ?? undefined} /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+              <Link to="/create" className="flex-1 rounded-full bg-muted px-4 py-2.5 text-sm text-muted-foreground">What's on your mind?</Link>
+              <Link to="/create" aria-label="Add photo" className="text-primary"><ImageIcon className="h-6 w-6" /></Link>
+            </Card>
+          )}
+        <div>
           <div className="flex items-center justify-center gap-2 mb-6 text-sm font-semibold">
             <Grid className="h-4 w-4" /> POSTS
             <span className="text-muted-foreground">·</span>
@@ -694,6 +734,7 @@ const Profile = () => {
             </div>
           )}
         </div>
+        </ProfileTabs>
       </main>
 
       {/* Edit Profile Dialog */}

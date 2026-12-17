@@ -1,6 +1,8 @@
 import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState } from "react";
+import { MusicPicker } from "@/components/MusicPicker";
+import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -18,6 +20,7 @@ const ReelsDashboard = () => {
   const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
+  const [music, setMusic] = useState<PostMusic | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,7 +73,8 @@ const ReelsDashboard = () => {
         user_id: user.id,
         video_url: urlData.publicUrl,
         caption,
-      });
+        music,
+      } as never);
 
       if (insertError) throw insertError;
 
@@ -138,6 +142,7 @@ const ReelsDashboard = () => {
                     rows={4}
                     className="resize-none"
                   />
+                  <MusicPicker value={music} onChange={setMusic} />
                 </div>
 
                 <Button

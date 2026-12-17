@@ -1,0 +1,175 @@
+import { ReactNode, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { BriefcaseBusiness, Cake, Clapperboard, GraduationCap, Heart, Home, Image as ImageIcon, Link2, MapPin, Play, Users } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Card } from "@/components/ui/card";
+import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { db } from "@/lib/db";
+
+type Tab = "posts" | "about" | "friends" | "photos" | "reels";
+type Exp = { id: string; experience_type: string; title: string; organization: string; start_date: string | null; end_date: string | null };
+type Post = { id: string; image_url: string | null; video_url?: string | null; media_type?: string | null };
+
+interface Props {
+  profileId: string;
+  canSee: boolean;
+  bio?: string | null;
+  website?: string | null;
+  joined: string;
+  followers: number;
+  following: number;
+  details: { current_city: string; hometown: string; relationship_status: string } | null;
+  experiences: Exp[];
+  posts: Post[];
+  children: ReactNode;
+}
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "posts", label: "Posts" }, { id: "about", label: "About" }, { id: "friends", label: "Friends" },
+  { id: "photos", label: "Photos" }, { id: "reels", label: "Reels" },
+];
+
+type Person = { id: string; username: string; avatar_url: string | null };
+
+export function ProfileTabs({ profileId, canSee, bio, website, joined, followers, following, details, experiences, posts, children }: Props) {
+  const [tab, setTab] = useState<Tab>("posts");
+  const [friends, setFriends] = useState<Person[]>([]);
+  const [reels, setReels] = useState<{ id: string; video_url: string; thumbnail_url: string | null }[]>([]);
+  const [highlights, setHighlights] = useState<{ id: string; title: string }[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data: fr } = await db.from("friendships").select("user_low_id, user_high_id")
+        .or(`user_low_id.eq.${profileId},user_high_id.eq.${profileId}`).limit(60);
+      const ids = (fr ?? []).map((f: { user_low_id: string; user_high_id: string }) => (f.user_low_id === profileId ? f.user_high_id : f.user_low_id));
+      if (ids.length) {
+        const { data } = await db.from("profiles").select("id, username, avatar_url").in("id", ids);
+        if (!cancelled) setFriends((data ?? []) as Person[]);
+      } else if (!cancelled) setFriends([]);
+      const { data: rl } = await db.from("reels").select("id, video_url, thumbnail_url").eq("user_id", profileId).order("created_at", { ascending: false }).limit(30);
+      if (!cancelled) setReels(rl ?? []);
+      const { data: hl } = await db.from("story_highlights").select("id, title").eq("owner_id", profileId).order("created_at", { ascending: false }).limit(12);
+      if (!cancelled) setHighlights(hl ?? []);
+    })();
+    return () => { cancelled = true; };
+  }, [profileId]);
+
+  const photos = posts.filter((p) => p.image_url && p.media_type !== "video");
+  const joinedText = new Date(joined).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const intro = (
+    <Card className="space-y-2.5 p-4 text-sm">
+      <h2 className="text-base font-bold">Intro</h2>
+      {bio && <p className="text-center">{bio}</p>}
+      {experiences.slice(0, 3).map((e) => (
+        <p key={e.id} className="flex items-center gap-2">
+          {e.experience_type === "work" ? <BriefcaseBusiness className="h-4 w-4 text-muted-foreground" /> : <GraduationCap className="h-4 w-4 text-muted-foreground" />}
+          <span>{e.experience_type === "work" ? "Works as" : "Studied"} <b>{e.title}</b> at <b>{e.organization}</b></span>
+        </p>
+      ))}
+      {details?.current_city && <p className="flex items-center gap-2"><Home className="h-4 w-4 text-muted-foreground" />Lives in <b>{details.current_city}</b></p>}
+      {details?.hometown && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" />From <b>{details.hometown}</b></p>}
+      {details && details.relationship_status !== "prefer_not_to_say" && (
+        <p className="flex items-center gap-2 capitalize"><Heart className="h-4 w-4 text-muted-foreground" />{details.relationship_status.replace(/_/g, " ")}</p>
+      )}
+      <p className="flex items-center gap-2"><Cake className="h-4 w-4 text-muted-foreground" />Joined {joinedText}</p>
+      <p className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" />Followed by <b>{followers}</b> · Following <b>{following}</b></p>
+      {website && <a href={website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline"><Link2 className="h-4 w-4" />{website}</a>}
+    </Card>
+  );
+
+  const friendsGrid = (list: Person[]) => (
+    <div className="grid grid-cols-3 gap-2">
+      {list.map((f) => (
+        <Link key={f.id} to={`/profile/${f.id}`} className="text-center">
+          <Avatar className="mx-auto h-full w-full rounded-lg [&>*]:rounded-lg aspect-square">
+            <AvatarImage src={f.avatar_url ?? undefined} className="object-cover" />
+            <AvatarFallback className="text-xl">{f.username[0]?.toUpperCase()}</AvatarFallback>
+          </Avatar>
+          <p className="mt-1 truncate text-xs font-medium">{f.username}</p>
+        </Link>
+      ))}
+    </div>
+  );
+
+  return (
+    <div>
+      {highlights.length > 0 && (
+        <div className="mb-4 flex gap-4 overflow-x-auto pb-1 scrollbar-hide">
+          {highlights.map((h) => (
+            <Link key={h.id} to="/home?stories=highlights" className="flex w-16 shrink-0 flex-col items-center gap-1">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-primary bg-muted"><Heart className="h-5 w-5 text-primary" /></span>
+              <span className="w-full truncate text-center text-[11px]">{h.title}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <div className="sticky top-0 z-20 -mx-4 mb-4 flex overflow-x-auto border-b bg-background/95 px-2 backdrop-blur scrollbar-hide">
+        {TABS.map((t) => (
+          <button key={t.id} onClick={() => setTab(t.id)}
+            className={`relative shrink-0 px-4 py-3 text-sm font-semibold ${tab === t.id ? "text-primary" : "text-muted-foreground"}`}>
+            {t.label}
+            {t.id === "friends" && friends.length > 0 && <span className="ml-1 text-xs font-normal">{friends.length}</span>}
+            {tab === t.id && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded bg-primary" />}
+          </button>
+        ))}
+      </div>
+
+      {tab === "posts" && (
+        <div className="space-y-4">
+          {intro}
+          {friends.length > 0 && (
+            <Card className="space-y-3 p-4">
+              <div className="flex items-center justify-between"><h2 className="text-base font-bold">Friends <span className="text-xs font-normal text-muted-foreground">{friends.length}</span></h2>
+                <button className="text-sm text-primary" onClick={() => setTab("friends")}>See all</button></div>
+              {friendsGrid(friends.slice(0, 6))}
+            </Card>
+          )}
+          {photos.length > 0 && canSee && (
+            <Card className="space-y-3 p-4">
+              <div className="flex items-center justify-between"><h2 className="text-base font-bold">Photos</h2>
+                <button className="text-sm text-primary" onClick={() => setTab("photos")}>See all</button></div>
+              <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
+                {photos.slice(0, 6).map((p) => <ProtectedImage key={p.id} src={p.image_url!} bucket="posts" alt="" className="aspect-square w-full object-cover" />)}
+              </div>
+            </Card>
+          )}
+          {children}
+        </div>
+      )}
+
+      {tab === "about" && (
+        <div className="space-y-4">
+          {intro}
+          {experiences.length > 3 && (
+            <Card className="space-y-2 p-4 text-sm">
+              <h2 className="text-base font-bold">Work and education</h2>
+              {experiences.map((e) => <p key={e.id}><b>{e.title}</b> · {e.organization}</p>)}
+            </Card>
+          )}
+        </div>
+      )}
+
+      {tab === "friends" && (friends.length ? friendsGrid(friends) : <p className="py-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />No friends to show yet.</p>)}
+
+      {tab === "photos" && (canSee && photos.length ? (
+        <div className="grid grid-cols-3 gap-1">
+          {photos.map((p) => <ProtectedImage key={p.id} src={p.image_url!} bucket="posts" alt="" className="aspect-square w-full object-cover" />)}
+        </div>
+      ) : <p className="py-12 text-center text-muted-foreground"><ImageIcon className="mx-auto mb-2 h-8 w-8" />No photos yet.</p>)}
+
+      {tab === "reels" && (reels.length ? (
+        <div className="grid grid-cols-3 gap-1">
+          {reels.map((r) => (
+            <Link key={r.id} to="/reels" className="relative aspect-[9/16] overflow-hidden rounded bg-muted">
+              <ProtectedVideo src={r.video_url} bucket="reels" className="h-full w-full object-cover" muted />
+              <Play className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
+            </Link>
+          ))}
+        </div>
+      ) : <p className="py-12 text-center text-muted-foreground"><Clapperboard className="mx-auto mb-2 h-8 w-8" />No reels yet.</p>)}
+    </div>
+  );
+}

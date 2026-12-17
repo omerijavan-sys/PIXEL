@@ -10,12 +10,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { CommentsSection } from "@/components/CommentsSection";
 import { useVideoOutro } from "@/components/VideoOutro";
+import { MusicPlayback } from "@/components/MusicPlayback";
+import type { PostMusic } from "@/lib/music";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 export interface ReelCardReel {
   id: string;
   video_url: string;
   caption: string | null;
+  music?: PostMusic | null;
   views: number | null;
   likes_count?: number;
   comments_count?: number;
@@ -38,6 +41,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const [likeCount, setLikeCount] = useState(reel.likes_count ?? 0);
   const [commentCount, setCommentCount] = useState(reel.comments_count ?? 0);
   const [muted, setMuted] = useState(false);
+  const [musicOn, setMusicOn] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showComments, setShowComments] = useState(false);
@@ -229,6 +233,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
             </>
           )}
         </div>
+        {reel.music && <button type="button" className="mb-1 block" onClick={() => setMusicOn((v) => !v)} aria-label="Play song"><MusicPlayback music={reel.music} play={musicOn} /></button>}
         {reel.caption && (
           <button type="button" onClick={() => setExpanded((e) => !e)} className="block w-full text-left text-sm drop-shadow">
             <span className={expanded ? "" : "line-clamp-2"}>{reel.caption}</span>

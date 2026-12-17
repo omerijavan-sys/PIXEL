@@ -1,4 +1,4 @@
-import pixelLogo from "@/assets/pixel-logo.png";
+import pixelLogo from "@/assets/pixel-logo.webp";
 
 export const Logo = ({ className = "" }: { className?: string }) => {
   return (

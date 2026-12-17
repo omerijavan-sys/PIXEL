@@ -36,6 +36,31 @@ function renderEnvError() {
     </div>`;
 }
 
+// Start downloading the page the visitor landed on alongside the app shell,
+// instead of waiting for the shell to load first.
+const entryPages: Record<string, () => Promise<unknown>> = {
+  "": () => import("./pages/Welcome.tsx"),
+  home: () => import("./pages/Home.tsx"),
+  auth: () => import("./pages/Auth.tsx"),
+  profile: () => import("./pages/Profile.tsx"),
+  reels: () => import("./pages/Reels.tsx"),
+  messages: () => import("./pages/Messages.tsx"),
+  notifications: () => import("./pages/Notifications.tsx"),
+  friends: () => import("./pages/Friends.tsx"),
+  settings: () => import("./pages/Settings.tsx"),
+  explore: () => import("./pages/Explore.tsx"),
+};
+
+function preloadEntryPage() {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const path = window.location.pathname.startsWith(base) ? window.location.pathname.slice(base.length) : window.location.pathname;
+  const segments = path.split("/").filter(Boolean);
+  // /profile/:id is still the Profile page; deeper paths like /settings/privacy are other pages.
+  if (segments.length > 1 && segments[0] !== "profile") return;
+  const load = entryPages[segments[0] ?? ""];
+  if (load) void load().catch(() => undefined); // App's own lazy import reports real failures.
+}
+
 async function boot() {
   if (!root) {
     document.body.innerHTML = '<pre style="color:#fff;padding:2rem">Missing #root element in index.html</pre>';
@@ -55,6 +80,7 @@ async function boot() {
     // Dynamic import: if anything inside App's module graph throws at init
     // (e.g. supabase createClient with bad env), we still render an error
     // instead of a blank page.
+    preloadEntryPage();
     const { default: App } = await import("./App.tsx");
     createRoot(root).render(
       <ErrorBoundary>

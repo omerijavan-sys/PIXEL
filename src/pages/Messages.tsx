@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Play, Pause, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
-import { useToast } from "@/hooks/use-toast";
+import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useWebRTC } from "@/hooks/useWebRTC";
@@ -18,6 +18,13 @@ import { Logo } from "@/components/Logo";
 import { MESSAGE_REACTIONS } from "@/lib/reactions";
 import { BottomNav } from "@/components/BottomNav";
 import { GifPicker } from "@/components/GifPicker";
+
+// Same calls as the old toast hook, shown through Sonner like the rest of the app.
+const toast = ({ title, description, variant }: { title: string; description?: string; variant?: "destructive" }) => {
+  if (variant === "destructive") sonnerToast.error(title, { description });
+  else sonnerToast(title, { description });
+};
+
 
 interface Message {
   id: string;
@@ -173,7 +180,6 @@ const MessageContent = ({ content, own }: { content: string; own: boolean }) => 
 
 const Messages = () => {
   const { user } = useAuth();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [messageText, setMessageText] = useState("");

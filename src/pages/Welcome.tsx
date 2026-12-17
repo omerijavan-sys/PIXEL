@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import pixelLogo from "@/assets/pixel-logo.png";
+import pixelIcon from "@/assets/pixel-icon.png";
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -17,14 +17,12 @@ const Welcome = () => {
 
   return (
     <div
-      className={`min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-[hsl(291,64%,20%)] via-[hsl(340,82%,30%)] to-[hsl(25,95%,30%)] transition-opacity duration-700 ${
+      className={`min-h-screen flex flex-col items-center justify-center bg-[#0D0D12] transition-opacity duration-700 ${
         fadeOut ? "opacity-0" : "opacity-100"
       }`}
     >
-      <div className="animate-pulse mb-8">
-        <div className="bg-gradient-to-tr from-[hsl(291,64%,42%)] via-[hsl(340,82%,52%)] to-[hsl(25,95%,53%)] p-4 rounded-3xl shadow-2xl">
-          <img src={pixelLogo} alt="PIXEL" className="h-16 w-16" width={64} height={64} />
-        </div>
+      <div className="mb-8 animate-pulse rounded-[28%] shadow-[0_0_60px_rgba(126,34,206,0.45)]">
+        <img src={pixelIcon} alt="PIXEL" className="h-28 w-28 rounded-[28%]" width={112} height={112} />
       </div>
 
       <h1 className="text-5xl font-extrabold text-white tracking-tight mb-3">

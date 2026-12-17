@@ -1,3 +1,4 @@
+import { BLANK_POSTER } from "@/lib/video-poster";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useState, useRef, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
@@ -445,6 +446,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </div>
           )}
           <video
+            poster={BLANK_POSTER}
             ref={videoRef}
             src={securedVideoUrl ?? undefined}
             className="h-full w-full object-cover"

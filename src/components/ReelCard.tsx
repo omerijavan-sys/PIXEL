@@ -1,6 +1,7 @@
+import { BLANK_POSTER } from "@/lib/video-poster";
 import { useState, useRef, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
-import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Volume2, VolumeX, Loader2, Play, Music2 } from "lucide-react";
+import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -155,6 +156,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   return (
     <div className="relative h-full w-full snap-start snap-always overflow-hidden bg-black">
       <video
+        poster={BLANK_POSTER}
         ref={videoRef}
         src={securedVideoUrl ?? undefined}
         className="absolute inset-0 h-full w-full object-cover"
@@ -171,11 +173,6 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
       {loading && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-white/80" />
-        </div>
-      )}
-      {!playing && !loading && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-          <span className="rounded-full bg-black/40 p-5"><Play className="h-10 w-10 fill-white text-white" /></span>
         </div>
       )}
       {burst && (

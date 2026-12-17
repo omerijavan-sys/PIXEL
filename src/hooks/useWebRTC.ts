@@ -37,6 +37,9 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
+  const disconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isCallerRef = useRef(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
@@ -44,7 +47,9 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
   const durationInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const cleanup = useCallback(() => {
-    if (durationInterval.current) clearInterval(durationInterval.current);
+    if (durationInterval.current) { clearInterval(durationInterval.current); durationInterval.current = null; }
+    if (disconnectTimer.current) { clearTimeout(disconnectTimer.current); disconnectTimer.current = null; }
+    pendingCandidates.current = [];
     localStream.current?.getTracks().forEach((t) => t.stop());
     peerConnection.current?.close();
     peerConnection.current = null;
@@ -99,11 +104,16 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
       };
 
       pc.onconnectionstatechange = () => {
+        if (disconnectTimer.current) { clearTimeout(disconnectTimer.current); disconnectTimer.current = null; }
         if (pc.connectionState === "connected") {
           setIsConnected(true);
-          durationInterval.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
+          if (!durationInterval.current) durationInterval.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
         }
-        if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
+        if (pc.connectionState === "disconnected") {
+          // Brief network blips recover on their own; only hang up if it stays down.
+          disconnectTimer.current = setTimeout(() => { cleanup(); onCallEnded?.(); }, 8000);
+        }
+        if (["failed", "closed"].includes(pc.connectionState)) {
           cleanup();
           onCallEnded?.();
         }
@@ -115,7 +125,12 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
     [userId, cleanup, onCallEnded]
   );
 
-  const setupSignaling = useCallback(() => {
+  const flushCandidates = async (pc: RTCPeerConnection) => {
+    const queued = pendingCandidates.current.splice(0);
+    for (const c of queued) { try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (e) { console.error("Error adding ICE candidate:", e); } }
+  };
+
+  const setupSignaling = useCallback((onSubscribed?: () => void) => {
     const roomId = [userId, remoteUserId].sort().join("-");
     const channel = supabase.channel(`call-${roomId}`);
 
@@ -125,6 +140,7 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
         const pc = peerConnection.current;
         if (!pc) return;
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        await flushCandidates(pc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
         channel.send({
@@ -137,12 +153,24 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
         if (payload.from === userId) return;
         const pc = peerConnection.current;
         if (!pc) return;
+        if (pc.signalingState !== "have-local-offer") return;
         await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        await flushCandidates(pc);
+      })
+      .on("broadcast", { event: "ready" }, async ({ payload }) => {
+        // The other person just picked up and joined the channel: send the offer again, with fresh ICE candidates.
+        if (payload.from === userId || !isCallerRef.current) return;
+        const pc = peerConnection.current;
+        if (!pc || pc.connectionState === "connected") return;
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        channel.send({ type: "broadcast", event: "offer", payload: { sdp: offer, from: userId } });
       })
       .on("broadcast", { event: "ice-candidate" }, async ({ payload }) => {
         if (payload.from === userId) return;
         const pc = peerConnection.current;
         if (!pc) return;
+        if (!pc.remoteDescription) { pendingCandidates.current.push(payload.candidate); return; }
         try {
           await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
         } catch (e) {
@@ -154,13 +182,14 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
         cleanup();
         onCallEnded?.();
       })
-      .subscribe();
+      .subscribe((status) => { if (status === "SUBSCRIBED") onSubscribed?.(); });
 
     channelRef.current = channel;
     return channel;
   }, [userId, remoteUserId, cleanup, onCallEnded]);
 
   const startCall = useCallback(async () => {
+    isCallerRef.current = true;
     const stream = await setupMediaStream();
     const channel = setupSignaling();
     const pc = createPeerConnection(stream);
@@ -174,10 +203,14 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
   }, [setupMediaStream, setupSignaling, createPeerConnection, userId]);
 
   const answerCall = useCallback(async () => {
+    isCallerRef.current = false;
     const stream = await setupMediaStream();
-    setupSignaling();
     createPeerConnection(stream);
-  }, [setupMediaStream, setupSignaling, createPeerConnection]);
+    // Tell the caller we are listening, so it (re)sends the offer we may have missed while the phone rang.
+    setupSignaling(() => {
+      channelRef.current?.send({ type: "broadcast", event: "ready", payload: { from: userId } });
+    });
+  }, [setupMediaStream, setupSignaling, createPeerConnection, userId]);
 
   const hangup = useCallback(() => {
     channelRef.current?.send({

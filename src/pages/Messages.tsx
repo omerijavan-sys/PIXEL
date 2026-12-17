@@ -71,7 +71,9 @@ const CallOverlay = ({
 
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {callType === "video" && <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />}
+      {callType === "video"
+        ? <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
+        : <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />}
       {callType === "video" && <video ref={localVideoRef} autoPlay playsInline muted className="absolute top-4 right-4 w-28 h-40 rounded-xl object-cover border-2 border-border z-10" />}
       {(callType === "audio" || !isConnected) && (
         <div className="flex-1 flex items-center justify-center z-10">

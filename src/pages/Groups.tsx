@@ -1,3 +1,4 @@
+import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
@@ -99,7 +100,7 @@ const Groups = () => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState<"public" | "private">("public");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(openedForNew);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);

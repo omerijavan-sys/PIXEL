@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { PushSettings } from "@/components/PushSettings";
+import { disablePush } from "@/lib/push";
 
 type SettingsItem = {
   icon: LucideIcon;
@@ -54,6 +56,8 @@ const Settings = () => {
   }, [user]);
 
   const handleLogout = async () => {
+    // Stop this device getting the account's pushes before the session ends.
+    await disablePush().catch(() => undefined);
     await supabase.auth.signOut();
     toast.success("Logged out successfully");
     navigate("/auth");
@@ -186,6 +190,8 @@ const Settings = () => {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         )}
+
+        {(!needle || "push notifications".includes(needle) || needle.includes("push")) && <PushSettings />}
 
         {visibleShortcuts.length > 0 && (
           <section className="mb-6">

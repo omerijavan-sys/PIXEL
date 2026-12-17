@@ -11,9 +11,10 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Camera, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Ban, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { ProfileTabs } from "@/components/ProfileTabs";
 import { mediaStorage } from "@/lib/media-storage";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -454,6 +455,21 @@ const Profile = () => {
     }
   };
 
+  const shareProfile = async () => {
+    if (!profile) return;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}profile/${profile.profile_slug || profile.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `${profile.username} on PIXEL`, url });
+      else { await navigator.clipboard.writeText(url); toast.success("Profile link copied"); }
+    } catch { /* cancelled */ }
+  };
+
+  const handleBlock = async () => {
+    if (!user || !profile || !window.confirm(`Block ${profile.username}?`)) return;
+    const { error } = await supabase.from("blocked_users").insert({ blocker_id: user.id, blocked_id: profile.id });
+    if (error) toast.error("Could not block this person."); else { toast.success("Blocked"); navigate("/home"); }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -545,6 +561,7 @@ const Profile = () => {
                     }}>
                       <Settings className="h-4 w-4 mr-2" /> Edit Profile
                     </Button>}
+                    <Button variant="outline" size="sm" className="h-8" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />Share</Button>
                     <label className="flex items-center gap-2 text-xs">
                       <span>View as</span>
                       <select
@@ -575,6 +592,8 @@ const Profile = () => {
                       <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
                     </>}
                     {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
+                    <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
+                    <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
                   </div>
                 )}
               </div>
@@ -629,45 +648,6 @@ const Profile = () => {
           </Card>
         )}
 
-        {(visibleDetails || visibleExperiences.length > 0) && (
-          <Card className="mb-6 p-4 space-y-4">
-            {visibleDetails && (
-              <div className="space-y-1 text-sm">
-                {visibleDetails.current_city && <p>Lives in {visibleDetails.current_city}</p>}
-                {visibleDetails.hometown && <p>From {visibleDetails.hometown}</p>}
-                {visibleDetails.relationship_status !== "prefer_not_to_say" && (
-                  <p>{visibleDetails.relationship_status.replace(/_/g, " ")}</p>
-                )}
-              </div>
-            )}
-            {visibleExperiences.map((experience) => (
-              <div key={experience.id} className="flex items-start justify-between gap-3 text-sm">
-                <div className="flex items-start gap-2">
-                  {experience.experience_type === "work"
-                    ? <BriefcaseBusiness className="mt-0.5 h-4 w-4" />
-                    : <GraduationCap className="mt-0.5 h-4 w-4" />}
-                  <div>
-                    <p className="font-medium">{experience.title} · {experience.organization}</p>
-                    {(experience.start_date || experience.end_date) && (
-                      <p className="text-muted-foreground">
-                        {experience.start_date ? new Date(`${experience.start_date}T00:00:00`).getFullYear() : ""}
-                        {" – "}
-                        {experience.end_date ? new Date(`${experience.end_date}T00:00:00`).getFullYear() : "Present"}
-                      </p>
-                    )}
-                    {experience.description && <p className="text-muted-foreground">{experience.description}</p>}
-                  </div>
-                </div>
-                {isOwnProfile && (
-                  <Button variant="ghost" size="sm" onClick={() => void handleDeleteExperience(experience.id)} aria-label="Remove profile experience">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            ))}
-          </Card>
-        )}
-
         {/* Suggested People Bar */}
         {!isPreviewing && suggested.length > 0 && (
           <div className="mb-6">
@@ -692,7 +672,26 @@ const Profile = () => {
           </div>
         )}
 
-        <div className="border-t pt-6">
+        <ProfileTabs
+          profileId={profile.id}
+          canSee={previewCanSeePosts}
+          bio={profile.bio}
+          website={profile.website}
+          joined={profile.created_at}
+          followers={followers}
+          following={following}
+          details={visibleDetails}
+          experiences={visibleExperiences}
+          posts={visiblePosts}
+        >
+          {isOwnProfile && !isPreviewing && (
+            <Card className="flex items-center gap-3 p-3">
+              <Avatar className="h-10 w-10"><AvatarImage src={profile.avatar_url ?? undefined} /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+              <Link to="/create" className="flex-1 rounded-full bg-muted px-4 py-2.5 text-sm text-muted-foreground">What's on your mind?</Link>
+              <Link to="/create" aria-label="Add photo" className="text-primary"><ImageIcon className="h-6 w-6" /></Link>
+            </Card>
+          )}
+        <div>
           <div className="flex items-center justify-center gap-2 mb-6 text-sm font-semibold">
             <Grid className="h-4 w-4" /> POSTS
             <span className="text-muted-foreground">·</span>
@@ -735,6 +734,7 @@ const Profile = () => {
             </div>
           )}
         </div>
+        </ProfileTabs>
       </main>
 
       {/* Edit Profile Dialog */}

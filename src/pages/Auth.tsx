@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
-import { lovable } from "@/integrations/lovable";
+import { signInWithProvider } from "@/lib/social-auth";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -152,11 +152,7 @@ const Auth = () => {
     }
     setLoading(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: appUrl(nextPath),
-      });
-      if (result.redirected) return;
-      if (result.error) throw result.error;
+      if (await signInWithProvider("google", nextPath)) return;
       navigate(nextPath, { replace: true });
     } catch (error) {
       console.error("[auth] Google sign-in failed", error);
@@ -169,11 +165,7 @@ const Auth = () => {
   const handleAppleSignIn = async () => {
     setLoading(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("apple", {
-        redirect_uri: appUrl(nextPath),
-      });
-      if (result.redirected) return;
-      if (result.error) throw result.error;
+      if (await signInWithProvider("apple", nextPath)) return;
       navigate(nextPath, { replace: true });
     } catch (error) {
       console.error("[auth] Apple sign-in failed", error);

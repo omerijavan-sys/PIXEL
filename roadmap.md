@@ -17,5 +17,5 @@
 - [ ] Confirm a real push end to end: merge to `main` so the site redeploys, then turn on Settings → Push notifications and send a test
 - [ ] Android push: add `GOOGLE_SERVICES_JSON` (GitHub) and `PIXEL_FCM_SERVICE_ACCOUNT` (Supabase) secrets from a Firebase project with `com.pixel.social`
 - [x] Notifications (and pushes) for reactions and comments on posts and reels, including replies (`20261217150000_pixel_like_comment_notifications`)
-- [ ] Apply `20261217150000_pixel_like_comment_notifications` to the live `pixel` schema, then redeploy `pixel-push` (its new version reads the added `post_id`/`reel_id` columns, so deploy it only after the migration)
+- [x] Apply `20261217150000_pixel_like_comment_notifications` to the live `pixel` schema, then redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 - [ ] Notifications for follows and friend requests

@@ -2,8 +2,11 @@ import { mediaStorage } from "@/lib/media-storage";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
 import { useSearchParams } from "react-router-dom";
-import { Archive, Heart, Loader2, Plus, Send, X } from "lucide-react";
+import { Heart, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
+import { MusicPicker } from "@/components/MusicPicker";
+import { MusicPlayback } from "@/components/MusicPlayback";
+import type { PostMusic } from "@/lib/music";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,16 +28,15 @@ const REACTIONS = ["❤️", "😂", "😍", "😮", "👏", "🔥"];
 export function StoriesExperience() {
   const { user } = useAuth();
   const [stories, setStories] = useState<Story[]>([]);
-  const [archivedStories, setArchivedStories] = useState<Tables<"stories">[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [closeFriends, setCloseFriends] = useState<CloseFriendCandidate[]>([]);
   const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<StoryGroup | null>(null);
   const [storyIndex, setStoryIndex] = useState(0);
   const [audience, setAudience] = useState<"public" | "followers" | "close_friends">("followers");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [music, setMusic] = useState<PostMusic | null>(null);
   const [reply, setReply] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
   const [viewerCount, setViewerCount] = useState(0);
@@ -273,11 +275,13 @@ export function StoriesExperience() {
           video_url: file.type.startsWith("video/") ? data.publicUrl : null,
           media_type: file.type.startsWith("video/") ? "video" : "image",
           audience,
+          music,
         });
       }
-      const { error: insertError } = await supabase.from("stories").insert(rows);
+      const { error: insertError } = await supabase.from("stories").insert(rows as never);
       if (insertError) throw insertError;
       setSelectedFiles([]);
+      setMusic(null);
       toast.success(`${rows.length} ${rows.length === 1 ? "story" : "stories"} shared`);
       await loadStories();
     } catch (error) {
@@ -342,19 +346,6 @@ export function StoriesExperience() {
     if (notificationError) console.error("[stories] Could not notify story owner", notificationError);
   };
 
-  const archiveStory = async () => {
-    if (!user || !activeStory || activeStory.user_id !== user.id) return;
-    const { error } = await supabase.from("stories").update({ archived: true }).eq("id", activeStory.id);
-    if (error) {
-      console.error("[stories] Could not archive story", error);
-      toast.error("Could not archive story.");
-      return;
-    }
-    toast.success("Story added to your archive");
-    closeViewer();
-    await loadStories();
-  };
-
   const createHighlight = async () => {
     if (!user || !activeStory || activeStory.user_id !== user.id) return;
     const title = window.prompt("Name this highlight (up to 50 characters):")?.trim();
@@ -410,23 +401,6 @@ export function StoriesExperience() {
     await loadStories();
   };
 
-  const showArchive = async () => {
-    if (!user) return;
-    const { data, error } = await supabase
-      .from("stories")
-      .select("*")
-      .eq("user_id", user.id)
-      .or(`archived.eq.true,expires_at.lte.${new Date().toISOString()}`)
-      .order("created_at", { ascending: false });
-    if (error) {
-      console.error("[stories] Could not load archive", error);
-      toast.error("Could not load story archive.");
-      return;
-    }
-    setArchivedStories(data ?? []);
-    setArchiveOpen(true);
-  };
-
   const showStoryReplies = async () => {
     if (!activeStory || activeStory.user_id !== user?.id) return;
     const { data: replies, error } = await supabase
@@ -475,15 +449,14 @@ export function StoriesExperience() {
     });
   };
 
-  // Settings links here with ?stories=archive|close-friends|highlights to open the matching tool.
+  // Settings links here with ?stories=close-friends|highlights to open the matching tool.
   const storiesTool = searchParams.get("stories");
   useEffect(() => {
     if (!storiesTool || !user) return;
     const next = new URLSearchParams(searchParams);
     next.delete("stories");
     setSearchParams(next, { replace: true });
-    if (storiesTool === "archive") void showArchive();
-    else if (storiesTool === "highlights") setHighlightsOpen(true);
+    if (storiesTool === "highlights") setHighlightsOpen(true);
     else if (storiesTool === "close-friends") {
       void loadCloseFriends().catch((error: unknown) => {
         console.error("[stories] Could not load Close Friends", error);
@@ -492,15 +465,6 @@ export function StoriesExperience() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storiesTool, user]);
-
-  const openArchivedStory = (story: Tables<"stories">) => {
-    openGroup({
-      userId: story.user_id,
-      profile: { id: story.user_id, username: user?.user_metadata.username ?? "You", avatar_url: null },
-      stories: [{ ...story, profile: null }],
-    });
-    setArchiveOpen(false);
-  };
 
   return (
     <>
@@ -588,7 +552,7 @@ export function StoriesExperience() {
       <Dialog open={selectedFiles.length > 0} onOpenChange={(open) => { if (!open && !uploading) setSelectedFiles([]); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Share {selectedFiles.length} {selectedFiles.length === 1 ? "story" : "stories"}</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Stories stay visible for 24 hours, then move to your archive. You can add them to a highlight.</p>
+          <p className="text-sm text-muted-foreground">Stories stay visible for 24 hours. You can add them to a highlight to keep them.</p>
           <Select value={audience} onValueChange={(value) => setAudience(value as typeof audience)}>
             <SelectTrigger aria-label="Story audience"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -598,6 +562,7 @@ export function StoriesExperience() {
             </SelectContent>
           </Select>
           <div className="flex flex-wrap gap-2">
+            <div className="w-full"><MusicPicker value={music} onChange={setMusic} /></div>
             {selectedFiles.map((file) => <span key={`${file.name}-${file.lastModified}`} className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{file.name}</span>)}
           </div>
           <Button onClick={() => void publishStories()} disabled={uploading}>
@@ -620,22 +585,6 @@ export function StoriesExperience() {
               </button>
             ))}
             {!closeFriends.length && <p className="py-6 text-center text-sm text-muted-foreground">Follow someone to add them to Close Friends.</p>}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={archiveOpen} onOpenChange={setArchiveOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Story archive</DialogTitle></DialogHeader>
-          <div className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto">
-            {archivedStories.map((story) => (
-              <button key={story.id} onClick={() => openArchivedStory(story)} className="aspect-[3/4] overflow-hidden rounded-lg bg-muted">
-                {story.media_type === "video" && story.video_url
-                  ? <ProtectedVideo src={story.video_url} bucket="posts" className="h-full w-full object-cover" muted />
-                  : <ProtectedImage src={story.image_url} bucket="posts" alt="Archived story" className="h-full w-full object-cover" />}
-              </button>
-            ))}
-            {!archivedStories.length && <p className="col-span-3 py-8 text-center text-sm text-muted-foreground">Your archive is empty.</p>}
           </div>
         </DialogContent>
       </Dialog>
@@ -706,11 +655,13 @@ export function StoriesExperience() {
               </div>
               <button aria-label="Previous story" className="absolute inset-y-20 left-0 z-10 w-1/3" onClick={goPrevious} />
               <button aria-label="Next story" className="absolute inset-y-20 right-0 z-10 w-1/3" onClick={goNext} />
+              {(activeStory as unknown as { music?: PostMusic | null }).music && (
+                <div className="relative z-10 flex justify-center"><MusicPlayback music={(activeStory as unknown as { music: PostMusic }).music} /></div>
+              )}
               {activeStory.caption && <p className="relative z-10 px-4 text-center text-sm drop-shadow">{activeStory.caption}</p>}
               <div className="relative z-20 flex items-center gap-2 p-3">
                 {activeStory.user_id === user?.id ? (
                   <>
-                    <Button size="sm" variant="secondary" onClick={() => void archiveStory()}><Archive className="mr-1 h-4 w-4" /> Archive</Button>
                     <Button size="sm" variant="secondary" onClick={() => setHighlightPickerOpen(true)}><Heart className="mr-1 h-4 w-4" /> Highlight</Button>
                     <div className="flex-1" />
                   </>

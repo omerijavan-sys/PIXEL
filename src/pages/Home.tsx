@@ -46,7 +46,7 @@ const Home = () => {
       };
       const { data, error } = await db
         .from("posts")
-        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
+        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, music, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) throw error;

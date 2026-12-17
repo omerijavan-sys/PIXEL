@@ -1,6 +1,8 @@
 import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
+import { MusicPicker } from "@/components/MusicPicker";
+import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { Link, useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -41,6 +43,7 @@ const Create = () => {
   const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
+  const [music, setMusic] = useState<PostMusic | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -139,7 +142,7 @@ const Create = () => {
       if (ahead > SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000) return toast.error(`You can schedule up to ${SCHEDULE_MAX_DAYS} days ahead`);
     }
     const extra = {
-      feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null,
+      feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null, music,
       ...(scheduledFor ? { created_at: scheduledFor.toISOString() } : {}),
     };
     setLoading(true);
@@ -309,6 +312,8 @@ const Create = () => {
                   </Select>
                 </div>
               </div>
+
+              <MusicPicker value={music} onChange={setMusic} />
 
               <div className="space-y-2 rounded-lg border border-white/10 p-3">
                 {canSchedule ? (

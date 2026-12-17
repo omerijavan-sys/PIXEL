@@ -31,6 +31,7 @@ interface PostCardProps {
     video_url?: string;
     media_type?: string;
     caption: string;
+    music?: PostMusic | null;
     created_at: string;
     profiles: {
       id: string;
@@ -48,6 +49,19 @@ interface PostCardProps {
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
+}
+
+import { MusicPlayback } from "@/components/MusicPlayback";
+import type { PostMusic } from "@/lib/music";
+import { Music as MusicIcon } from "lucide-react";
+
+function PostMusicChip({ music }: { music: PostMusic }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-left sm:mx-4" aria-label="Play song">
+      {on ? <MusicPlayback music={music} play /> : <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs"><MusicIcon className="h-3.5 w-3.5" />{music.title}{music.artist ? ` · ${music.artist}` : ""} · tap to play</span>}
+    </button>
+  );
 }
 
 export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
@@ -439,6 +453,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
+      {post.music && <PostMusicChip music={post.music} />}
       {post.repost_of && <RepostEmbed postId={post.repost_of} />}
       {!post.repost_of && post.poll_options && post.poll_options.length > 1 && (
         <>

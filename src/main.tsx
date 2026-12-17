@@ -1,6 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
+import { installNativeMediaPicker } from "./lib/pick-media";
+
+installNativeMediaPicker();
 
 window.addEventListener("error", (e) => console.error("[window.error]", e.error || e.message));
 window.addEventListener("unhandledrejection", (e) => console.error("[unhandledrejection]", e.reason));

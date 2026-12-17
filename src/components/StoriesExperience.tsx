@@ -1,7 +1,8 @@
 import { mediaStorage } from "@/lib/media-storage";
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
-import { Archive, Heart, Loader2, Plus, Send, Users, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Archive, Heart, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,9 @@ export function StoriesExperience() {
   const [storyReplies, setStoryReplies] = useState<StoryReply[]>([]);
   const [repliesOpen, setRepliesOpen] = useState(false);
   const [highlightPickerOpen, setHighlightPickerOpen] = useState(false);
+  const [highlightsOpen, setHighlightsOpen] = useState(false);
+  const [ownAvatar, setOwnAvatar] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeStory = selectedGroup?.stories[storyIndex] ?? null;
 
@@ -121,6 +125,25 @@ export function StoriesExperience() {
     }
     return [...groups.values()];
   }, [stories]);
+
+  const ownGroup = storyGroups.find((group) => group.userId === user?.id) ?? null;
+  const orderedGroups = useMemo(
+    () => ownGroup ? [ownGroup, ...storyGroups.filter((group) => group !== ownGroup)] : storyGroups,
+    [ownGroup, storyGroups],
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setOwnAvatar(null);
+      return;
+    }
+    let active = true;
+    void supabase.from("profiles").select("avatar_url").eq("id", user.id).maybeSingle().then(({ data, error }) => {
+      if (error) console.error("[stories] Could not load your avatar", error);
+      else if (active) setOwnAvatar(data?.avatar_url ?? null);
+    });
+    return () => { active = false; };
+  }, [user]);
 
   const openGroup = (group: StoryGroup, index = 0) => {
     setSelectedGroup(group);
@@ -430,6 +453,46 @@ export function StoriesExperience() {
     setRepliesOpen(true);
   };
 
+  const openHighlight = async (highlight: Highlight) => {
+    if (!highlight.storyIds.length) {
+      toast.info("This highlight has no stories yet.");
+      return;
+    }
+    const { data, error } = await supabase.from("stories").select("*").in("id", highlight.storyIds);
+    if (error) {
+      console.error("[stories] Could not open highlight", error);
+      toast.error("Could not open highlight.");
+      return;
+    }
+    const storiesById = new Map((data ?? []).map((story) => [story.id, story]));
+    openGroup({
+      userId: highlight.owner_id,
+      profile: highlight.profile,
+      stories: highlight.storyIds.flatMap((id) => {
+        const story = storiesById.get(id);
+        return story ? [{ ...story, profile: highlight.profile }] : [];
+      }),
+    });
+  };
+
+  // Settings links here with ?stories=archive|close-friends|highlights to open the matching tool.
+  const storiesTool = searchParams.get("stories");
+  useEffect(() => {
+    if (!storiesTool || !user) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("stories");
+    setSearchParams(next, { replace: true });
+    if (storiesTool === "archive") void showArchive();
+    else if (storiesTool === "highlights") setHighlightsOpen(true);
+    else if (storiesTool === "close-friends") {
+      void loadCloseFriends().catch((error: unknown) => {
+        console.error("[stories] Could not load Close Friends", error);
+        toast.error("Could not load Close Friends.");
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storiesTool, user]);
+
   const openArchivedStory = (story: Tables<"stories">) => {
     openGroup({
       userId: story.user_id,
@@ -441,75 +504,86 @@ export function StoriesExperience() {
 
   return (
     <>
-      <div className="liquid-glass mb-4 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3">
-        <div className="scrollbar-hide flex gap-4 overflow-x-auto">
-          <button onClick={() => user ? fileInputRef.current?.click() : toast.info("Sign in to share a story.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
-            <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
-              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900">
-                <AvatarFallback><Plus className="h-6 w-6 text-fuchsia-300" /></AvatarFallback>
-              </Avatar>
-            </span>
-            <span className="max-w-16 truncate text-[10px]">Your story</span>
-          </button>
-          <Input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={handleFilesSelected} />
-          <button onClick={() => user ? void showArchive() : toast.info("Sign in to view your story archive.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
-            <span className="rounded-full bg-gradient-to-br from-fuchsia-500/80 via-rose-400/80 to-amber-300/80 p-[2px]">
-              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Archive className="h-5 w-5" /></AvatarFallback></Avatar>
-            </span>
-            <span className="text-[10px]">Archive</span>
-          </button>
-          <button onClick={() => user ? void loadCloseFriends().catch((error: unknown) => {
-            console.error("[stories] Could not load Close Friends", error);
-            toast.error("Could not load Close Friends.");
-          }) : toast.info("Sign in to manage Close Friends.")} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
-            <span className="rounded-full bg-gradient-to-br from-fuchsia-500/80 via-rose-400/80 to-amber-300/80 p-[2px]">
-              <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Users className="h-5 w-5" /></AvatarFallback></Avatar>
-            </span>
-            <span className="text-[10px]">Close Friends</span>
-          </button>
-          {storyGroups.map((group) => (
-            <button key={group.userId} onClick={() => openGroup(group)} className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white">
-              <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
-                <Avatar className="h-16 w-16 border-2 border-[#050505]">
-                  <AvatarImage src={group.profile?.avatar_url ?? undefined} />
-                  <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
-                </Avatar>
-              </span>
-              <span className="max-w-16 truncate text-[10px]">
-                {group.userId === user?.id ? "Your story" : group.profile?.username}
-              </span>
-            </button>
-          ))}
-          {highlights.map((highlight) => (
+      <div className="mb-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+        <div className="scrollbar-hide flex gap-2 overflow-x-auto">
+          {!ownGroup && (
             <button
-              key={highlight.id}
-              onClick={async () => {
-                if (!highlight.storyIds.length) return;
-                const { data, error } = await supabase.from("stories").select("*").in("id", highlight.storyIds);
-                if (error) {
-                  toast.error("Could not open highlight.");
-                  return;
-                }
-                const storiesById = new Map((data ?? []).map((story) => [story.id, story]));
-                openGroup({
-                  userId: highlight.owner_id,
-                  profile: highlight.profile,
-                  stories: highlight.storyIds.flatMap((id) => {
-                    const story = storiesById.get(id);
-                    return story ? [{ ...story, profile: highlight.profile }] : [];
-                  }),
-                });
-              }}
-              className="flex shrink-0 flex-col items-center gap-1.5 text-zinc-400 hover:text-white"
+              onClick={() => user ? fileInputRef.current?.click() : toast.info("Sign in to share a story.")}
+              className="relative flex h-48 w-28 shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
+              aria-label="Create story"
             >
-              <span className="rounded-full bg-gradient-to-br from-fuchsia-500 via-rose-400 to-amber-300 p-[2px]">
-                <Avatar className="h-16 w-16 border-2 border-[#050505] bg-zinc-900"><AvatarFallback><Heart className="h-5 w-5 text-fuchsia-300" /></AvatarFallback></Avatar>
+              <div className="h-[72%] w-full overflow-hidden bg-zinc-800">
+                {ownAvatar
+                  ? <img src={ownAvatar} alt="" className="h-full w-full object-cover" />
+                  : <div className="flex h-full w-full items-center justify-center text-3xl font-semibold text-zinc-500">{(user?.user_metadata?.username?.[0] ?? "+").toUpperCase()}</div>}
+              </div>
+              <span className="absolute left-1/2 top-[72%] flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-zinc-900 bg-primary text-primary-foreground">
+                <Plus className="h-4 w-4" />
               </span>
-              <span className="max-w-16 truncate text-[10px]">{highlight.profile?.username ?? "PIXEL"} · {highlight.title}</span>
+              <span className="flex flex-1 items-end justify-center pb-2 text-xs font-semibold text-white">Create story</span>
             </button>
-          ))}
+          )}
+          <Input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={handleFilesSelected} />
+          {orderedGroups.map((group) => {
+            const cover = group.stories[group.stories.length - 1];
+            const isOwn = group.userId === user?.id;
+            return (
+              <div key={group.userId} className="relative h-48 w-28 shrink-0">
+                <button
+                  onClick={() => openGroup(group)}
+                  className="relative h-full w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
+                  aria-label={`Open ${isOwn ? "your" : `${group.profile?.username ?? "PIXEL user"}'s`} story`}
+                >
+                  {cover.media_type === "video" && cover.video_url
+                    ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload="metadata" />
+                    : <ProtectedImage src={cover.image_url} bucket="posts" alt="" className="h-full w-full object-cover" />}
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
+                  <span className="absolute left-2 top-2 rounded-full bg-primary p-[2px]">
+                    <Avatar className="h-9 w-9 border-2 border-zinc-900">
+                      <AvatarImage src={group.profile?.avatar_url ?? undefined} />
+                      <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
+                    </Avatar>
+                  </span>
+                  <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold text-white drop-shadow">
+                    {isOwn ? "Your story" : group.profile?.username ?? "PIXEL user"}
+                  </span>
+                </button>
+                {isOwn && (
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Add to your story"
+                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
+
+      <Dialog open={highlightsOpen} onOpenChange={setHighlightsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Story highlights</DialogTitle></DialogHeader>
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {highlights.map((highlight) => (
+              <button
+                key={highlight.id}
+                onClick={() => { setHighlightsOpen(false); void openHighlight(highlight); }}
+                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted"><Heart className="h-4 w-4 text-primary" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{highlight.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{highlight.owner_id === user?.id ? "You" : highlight.profile?.username ?? "PIXEL user"} · {highlight.storyIds.length} {highlight.storyIds.length === 1 ? "story" : "stories"}</span>
+                </span>
+              </button>
+            ))}
+            {!highlights.length && <p className="py-6 text-center text-sm text-muted-foreground">No highlights yet. Open one of your stories and tap Highlight.</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={selectedFiles.length > 0} onOpenChange={(open) => { if (!open && !uploading) setSelectedFiles([]); }}>
         <DialogContent>

@@ -6,6 +6,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { PrimeAI } from "@/components/PrimeAI";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { PhotoCropper } from "@/components/PhotoCropper";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
@@ -89,6 +90,7 @@ const Profile = () => {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [followers, setFollowers] = useState(0);
@@ -431,25 +433,32 @@ const Profile = () => {
     }
   };
 
-  const handleCoverChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !profile || !user) return;
-    if (!file.type.startsWith("image/")) return toast.error("Choose an image.");
-    if (file.size > 8 * 1024 * 1024) return toast.error("Cover photo must be under 8MB.");
+    if (!file.type.startsWith("image/")) return void toast.error("Choose an image.");
+    if (file.size > 20 * 1024 * 1024) return void toast.error("Cover photo must be under 20MB.");
+    setCoverFile(file);
+  };
+
+  /** Uploads the part of the photo chosen in the cropper. */
+  const uploadCover = async (blob: Blob) => {
+    if (!profile || !user) return;
     setUploadingCover(true);
     try {
-      const path = `${user.id}/cover-${crypto.randomUUID()}.${file.name.split(".").pop() || "jpg"}`;
-      const { error: upErr } = await mediaStorage.from("avatars").upload(path, file, { contentType: file.type });
+      const path = `${user.id}/cover-${crypto.randomUUID()}.jpg`;
+      const { error: upErr } = await mediaStorage.from("avatars").upload(path, blob, { contentType: "image/jpeg" });
       if (upErr) throw upErr;
       const url = mediaStorage.from("avatars").getPublicUrl(path).data.publicUrl;
       const { error } = await supabase.from("profiles").update({ cover_url: url } as never).eq("id", profile.id);
       if (error) throw error;
       setProfile({ ...profile, cover_url: url });
+      setCoverFile(null);
       toast.success("Cover photo updated");
     } catch (error) {
       console.error("[profile] cover upload failed", error);
-      toast.error("Could not update the cover photo.");
+      throw new Error("Could not update the cover photo.");
     } finally {
       setUploadingCover(false);
     }
@@ -513,7 +522,7 @@ const Profile = () => {
           {isOwnProfile && !isPreviewing && (
             <label className="absolute right-3 top-3 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
               <Camera className="h-3.5 w-3.5" /> {uploadingCover ? "Uploading…" : profile.cover_url ? "Change cover" : "Add cover"}
-              <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={(e) => void handleCoverChange(e)} />
+              <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={handleCoverChange} />
             </label>
           )}
         </div>
@@ -887,6 +896,10 @@ const Profile = () => {
         </DialogContent>
       </Dialog>
       <PrimeAI />
+      {coverFile && (
+        <PhotoCropper file={coverFile} shape="rect" aspect={2.7} outputWidth={1600} title="Cover photo"
+          onDone={uploadCover} onCancel={() => setCoverFile(null)} />
+      )}
       <BottomNav />
     </div>
   );

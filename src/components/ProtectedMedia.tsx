@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
@@ -16,14 +17,10 @@ export function ProtectedImage({
   return <img {...props} src={url ?? undefined} alt={alt} />;
 }
 
-export function ProtectedVideo({
-  src,
-  bucket,
-  ...props
-}: React.VideoHTMLAttributes<HTMLVideoElement> & {
+export const ProtectedVideo = forwardRef<HTMLVideoElement, React.VideoHTMLAttributes<HTMLVideoElement> & {
   src: string | null | undefined;
   bucket: PrivateMediaBucket;
-}) {
+}>(function ProtectedVideo({ src, bucket, ...props }, ref) {
   const { url } = useStorageObjectUrl(src, bucket);
-  return <video poster={BLANK_POSTER} {...props} src={url ?? undefined} />;
-}
+  return <video ref={ref} poster={BLANK_POSTER} {...props} src={url ?? undefined} />;
+});

@@ -40,7 +40,7 @@ const Welcome = () => {
       <div className="absolute bottom-8 text-center">
         <p className="text-white/50 text-sm">Created by</p>
         <p className="text-white font-semibold text-lg tracking-wide">
-          Javan Omeri
+          Aurora
         </p>
       </div>
     </div>

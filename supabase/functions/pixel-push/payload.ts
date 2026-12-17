@@ -1,0 +1,96 @@
+// Pure helpers for pixel-push: request validation and push text. Kept free of
+// Deno and network APIs so they can be unit-tested with Bun.
+
+export type PushRequest =
+  | { action: "notification"; notificationId: string }
+  | { action: "public_key" }
+  | { action: "test" };
+
+export type NotificationRow = {
+  id: string;
+  user_id: string;
+  from_user_id: string | null;
+  type: string;
+  title: string;
+  body: string | null;
+  post_id?: string | null;
+  reel_id?: string | null;
+};
+
+export type PushMessage = { title: string; body: string; url: string; tag: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseRequest(input: unknown): PushRequest | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const body = input as Record<string, unknown>;
+  if (typeof body.notification_id === "string") {
+    return UUID.test(body.notification_id) ? { action: "notification", notificationId: body.notification_id } : null;
+  }
+  if (body.action === "public_key") return { action: "public_key" };
+  if (body.action === "test") return { action: "test" };
+  return null;
+}
+
+// Constant-time comparison for the database's shared secret.
+export function safeEqual(given: string, expected: string): boolean {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+const clip = (text: string, max: number) => {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+};
+
+// Stored title plus the text it is about; captions are quoted, comments are not.
+const withStored = (n: NotificationRow, text: string, quote = false) => {
+  const lead = clip(n.title || "PIXEL", 100);
+  return text ? `${lead}: ${quote ? `"${text}"` : text}` : lead;
+};
+
+export function buildPush(n: NotificationRow, actorName: string | null): PushMessage {
+  const actor = clip(actorName || "Someone", 40);
+  const text = clip(n.body ?? "", 140);
+  const withText = (lead: string, sep = ": ") => (text ? `${lead}${sep}${text}` : lead);
+  switch (n.type) {
+    case "message":
+      return { title: actor, body: text || "Sent you a message", url: "/messages", tag: `dm-${n.from_user_id ?? n.id}` };
+    case "mention":
+      return { title: "PIXEL", body: withText(`${actor} mentioned you`), url: "/notifications", tag: `mention-${n.id}` };
+    case "story_reply":
+      return { title: "PIXEL", body: withText(`${actor} replied to your story`), url: "/notifications", tag: `story-${n.id}` };
+    case "story_reaction":
+      return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url: "/notifications", tag: `story-${n.id}` };
+    // Likes and comments are written by database triggers with the person's name
+    // already in the title ("Amina commented on your post"); the body is the text.
+    case "like":
+      return { title: "PIXEL", body: withStored(n, text, true), url: "/profile", tag: `like-${n.post_id ?? n.id}` };
+    case "comment":
+    case "comment_reply":
+      return { title: "PIXEL", body: withStored(n, text), url: "/profile", tag: `comment-${n.id}` };
+    case "reel_like":
+      return { title: "PIXEL", body: withStored(n, text, true), url: "/reels", tag: `reel-like-${n.reel_id ?? n.id}` };
+    case "reel_comment":
+    case "reel_comment_reply":
+      return { title: "PIXEL", body: withStored(n, text), url: "/reels", tag: `comment-${n.id}` };
+    // Follows and friend requests: the title already says who and what.
+    case "follow":
+    case "follow_accept":
+    case "friend_accept":
+      return { title: "PIXEL", body: withStored(n, ""), url: n.from_user_id ? `/profile/${n.from_user_id}` : "/notifications", tag: `${n.type}-${n.from_user_id ?? n.id}` };
+    case "follow_request":
+      return { title: "PIXEL", body: withStored(n, ""), url: "/settings/privacy", tag: `follow_request-${n.from_user_id ?? n.id}` };
+    case "friend_request":
+      return { title: "PIXEL", body: withStored(n, ""), url: "/friends", tag: `friend_request-${n.from_user_id ?? n.id}` };
+    default:
+      return {
+        title: clip(n.title || "PIXEL", 80),
+        body: text || (n.from_user_id ? `From ${actor}` : "You have a new notification"),
+        url: "/notifications",
+        tag: `n-${n.id}`,
+      };
+  }
+}

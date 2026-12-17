@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Bell } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { PushSettings } from "@/components/PushSettings";
 
 interface Notification {
   id: string;
@@ -55,6 +56,7 @@ const Notifications = () => {
       <Header />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <h1 className="text-2xl font-bold mb-6">Notifications</h1>
+        <PushSettings compact />
         {notifications.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center text-muted-foreground">

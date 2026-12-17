@@ -1,8 +1,9 @@
 import { mediaStorage } from "@/lib/media-storage";
-import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
 import { useSearchParams } from "react-router-dom";
-import { Heart, Loader2, Plus, Send, X } from "lucide-react";
+import { Heart, Loader2, Plus } from "lucide-react";
+import { StoryViewer } from "@/components/StoryViewer";
 import { toast } from "sonner";
 import { MusicPicker } from "@/components/MusicPicker";
 import { MusicPlayback } from "@/components/MusicPlayback";
@@ -22,8 +23,6 @@ type StoryProfile = Pick<Tables<"profiles">, "id" | "username" | "avatar_url">;
 type StoryGroup = { userId: string; profile: StoryProfile | null; stories: Story[] };
 type CloseFriendCandidate = StoryProfile & { selected: boolean };
 type Highlight = Tables<"story_highlights"> & { storyIds: string[]; profile: StoryProfile | null };
-type StoryReply = Tables<"story_replies"> & { profile: StoryProfile | null };
-const REACTIONS = ["❤️", "😂", "😍", "😮", "👏", "🔥"];
 
 export function StoriesExperience() {
   const { user } = useAuth();
@@ -37,14 +36,11 @@ export function StoriesExperience() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [music, setMusic] = useState<PostMusic | null>(null);
-  const [reply, setReply] = useState("");
-  const [sendingReply, setSendingReply] = useState(false);
-  const [viewerCount, setViewerCount] = useState(0);
-  const [storyReplies, setStoryReplies] = useState<StoryReply[]>([]);
-  const [repliesOpen, setRepliesOpen] = useState(false);
   const [highlightPickerOpen, setHighlightPickerOpen] = useState(false);
   const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [ownAvatar, setOwnAvatar] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const markSeen = useCallback((id: string) => setSeen((prev) => (prev.has(id) ? prev : new Set(prev).add(id))), []);
   const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const activeStory = selectedGroup?.stories[storyIndex] ?? null;
@@ -64,6 +60,11 @@ export function StoriesExperience() {
     if (profilesError) throw profilesError;
     const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
     setStories((storyRows ?? []).map((story) => ({ ...story, profile: profileMap.get(story.user_id) ?? null })));
+    const storyIds = (storyRows ?? []).map((story) => story.id);
+    if (user && storyIds.length) {
+      const { data: views } = await supabase.from("story_views").select("story_id").eq("viewer_id", user.id).in("story_id", storyIds);
+      setSeen(new Set((views ?? []).map((view) => view.story_id)));
+    }
 
     if (!user) {
       setHighlights([]);
@@ -130,8 +131,14 @@ export function StoriesExperience() {
 
   const ownGroup = storyGroups.find((group) => group.userId === user?.id) ?? null;
   const orderedGroups = useMemo(
-    () => ownGroup ? [ownGroup, ...storyGroups.filter((group) => group !== ownGroup)] : storyGroups,
-    [ownGroup, storyGroups],
+    () => {
+      // Your story first, then people with stories you haven't seen, then the rest.
+      const others = storyGroups.filter((group) => group !== ownGroup);
+      const unseen = others.filter((group) => group.stories.some((story) => !seen.has(story.id)));
+      const watched = others.filter((group) => !unseen.includes(group));
+      return [...(ownGroup ? [ownGroup] : []), ...unseen, ...watched];
+    },
+    [ownGroup, storyGroups, seen],
   );
 
   useEffect(() => {
@@ -147,23 +154,20 @@ export function StoriesExperience() {
     return () => { active = false; };
   }, [user]);
 
-  const openGroup = (group: StoryGroup, index = 0) => {
+  const openGroup = (group: StoryGroup, index?: number) => {
+    const firstUnseen = group.stories.findIndex((story) => !seen.has(story.id));
     setSelectedGroup(group);
-    setStoryIndex(index);
-    setReply("");
-    setViewerCount(0);
+    setStoryIndex(index ?? (group.userId !== user?.id && firstUnseen > 0 ? firstUnseen : 0));
   };
 
   const closeViewer = () => {
     setSelectedGroup(null);
-    setReply("");
   };
 
   const goNext = useCallback(() => {
     if (!selectedGroup) return;
     if (storyIndex < selectedGroup.stories.length - 1) {
       setStoryIndex((index) => index + 1);
-      setReply("");
       return;
     }
     const groupIndex = storyGroups.findIndex((group) => group.userId === selectedGroup.userId);
@@ -176,35 +180,12 @@ export function StoriesExperience() {
     if (!selectedGroup) return;
     if (storyIndex > 0) {
       setStoryIndex((index) => index - 1);
-      setReply("");
       return;
     }
     const groupIndex = storyGroups.findIndex((group) => group.userId === selectedGroup.userId);
     const previousGroup = storyGroups[groupIndex - 1];
     if (previousGroup) openGroup(previousGroup, previousGroup.stories.length - 1);
   }, [selectedGroup, storyIndex, storyGroups]);
-
-  useEffect(() => {
-    if (!activeStory) return;
-    const timer = activeStory.media_type === "video" ? null : window.setTimeout(goNext, 6000);
-    if (user && activeStory.user_id !== user.id) {
-      void supabase.from("story_views")
-        .upsert({ story_id: activeStory.id, viewer_id: user.id }, { onConflict: "story_id,viewer_id", ignoreDuplicates: true })
-        .then(({ error }) => {
-          if (error) console.error("[stories] Could not record view", error);
-        });
-    }
-    if (user && activeStory.user_id === user.id) {
-      void supabase.from("story_views")
-        .select("viewer_id", { count: "exact", head: true })
-        .eq("story_id", activeStory.id)
-        .then(({ count, error }) => {
-          if (error) console.error("[stories] Could not load viewer count", error);
-          else setViewerCount(count ?? 0);
-        });
-    }
-    return () => { if (timer) window.clearTimeout(timer); };
-  }, [activeStory, user, goNext]);
 
   const loadCloseFriends = async () => {
     if (!user) return;
@@ -296,56 +277,6 @@ export function StoriesExperience() {
     }
   };
 
-  const sendReply = async (event: FormEvent) => {
-    event.preventDefault();
-    const content = reply.trim();
-    if (!user || !activeStory || !content || sendingReply) return;
-    setSendingReply(true);
-    const { error } = await supabase.from("story_replies").insert({
-      story_id: activeStory.id,
-      sender_id: user.id,
-      content,
-    });
-    setSendingReply(false);
-    if (error) {
-      console.error("[stories] Could not send story reply", error);
-      toast.error("Could not send reply.");
-      return;
-    }
-    setReply("");
-    toast.success("Reply sent");
-    const { error: notificationError } = await supabase.from("notifications").insert({
-      user_id: activeStory.user_id,
-      from_user_id: user.id,
-      type: "story_reply",
-      title: "New story reply",
-      body: content.slice(0, 100),
-    });
-    if (notificationError) console.error("[stories] Could not notify story owner", notificationError);
-  };
-
-  const sendReaction = async (emoji: string) => {
-    if (!user || !activeStory || activeStory.user_id === user.id) return;
-    const { error } = await supabase.from("story_reactions").upsert(
-      { story_id: activeStory.id, user_id: user.id, emoji },
-      { onConflict: "story_id,user_id" },
-    );
-    if (error) {
-      console.error("[stories] Could not send reaction", error);
-      toast.error("Could not send reaction.");
-      return;
-    }
-    toast.success("Reaction sent");
-    const { error: notificationError } = await supabase.from("notifications").insert({
-      user_id: activeStory.user_id,
-      from_user_id: user.id,
-      type: "story_reaction",
-      title: "New story reaction",
-      body: emoji,
-    });
-    if (notificationError) console.error("[stories] Could not notify story owner", notificationError);
-  };
-
   const createHighlight = async () => {
     if (!user || !activeStory || activeStory.user_id !== user.id) return;
     const title = window.prompt("Name this highlight (up to 50 characters):")?.trim();
@@ -401,32 +332,6 @@ export function StoriesExperience() {
     await loadStories();
   };
 
-  const showStoryReplies = async () => {
-    if (!activeStory || activeStory.user_id !== user?.id) return;
-    const { data: replies, error } = await supabase
-      .from("story_replies")
-      .select("*")
-      .eq("story_id", activeStory.id)
-      .order("created_at", { ascending: false });
-    if (error) {
-      console.error("[stories] Could not load replies", error);
-      toast.error("Could not load story replies.");
-      return;
-    }
-    const senderIds = [...new Set((replies ?? []).map((item) => item.sender_id))];
-    const { data: profiles, error: profilesError } = senderIds.length
-      ? await supabase.from("profiles").select("id, username, avatar_url").in("id", senderIds)
-      : { data: [], error: null };
-    if (profilesError) {
-      console.error("[stories] Could not load reply profiles", profilesError);
-      toast.error("Could not load story reply profiles.");
-      return;
-    }
-    const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
-    setStoryReplies((replies ?? []).map((item) => ({ ...item, profile: profileMap.get(item.sender_id) ?? null })));
-    setRepliesOpen(true);
-  };
-
   const openHighlight = async (highlight: Highlight) => {
     if (!highlight.storyIds.length) {
       toast.info("This highlight has no stories yet.");
@@ -449,14 +354,15 @@ export function StoriesExperience() {
     });
   };
 
-  // Settings links here with ?stories=close-friends|highlights to open the matching tool.
+  // Settings links here with ?stories=close-friends|highlights, and the Create sheet with ?stories=create, to open the matching tool.
   const storiesTool = searchParams.get("stories");
   useEffect(() => {
     if (!storiesTool || !user) return;
     const next = new URLSearchParams(searchParams);
     next.delete("stories");
     setSearchParams(next, { replace: true });
-    if (storiesTool === "highlights") setHighlightsOpen(true);
+    if (storiesTool === "create") fileInputRef.current?.click();
+    else if (storiesTool === "highlights") setHighlightsOpen(true);
     else if (storiesTool === "close-friends") {
       void loadCloseFriends().catch((error: unknown) => {
         console.error("[stories] Could not load Close Friends", error);
@@ -502,7 +408,7 @@ export function StoriesExperience() {
                     ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload="metadata" />
                     : <ProtectedImage src={cover.image_url} bucket="posts" alt="" className="h-full w-full object-cover" />}
                   <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
-                  <span className="absolute left-2 top-2 rounded-full bg-primary p-[2px]">
+                  <span className={`absolute left-2 top-2 rounded-full p-[2px] ${!isOwn && group.stories.every((story) => seen.has(story.id)) ? "bg-white/40" : "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-primary"}`}>
                     <Avatar className="h-9 w-9 border-2 border-zinc-900">
                       <AvatarImage src={group.profile?.avatar_url ?? undefined} />
                       <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
@@ -589,24 +495,6 @@ export function StoriesExperience() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={repliesOpen} onOpenChange={setRepliesOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Story replies</DialogTitle></DialogHeader>
-          <div className="max-h-80 space-y-3 overflow-y-auto">
-            {storyReplies.map((item) => (
-              <div key={item.id} className="flex items-start gap-3">
-                <Avatar className="h-8 w-8"><AvatarImage src={item.profile?.avatar_url ?? undefined} /><AvatarFallback>{item.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{item.profile?.username ?? "PIXEL user"}</p>
-                  <p className="break-words text-sm">{item.content}</p>
-                  <p className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>
-                </div>
-              </div>
-            ))}
-            {!storyReplies.length && <p className="py-6 text-center text-sm text-muted-foreground">No replies yet.</p>}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={highlightPickerOpen} onOpenChange={setHighlightPickerOpen}>
         <DialogContent>
@@ -627,62 +515,17 @@ export function StoriesExperience() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!activeStory} onOpenChange={(open) => { if (!open) closeViewer(); }}>
-        <DialogContent className="max-w-md overflow-hidden border-none bg-black p-0 text-white">
-          {activeStory && selectedGroup && (
-            <div className="relative flex min-h-[min(80vh,680px)] flex-col justify-between overflow-hidden bg-black">
-              <div className="absolute inset-0">
-                {activeStory.media_type === "video" && activeStory.video_url
-                  ? <ProtectedVideo key={activeStory.id} src={activeStory.video_url} bucket="posts" autoPlay muted controls playsInline onEnded={goNext} className="h-full w-full object-contain" />
-                  : <ProtectedImage src={activeStory.image_url} bucket="posts" alt={activeStory.caption || "Story"} className="h-full w-full object-contain" />}
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/70" />
-              <div className="relative z-10 p-3">
-                <div className="mb-3 flex gap-1">
-                  {selectedGroup.stories.map((story, index) => (
-                    <div key={story.id} className="h-0.5 flex-1 overflow-hidden rounded bg-white/40">
-                      <div className={`h-full bg-white ${index < storyIndex ? "w-full" : index === storyIndex && story.media_type !== "video" ? "animate-story-progress" : index === storyIndex ? "w-full" : "w-0"}`} />
-                    </div>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Avatar className="h-8 w-8"><AvatarImage src={selectedGroup.profile?.avatar_url ?? undefined} /><AvatarFallback>{selectedGroup.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
-                  <span className="flex-1 text-sm font-semibold">{selectedGroup.profile?.username ?? "PIXEL creator"}</span>
-                  {activeStory.user_id === user?.id && <span className="text-xs text-white/80">{viewerCount} views</span>}
-                  {activeStory.user_id === user?.id && <Button variant="ghost" size="sm" className="text-white hover:bg-white/20" onClick={() => void showStoryReplies()}>Replies</Button>}
-                  <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" aria-label="Close story" onClick={closeViewer}><X className="h-5 w-5" /></Button>
-                </div>
-              </div>
-              <button aria-label="Previous story" className="absolute inset-y-20 left-0 z-10 w-1/3" onClick={goPrevious} />
-              <button aria-label="Next story" className="absolute inset-y-20 right-0 z-10 w-1/3" onClick={goNext} />
-              {(activeStory as unknown as { music?: PostMusic | null }).music && (
-                <div className="relative z-10 flex justify-center"><MusicPlayback music={(activeStory as unknown as { music: PostMusic }).music} /></div>
-              )}
-              {activeStory.caption && <p className="relative z-10 px-4 text-center text-sm drop-shadow">{activeStory.caption}</p>}
-              <div className="relative z-20 flex items-center gap-2 p-3">
-                {activeStory.user_id === user?.id ? (
-                  <>
-                    <Button size="sm" variant="secondary" onClick={() => setHighlightPickerOpen(true)}><Heart className="mr-1 h-4 w-4" /> Highlight</Button>
-                    <div className="flex-1" />
-                  </>
-                ) : (
-                  <>
-                    <form onSubmit={sendReply} className="flex min-w-0 flex-1 gap-2">
-                      <Input value={reply} onChange={(event) => setReply(event.target.value)} maxLength={500} placeholder="Reply to story…" aria-label="Reply to story" className="border-white/40 bg-black/40 text-white placeholder:text-white/70" />
-                      <Button type="submit" size="icon" variant="secondary" aria-label="Send reply" disabled={sendingReply || !reply.trim()}>
-                        {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                      </Button>
-                    </form>
-                    <div className="flex gap-1">
-                      {REACTIONS.map((emoji) => <button key={emoji} aria-label={`React ${emoji}`} onClick={() => void sendReaction(emoji)} className="rounded-full bg-black/40 p-1.5 text-lg">{emoji}</button>)}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {activeStory && selectedGroup && (
+        <StoryViewer group={selectedGroup} index={storyIndex} userId={user?.id ?? null} paused={highlightPickerOpen}
+          onNext={goNext} onPrevious={goPrevious} onClose={closeViewer} onSeen={markSeen}
+          onHighlight={() => setHighlightPickerOpen(true)}
+          onDeleted={(id) => {
+            const rest = selectedGroup.stories.filter((s) => s.id !== id);
+            setStories((all) => all.filter((s) => s.id !== id));
+            if (!rest.length) closeViewer();
+            else { setSelectedGroup({ ...selectedGroup, stories: rest }); setStoryIndex((i) => Math.min(i, rest.length - 1)); }
+          }} />
+      )}
     </>
   );
 }

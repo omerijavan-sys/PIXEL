@@ -2,6 +2,8 @@ import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
 import { MusicPicker } from "@/components/MusicPicker";
+import { MediaEditor, type EditorResult } from "@/components/MediaEditor";
+import type { Edits } from "@/lib/media-edit";
 import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { Link, useNavigate } from "react-router-dom";
@@ -15,7 +17,7 @@ import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock } from "lucide-react";
+import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock, Wand2 } from "lucide-react";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { POST_AUDIENCES, type PostAudience } from "@/lib/reactions";
@@ -27,17 +29,6 @@ import { Input } from "@/components/ui/input";
 const toLocalInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
 const SCHEDULE_MAX_DAYS = 30;
 
-const FILTERS = [
-  { name: "Normal", css: "" },
-  { name: "Warm", css: "sepia(30%) saturate(140%) brightness(110%)" },
-  { name: "Cool", css: "saturate(80%) hue-rotate(20deg) brightness(105%)" },
-  { name: "Vintage", css: "sepia(50%) contrast(90%) brightness(90%)" },
-  { name: "B&W", css: "grayscale(100%)" },
-  { name: "Vivid", css: "saturate(180%) contrast(110%)" },
-  { name: "Fade", css: "contrast(80%) brightness(115%) saturate(70%)" },
-  { name: "Drama", css: "contrast(130%) brightness(90%) saturate(120%)" },
-];
-
 const Create = () => {
   const { user } = useAuth();
   const { level } = useMyLevel();
@@ -47,29 +38,47 @@ const Create = () => {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState(0);
+  const [original, setOriginal] = useState<File | null>(null);
+  const [edits, setEdits] = useState<Edits | undefined>(undefined);
+  const [edited, setEdited] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [audience, setAudience] = useState<PostAudience>("public");
   const [feeling, setFeeling] = useState("");
   const [location, setLocation] = useState("");
-  const [pollOn, setPollOn] = useState(false);
+  const [pollOn, setPollOn] = useState(() => new URLSearchParams(window.location.search).get("poll") === "1");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [scheduleOn, setScheduleOn] = useState(false);
   const [scheduleAt, setScheduleAt] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
   const canSchedule = level >= 2;
-  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Pick up a photo captured from the /camera route
+  /** A new photo or video goes straight into the editor. */
+  const openEditor = (picked: File) => {
+    setOriginal(picked);
+    setEdits(undefined);
+    setMediaType(picked.type.startsWith("video/") ? "video" : "image");
+    setEditorOpen(true);
+  };
+
+  const handleEdited = (r: EditorResult) => {
+    setFile(r.file);
+    setEdited(r.edited);
+    setEdits(r.edits);
+    setPreview((old) => { if (old?.startsWith("blob:")) URL.revokeObjectURL(old); return URL.createObjectURL(r.file); });
+    setEditorOpen(false);
+  };
+
+  // Pick up a photo captured from the /camera route, or open the picker when the Create sheet asked for it.
   useEffect(() => {
     const data = sessionStorage.getItem("camera_capture");
     if (data) {
       sessionStorage.removeItem("camera_capture");
-      setPreview(data);
-      setMediaType("image");
-      // Convert data URL to File so handleSubmit's upload path still works
       fetch(data)
         .then((r) => r.blob())
-        .then((blob) => setFile(new File([blob], "camera.jpg", { type: "image/jpeg" })));
+        .then((blob) => openEditor(new File([blob], "camera.jpg", { type: "image/jpeg" })));
+    } else if (new URLSearchParams(window.location.search).get("pick") === "1") {
+      fileInputRef.current?.click();
     }
   }, []);
 
@@ -88,35 +97,9 @@ const Create = () => {
         toast.error("Invalid file type. Please upload an image or video.");
         return;
       }
-      setFile(selectedFile);
-      if (selectedFile.type.startsWith("video/")) {
-        setMediaType("video");
-      } else {
-        setMediaType("image");
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => setPreview(reader.result as string);
-      reader.readAsDataURL(selectedFile);
-      setSelectedFilter(0);
+      openEditor(selectedFile);
     }
-  };
-
-  const applyFilterAndGetBlob = (): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      if (!preview) return reject("No image");
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        const canvas = canvasRef.current || document.createElement("canvas");
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext("2d")!;
-        ctx.filter = FILTERS[selectedFilter].css || "none";
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob((blob) => blob ? resolve(blob) : reject("Failed"), "image/jpeg", 0.9);
-      };
-      img.src = preview;
-    });
+    e.target.value = "";
   };
 
   const runSafetyCheck = async (imageUrl: string | undefined, path: string) => {
@@ -153,9 +136,15 @@ const Create = () => {
         const { error: insertError } = await db.from("posts").insert({ user_id: user.id, media_type: "image", caption, audience, ...extra });
         if (insertError) throw insertError;
       } else if (mediaType === "video") {
-        const toastId = toast.loading("Optimising video…");
-        const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
-        toast.dismiss(toastId);
+        let video: { file: Blob; ext: string; contentType: string };
+        if (edited) {
+          // The editor already re-encoded it at upload size.
+          video = { file, ext: file.name.split(".").pop() || "mp4", contentType: file.type || "video/mp4" };
+        } else {
+          const toastId = toast.loading("Optimising video…");
+          video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
+          toast.dismiss(toastId);
+        }
         const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
         const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, video.file, { contentType: video.contentType });
         if (uploadError) throw uploadError;
@@ -171,7 +160,7 @@ const Create = () => {
         });
         if (insertError) throw insertError;
       } else {
-        const blob = selectedFilter > 0 ? await applyFilterAndGetBlob() : file;
+        const blob = file;
         const fileName = `${user.id}/${crypto.randomUUID()}.jpg`;
         const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, blob);
         if (uploadError) throw uploadError;
@@ -229,12 +218,7 @@ const Create = () => {
                     mediaType === "video" ? (
                       <video src={preview} className="w-full h-full object-cover rounded-lg" controls muted />
                     ) : (
-                      <img
-                        src={preview}
-                        alt="Preview"
-                        className="w-full h-full object-cover rounded-lg"
-                        style={{ filter: FILTERS[selectedFilter].css || "none" }}
-                      />
+                      <img src={preview} alt="Preview" className="w-full h-full object-cover rounded-lg" />
                     )
                   ) : (
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
@@ -242,29 +226,17 @@ const Create = () => {
                       <p className="text-sm text-muted-foreground">Upload image or video</p>
                     </div>
                   )}
-                  <Input id="file-upload" type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
+                  <Input ref={fileInputRef} id="file-upload" type="file" accept="image/*,video/*" className="hidden" onChange={handleFileChange} />
                 </label>
-
-                {preview && mediaType === "image" && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">Filters</p>
-                    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                      {FILTERS.map((filter, i) => (
-                        <button
-                          key={filter.name}
-                          type="button"
-                          onClick={() => setSelectedFilter(i)}
-                          className={`flex-shrink-0 flex flex-col items-center gap-1 ${selectedFilter === i ? "ring-2 ring-primary rounded-lg" : ""}`}
-                        >
-                          <div className="w-16 h-16 rounded-lg overflow-hidden">
-                            <img src={preview} alt={filter.name} className="w-full h-full object-cover" style={{ filter: filter.css || "none" }} />
-                          </div>
-                          <span className="text-xs text-muted-foreground">{filter.name}</span>
-                        </button>
-                      ))}
-                    </div>
+                {preview && original && (
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="secondary" className="gap-1" onClick={() => setEditorOpen(true)}>
+                      <Wand2 className="h-4 w-4" /> Edit {mediaType === "video" ? "video" : "photo"}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => fileInputRef.current?.click()}>Change</Button>
                   </div>
                 )}
+
 
                 <Textarea placeholder="Write a caption..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
                 <MusicPicker value={music} onChange={setMusic} />
@@ -342,10 +314,13 @@ const Create = () => {
                 {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{scheduleOn && canSchedule ? "Scheduling..." : "Posting..."}</>) : scheduleOn && canSchedule ? "Schedule Post" : "Share Post"}
               </Button>
             </form>
-            <canvas ref={canvasRef} className="hidden" />
           </CardContent>
         </Card>
       </main>
+      {editorOpen && original && (
+        <MediaEditor file={original} kind={mediaType} initial={edits} music={music} onMusic={setMusic} hd={level >= 2}
+          onDone={handleEdited} onCancel={() => setEditorOpen(false)} />
+      )}
       <PrimeAI />
       <BottomNav />
     </div>

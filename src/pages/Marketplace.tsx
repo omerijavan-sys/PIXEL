@@ -1,3 +1,4 @@
+import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MapPin, Plus, Search } from "lucide-react";
@@ -21,7 +22,7 @@ export default function Marketplace() {
   const [items, setItems] = useState<Listing[]>([]);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openedForNew);
   const [selected, setSelected] = useState<Listing | null>(null);
   const [saving, setSaving] = useState(false);
   const [file, setFile] = useState<File | null>(null);

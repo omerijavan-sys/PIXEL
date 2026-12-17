@@ -1,3 +1,4 @@
+import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ export default function Fundraisers() {
   const { user } = useAuth();
   const [items, setItems] = useState<Fundraiser[]>([]);
   const [pledges, setPledges] = useState<Pledge[]>([]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openedForNew);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ title: "", story: "", goal: "", currency: "KES", payment_info: "" });
 

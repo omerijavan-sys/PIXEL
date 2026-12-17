@@ -1,3 +1,4 @@
+import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { appUrl } from "@/lib/app-url";
 import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
@@ -20,7 +21,7 @@ export default function Events() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [rsvps, setRsvps] = useState<Rsvp[]>([]);
   const [tab, setTab] = useState<"upcoming" | "mine" | "past">("upcoming");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openedForNew);
   const [form, setForm] = useState({ title: "", description: "", location: "", starts_at: "", privacy: "public" });
 
   const load = useCallback(async () => {

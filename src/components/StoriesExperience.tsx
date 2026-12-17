@@ -449,14 +449,15 @@ export function StoriesExperience() {
     });
   };
 
-  // Settings links here with ?stories=close-friends|highlights to open the matching tool.
+  // Settings links here with ?stories=close-friends|highlights, and the Create sheet with ?stories=create, to open the matching tool.
   const storiesTool = searchParams.get("stories");
   useEffect(() => {
     if (!storiesTool || !user) return;
     const next = new URLSearchParams(searchParams);
     next.delete("stories");
     setSearchParams(next, { replace: true });
-    if (storiesTool === "highlights") setHighlightsOpen(true);
+    if (storiesTool === "create") fileInputRef.current?.click();
+    else if (storiesTool === "highlights") setHighlightsOpen(true);
     else if (storiesTool === "close-friends") {
       void loadCloseFriends().catch((error: unknown) => {
         console.error("[stories] Could not load Close Friends", error);

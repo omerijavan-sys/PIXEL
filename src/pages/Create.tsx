@@ -2,7 +2,7 @@ import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
 import { compressVideo } from "@/lib/compress-video";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { PrimeAI } from "@/components/PrimeAI";
@@ -13,12 +13,17 @@ import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock } from "lucide-react";
+import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock } from "lucide-react";
+import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { POST_AUDIENCES, type PostAudience } from "@/lib/reactions";
 
 const AUDIENCE_ICONS = { public: Globe, friends: Users, only_me: Lock } as const;
 import { Input } from "@/components/ui/input";
+
+/** A Date as the value of a datetime-local input, in the device's time zone. */
+const toLocalInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
+const SCHEDULE_MAX_DAYS = 30;
 
 const FILTERS = [
   { name: "Normal", css: "" },
@@ -46,6 +51,9 @@ const Create = () => {
   const [location, setLocation] = useState("");
   const [pollOn, setPollOn] = useState(false);
   const [pollOptions, setPollOptions] = useState(["", ""]);
+  const [scheduleOn, setScheduleOn] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
+  const canSchedule = level >= 2;
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Pick up a photo captured from the /camera route
@@ -123,7 +131,17 @@ const Create = () => {
     const options = pollOn ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
     if (!file && pollOn && options.length < 2) return toast.error("A poll needs at least two options");
     if (!file && !caption.trim() && !pollOn) return toast.error("Add a photo, video or some text");
-    const extra = { feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null };
+    let scheduledFor: Date | null = null;
+    if (scheduleOn && canSchedule) {
+      scheduledFor = new Date(scheduleAt);
+      const ahead = scheduledFor.getTime() - Date.now();
+      if (Number.isNaN(ahead) || ahead < 5 * 60 * 1000) return toast.error("Pick a time at least 5 minutes from now");
+      if (ahead > SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000) return toast.error(`You can schedule up to ${SCHEDULE_MAX_DAYS} days ahead`);
+    }
+    const extra = {
+      feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null,
+      ...(scheduledFor ? { created_at: scheduledFor.toISOString() } : {}),
+    };
     setLoading(true);
     try {
       if (!file) {
@@ -164,6 +182,11 @@ const Create = () => {
           audience,
         });
         if (insertError) throw insertError;
+      }
+      if (scheduledFor) {
+        toast.success(`Post scheduled for ${format(scheduledFor, "PPp")}`);
+        navigate(`/profile/${user.id}`);
+        return;
       }
       const mentioned = Array.from(new Set((caption.match(/@[A-Za-z0-9_.]{2,30}/g) ?? []).map((m) => m.slice(1).toLowerCase()))).slice(0, 10);
       if (mentioned.length) {
@@ -287,8 +310,32 @@ const Create = () => {
                 </div>
               </div>
 
+              <div className="space-y-2 rounded-lg border border-white/10 p-3">
+                {canSchedule ? (
+                  <>
+                    <label className="flex items-center justify-between text-sm font-medium">
+                      <span className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> Schedule for later</span>
+                      <input type="checkbox" checked={scheduleOn} onChange={(e) => setScheduleOn(e.target.checked)} aria-label="Schedule for later" />
+                    </label>
+                    {scheduleOn && (
+                      <div className="space-y-1">
+                        <Input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label="Publish at"
+                          min={toLocalInput(new Date(Date.now() + 5 * 60 * 1000))}
+                          max={toLocalInput(new Date(Date.now() + SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000))} />
+                        <p className="text-xs text-muted-foreground">Only you can see it until then. Mentions don't notify people for scheduled posts.</p>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <CalendarClock className="h-4 w-4" />
+                    <span>Schedule posts up to 30 days ahead with <Link to="/premium" className="text-primary underline">Premium Pro</Link>.</span>
+                  </p>
+                )}
+              </div>
+
               <Button type="submit" disabled={loading || (!file && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
-                {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Posting...</>) : "Share Post"}
+                {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{scheduleOn && canSchedule ? "Scheduling..." : "Posting..."}</>) : scheduleOn && canSchedule ? "Schedule Post" : "Share Post"}
               </Button>
             </form>
             <canvas ref={canvasRef} className="hidden" />

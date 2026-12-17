@@ -80,3 +80,7 @@ Every row added to the `notifications` table is also sent as a push to the recip
   3. Create a Firebase service-account key and save the whole JSON as the `PIXEL_FCM_SERVICE_ACCOUNT` Supabase edge-function secret.
 
   Android builds without `VITE_ANDROID_PUSH=true` show the switch disabled, because registering without Firebase config crashes the app.
+
+## Scheduled posts
+
+Premium Pro subscribers (and higher) can schedule a post up to 30 days ahead from the Create page. A scheduled post is an ordinary row whose `created_at` is in the future: `can_view_post` hides it from everyone but its author until then, so it appears in feeds at its time without a background job. The `guard_post_schedule` trigger checks the plan and the 30-day limit, and keeps live posts from being moved into the future. Authors see "Scheduled for …" on the post and can choose **Publish now**. Mentions in a scheduled post do not send notifications.

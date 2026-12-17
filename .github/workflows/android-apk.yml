@@ -49,6 +49,9 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
             echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+          elif [ -f android/app/google-services.json ]; then
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+            echo "::notice::Using the committed google-services.json (Primegram X's Firebase project)."
           else
             echo "::notice::GOOGLE_SERVICES_JSON is not set, so this APK is built without push notifications."
           fi

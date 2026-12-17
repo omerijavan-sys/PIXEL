@@ -69,7 +69,8 @@ async function fcmAccessToken(sa: ServiceAccount) {
 }
 
 function serviceAccount(): ServiceAccount | null {
-  const raw = Deno.env.get("PIXEL_FCM_SERVICE_ACCOUNT");
+  // PIXEL is a child app of Primegram X, so it falls back to Primegram X's own Firebase service account.
+  const raw = Deno.env.get("PIXEL_FCM_SERVICE_ACCOUNT") ?? Deno.env.get("FCM_SERVICE_ACCOUNT");
   if (!raw) return null;
   try {
     const sa = JSON.parse(raw);

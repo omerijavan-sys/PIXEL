@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
-import { Heart, MessageCircle, Send, Volume2, VolumeX, Loader2, Play, Music2 } from "lucide-react";
+import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Volume2, VolumeX, Loader2, Play, Music2 } from "lucide-react";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,6 +41,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const [loading, setLoading] = useState(true);
   const [showComments, setShowComments] = useState(false);
   const [burst, setBurst] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [progress, setProgress] = useState(0);
   const [following, setFollowing] = useState(false);
   const lastTap = useRef(0);
@@ -179,7 +180,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
       )}
       {burst && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-          <Heart className="h-28 w-28 animate-ping fill-white text-white" />
+          <ThumbsUp className="h-24 w-24 animate-ping fill-white text-white" />
         </div>
       )}
       {outroOverlay}
@@ -194,49 +195,50 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
       </button>
 
-      <div className="absolute bottom-6 right-3 z-10 flex flex-col items-center gap-5">
+      <div className="absolute bottom-5 right-3 z-10 flex flex-col items-center gap-6">
         <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label="Like">
-          <Heart className={`h-8 w-8 drop-shadow transition-transform active:scale-125 ${liked ? "fill-red-500 text-red-500" : "text-white"}`} />
+          <ThumbsUp className={`h-7 w-7 drop-shadow transition-transform active:scale-125 ${liked ? "fill-[#1877F2] text-[#1877F2]" : "text-white"}`} />
           <span className="text-xs font-semibold text-white drop-shadow">{fmt(likeCount)}</span>
         </button>
         <button className="flex flex-col items-center gap-1" onClick={() => setShowComments(!showComments)} aria-label="Comments">
-          <MessageCircle className="h-8 w-8 text-white drop-shadow" />
+          <MessageCircle className="h-7 w-7 text-white drop-shadow" />
           <span className="text-xs font-semibold text-white drop-shadow">{fmt(commentCount)}</span>
         </button>
         <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="Share">
-          <Send className="h-7 w-7 text-white drop-shadow" />
+          <Share2 className="h-7 w-7 text-white drop-shadow" />
+          <span className="text-xs font-semibold text-white drop-shadow">Share</span>
         </button>
-        <Link to={`/profile/${reel.profiles.id}`} aria-label="Profile">
-          <Avatar className="h-9 w-9 rounded-lg border-2 border-white">
-            <AvatarImage src={reel.profiles.avatar_url ?? undefined} />
-            <AvatarFallback className="rounded-lg bg-primary text-white">{reel.profiles.username.charAt(0).toUpperCase()}</AvatarFallback>
-          </Avatar>
-        </Link>
+        <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="More options">
+          <MoreHorizontal className="h-7 w-7 text-white drop-shadow" />
+        </button>
       </div>
 
-      <div className="absolute bottom-6 left-4 right-20 z-10 text-white">
+      <div className="absolute bottom-5 left-4 right-20 z-10 text-white">
         <div className="mb-2 flex items-center gap-2">
           <Link to={`/profile/${reel.profiles.id}`}>
-            <Avatar className="h-9 w-9 border border-white/70">
+            <Avatar className="h-10 w-10 border border-white/70">
               <AvatarImage src={reel.profiles.avatar_url ?? undefined} />
               <AvatarFallback className="bg-primary text-white">{reel.profiles.username.charAt(0).toUpperCase()}</AvatarFallback>
             </Avatar>
           </Link>
-          <Link to={`/profile/${reel.profiles.id}`} className="flex items-center gap-1 font-semibold drop-shadow">
+          <Link to={`/profile/${reel.profiles.id}`} className="flex items-center gap-1 text-[15px] font-semibold drop-shadow">
             {reel.profiles.username}
             <PrimegramBadge userId={reel.profiles.id} />
           </Link>
           {user?.id !== reel.profiles.id && (
-            <button
-              onClick={toggleFollow}
-              className="rounded-md border border-white/70 px-2.5 py-0.5 text-xs font-semibold"
-            >
-              {following ? "Following" : "Follow"}
-            </button>
+            <>
+              <span aria-hidden="true">·</span>
+              <button onClick={toggleFollow} className="text-[15px] font-semibold">{following ? "Following" : "Follow"}</button>
+            </>
           )}
         </div>
-        {reel.caption && <p className="line-clamp-2 text-sm drop-shadow">{reel.caption}</p>}
-        <p className="mt-1 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {reel.views?.toLocaleString() ?? 0} views</p>
+        {reel.caption && (
+          <button type="button" onClick={() => setExpanded((e) => !e)} className="block w-full text-left text-sm drop-shadow">
+            <span className={expanded ? "" : "line-clamp-2"}>{reel.caption}</span>
+            {!expanded && reel.caption.length > 80 && <span className="font-semibold"> See more</span>}
+          </button>
+        )}
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {reel.views?.toLocaleString() ?? 0} views</p>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 h-0.5 bg-white/30">

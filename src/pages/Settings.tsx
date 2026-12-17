@@ -5,7 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus, CalendarDays, Store, Flag, Briefcase, HeartHandshake, PlayCircle, Cake, Images } from "lucide-react";
+import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus, CalendarDays, Store, Flag, Briefcase, HeartHandshake, PlayCircle, Cake, Images, Link2, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PushSettings } from "@/components/PushSettings";
@@ -43,7 +43,9 @@ const Settings = () => {
     { icon: Images, label: "Photo albums", onClick: () => navigate("/albums") },
     { icon: Users, label: "Friends", onClick: () => navigate("/friends") },
     { icon: UsersRound, label: "Community Groups", onClick: () => navigate("/groups") },
-    { icon: BadgeCheck, label: "PIXEL Verified", onClick: () => navigate("/verification") },
+    { icon: BadgeCheck, label: "PIXEL Premium", onClick: () => navigate("/premium") },
+    { icon: Link2, label: "Accounts Center", onClick: () => navigate("/accounts") },
+    { icon: BarChart3, label: "Insights", onClick: () => navigate("/insights") },
     { icon: Music, label: "Music Hub", onClick: () => navigate("/music") },
     { icon: Download, label: "Download APK", href: "https://github.com/omerijavan-sys/PIXEL/releases/download/pixel-android-latest/PIXEL.apk" },
     { icon: Info, label: "About PIXEL", onClick: () => toast.info("PIXEL v1.0 — Sponsored by JAVA PRIME & JP7 ULTRA") },

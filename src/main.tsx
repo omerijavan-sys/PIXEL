@@ -1,11 +1,26 @@
 import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
+import { installNativeMediaPicker } from "./lib/pick-media";
+
+installNativeMediaPicker();
 
 window.addEventListener("error", (e) => console.error("[window.error]", e.error || e.message));
 window.addEventListener("unhandledrejection", (e) => console.error("[unhandledrejection]", e.reason));
 
 const root = document.getElementById("root");
+
+// Hide the dark boot splash from index.html once the first screen has painted.
+function hideBootSplash() {
+  const splash = document.getElementById("boot-splash");
+  if (!splash) return;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      splash.classList.add("boot-hide");
+      window.setTimeout(() => splash.remove(), 400);
+    }),
+  );
+}
 
 function renderEnvError() {
   if (!root) return;
@@ -57,6 +72,7 @@ async function boot() {
   if (!url || !key) {
     console.error("[startup] Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY");
     renderEnvError();
+    hideBootSplash();
     return;
   }
 
@@ -71,6 +87,7 @@ async function boot() {
         <App />
       </ErrorBoundary>
     );
+    hideBootSplash();
   } catch (err) {
     console.error("[startup] Failed to load App:", err);
     root.innerHTML = `
@@ -80,6 +97,7 @@ async function boot() {
           (err as Error)?.stack || (err as Error)?.message || String(err)
         }</pre>
       </div>`;
+    hideBootSplash();
   }
 }
 

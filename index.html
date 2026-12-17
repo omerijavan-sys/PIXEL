@@ -5,7 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="theme-color" content="#0D0D12" />
+    <style>
+      html,body{background:#0D0D12;margin:0;color-scheme:dark}
+      #boot-splash{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:#0D0D12;transition:opacity .35s ease}
+      #boot-splash.boot-hide{opacity:0;pointer-events:none}
+      #boot-splash img{width:88px;height:88px;border-radius:22px;box-shadow:0 0 48px rgba(168,85,247,.35);animation:boot-pulse 1.6s ease-in-out infinite}
+      #boot-splash i{width:28px;height:28px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#fff;animation:boot-spin .8s linear infinite}
+      @keyframes boot-spin{to{transform:rotate(360deg)}}
+      @keyframes boot-pulse{50%{transform:scale(1.06)}}
+    </style>
     <title>PIXEL — Photos, Reels, Music &amp; Chat</title>
     <meta name="description" content="PIXEL is a social platform for sharing photos and videos, discovering music, watching reels, messaging friends, and chatting with Prime AI." />
     <meta name="robots" content="index, follow" />
@@ -30,6 +39,7 @@
   </head>
 
   <body>
+    <div id="boot-splash" aria-label="Loading PIXEL" role="status"><img src="/apple-touch-icon.png" alt="" /><i></i></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

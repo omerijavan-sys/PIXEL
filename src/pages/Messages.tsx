@@ -17,6 +17,7 @@ import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Logo } from "@/components/Logo";
 import { MESSAGE_REACTIONS } from "@/lib/reactions";
 import { BottomNav } from "@/components/BottomNav";
+import { GifPicker } from "@/components/GifPicker";
 
 // Same calls as the old toast hook, shown through Sonner like the rest of the app.
 const toast = ({ title, description, variant }: { title: string; description?: string; variant?: "destructive" }) => {
@@ -78,7 +79,9 @@ const CallOverlay = ({
 
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {callType === "video" && <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />}
+      {callType === "video"
+        ? <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
+        : <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />}
       {callType === "video" && <video ref={localVideoRef} autoPlay playsInline muted className="absolute top-4 right-4 w-28 h-40 rounded-xl object-cover border-2 border-border z-10" />}
       {(callType === "audio" || !isConnected) && (
         <div className="flex-1 flex items-center justify-center z-10">
@@ -135,6 +138,9 @@ const MessageContent = ({ content, own }: { content: string; own: boolean }) => 
       : null;
   const { url: securedMediaUrl } = useStorageObjectUrl(mediaUrl, "posts");
 
+  if (content.startsWith("[gif]")) {
+    return <img src={content.slice(5)} alt="GIF" className="rounded-xl max-w-full max-h-72 object-cover" loading="lazy" />;
+  }
   if (content.startsWith("[image]")) {
     return <img src={securedMediaUrl ?? undefined} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;
   }
@@ -224,6 +230,7 @@ const Messages = () => {
   const [chatBg, setChatBg] = useState("");
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGroups, setShowGroups] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
   const [incomingCall, setIncomingCall] = useState<{ callerId: string; type: string } | null>(null);
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
@@ -261,15 +268,18 @@ const Messages = () => {
   useEffect(() => {
     if (!user || !profiles?.length) return;
     const fetchLastMessages = async () => {
+      // One query for the newest messages instead of one request per contact.
       const map: Record<string, Message> = {};
-      for (const p of profiles) {
-        const { data } = await supabase
-          .from("messages")
-          .select("*")
-          .or(`and(sender_id.eq.${user.id},receiver_id.eq.${p.id}),and(sender_id.eq.${p.id},receiver_id.eq.${user.id})`)
-          .order("created_at", { ascending: false })
-          .limit(1);
-        if (data && data.length > 0) map[p.id] = data[0] as Message;
+      const { data: recent, error: recentError } = await supabase
+        .from("messages")
+        .select("*")
+        .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (recentError) throw recentError;
+      for (const m of (recent ?? []) as Message[]) {
+        const other = m.sender_id === user.id ? m.receiver_id : m.sender_id;
+        if (!map[other]) map[other] = m;
       }
       setLastMessages(map);
       const { data: unread, error: unreadError } = await supabase
@@ -491,7 +501,8 @@ const Messages = () => {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(t));
+      const mr = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
       recordedChunksRef.current = [];
       recordStartRef.current = Date.now();
@@ -499,9 +510,10 @@ const Messages = () => {
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-        const blob = new Blob(recordedChunksRef.current, { type: "audio/webm" });
+        const mime = (mr.mimeType || "audio/webm").split(";")[0];
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
         setUploading(true);
-        const url = await uploadToStorage(blob, "webm");
+        const url = await uploadToStorage(blob, mime.includes("mp4") ? "m4a" : "webm");
         setUploading(false);
         if (url) await insertMessage(`[voice]${url}|${duration}`);
       };
@@ -610,7 +622,7 @@ const Messages = () => {
           const unread = unreadCounts[profile.id] ?? 0;
           const online = onlineIds.has(profile.id);
           const preview = last
-            ? last.content.startsWith("[image]") ? "Photo"
+            ? last.content.startsWith("[gif]") ? "GIF" : last.content.startsWith("[image]") ? "Photo"
               : last.content.startsWith("[video]") ? "Video"
                 : last.content.startsWith("[voice]") ? "Voice message"
                   : last.content
@@ -748,7 +760,7 @@ const Messages = () => {
                       own
                         ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
                         : "rounded-bl-md border-white/10 bg-white/[0.07] text-zinc-100 backdrop-blur-xl"
-                    } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") ? "p-1.5" : ""}`}>
+                    } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") || message.content.startsWith("[gif]") ? "p-1.5" : ""}`}>
                       <MessageContent content={message.content} own={own} />
                     </div>
                     {(messageReactions[message.id]?.length ?? 0) > 0 && (
@@ -775,6 +787,7 @@ const Messages = () => {
           </div>
 
           <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
+          <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={(url) => void insertMessage(`[gif]${url}`)} />
           <footer className="shrink-0 border-t border-white/10 bg-[#111015]/85 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-5">
             {isRecording ? (
               <div className="flex items-center gap-2">
@@ -789,13 +802,13 @@ const Messages = () => {
                 <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => toast({ title: "GIFs aren’t configured yet", description: "You can attach an image or video instead." })} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button>
+                <Button variant="ghost" size="icon" onClick={() => setGifOpen(true)} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button>
                 <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
                 <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label="Add emoji" className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
                 <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
                   <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="hidden h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white sm:inline-flex"><Mic className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"><Mic className="h-4 w-4" /></Button>
               </div>
               </>
             )}
@@ -843,7 +856,7 @@ const Messages = () => {
             {filteredProfiles.map((profile) => {
               const last = lastMessages[profile.id];
               const unread = unreadCounts[profile.id] ?? 0;
-              const preview = last ? last.content.startsWith("[image]") ? "Photo" : last.content.startsWith("[video]") ? "Video" : last.content.startsWith("[voice]") ? "Voice message" : last.content : `@${profile.username}`;
+              const preview = last ? last.content.startsWith("[gif]") ? "GIF" : last.content.startsWith("[image]") ? "Photo" : last.content.startsWith("[video]") ? "Video" : last.content.startsWith("[voice]") ? "Voice message" : last.content : `@${profile.username}`;
               return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:bg-white/[0.07]">
                 <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.full_name || profile.username}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>

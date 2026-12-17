@@ -40,6 +40,21 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+      - name: Add Firebase config for Android push notifications (optional)
+        # Push on Android needs the app's google-services.json from Firebase. Without
+        # the GOOGLE_SERVICES_JSON secret the APK still builds, with push turned off.
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+          elif [ -f android/app/google-services.json ]; then
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+            echo "::notice::Using the committed google-services.json (Primegram X's Firebase project)."
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set, so this APK is built without push notifications."
+          fi
       - name: Build web assets for Android
         run: npm run build:android
         env:
@@ -49,15 +64,33 @@ jobs:
           VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
       - name: Build APK
         working-directory: android
-        run: chmod +x ./gradlew && ./gradlew --no-daemon assembleDebug
-      - name: Name APK for download
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk PIXEL.apk
+        env:
+          PIXEL_KEYSTORE_BASE64: ${{ secrets.PIXEL_KEYSTORE_BASE64 }}
+          PIXEL_KEYSTORE_PASSWORD: ${{ secrets.PIXEL_KEYSTORE_PASSWORD }}
+          PIXEL_KEY_ALIAS: ${{ secrets.PIXEL_KEY_ALIAS }}
+          PIXEL_KEY_PASSWORD: ${{ secrets.PIXEL_KEY_PASSWORD }}
+        # With the signing secrets, build a release APK signed with PIXEL's permanent key, so
+        # updates install over earlier versions. Without them, fall back to a debug APK, whose
+        # key changes on every run.
+        run: |
+          chmod +x ./gradlew
+          if [ -n "$PIXEL_KEYSTORE_BASE64" ]; then
+            export PIXEL_KEYSTORE_FILE="$RUNNER_TEMP/pixel-release.jks"
+            printf '%s' "$PIXEL_KEYSTORE_BASE64" | base64 -d > "$PIXEL_KEYSTORE_FILE"
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../PIXEL.apk
+            rm -f "$PIXEL_KEYSTORE_FILE"
+          else
+            echo "::warning::PIXEL_KEYSTORE_BASE64 is not set, so this APK is debug-signed and won't install over other builds."
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../PIXEL.apk
+          fi
       - name: Publish latest APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: pixel-android-latest
           name: PIXEL Android APK (latest)
-          body: Installable debug-signed APK built from commit ${{ github.sha }}.
+          body: Installable APK built from commit ${{ github.sha }}.
           prerelease: true
           files: PIXEL.apk
           overwrite_files: true

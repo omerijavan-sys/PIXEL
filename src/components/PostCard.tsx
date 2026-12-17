@@ -2,7 +2,7 @@ import { BLANK_POSTER } from "@/lib/video-poster";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useState, useRef, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
-import { Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
+import { CalendarClock, Send, Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 import { useVideoOutro } from "@/components/VideoOutro";
 import { useGlobalMute } from "@/hooks/useGlobalMute";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
@@ -31,6 +31,7 @@ interface PostCardProps {
     video_url?: string;
     media_type?: string;
     caption: string;
+    music?: PostMusic | null;
     created_at: string;
     profiles: {
       id: string;
@@ -48,6 +49,19 @@ interface PostCardProps {
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
+}
+
+import { MusicPlayback } from "@/components/MusicPlayback";
+import type { PostMusic } from "@/lib/music";
+import { Music as MusicIcon } from "lucide-react";
+
+function PostMusicChip({ music }: { music: PostMusic }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-left sm:mx-4" aria-label="Play song">
+      {on ? <MusicPlayback music={music} play /> : <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs"><MusicIcon className="h-3.5 w-3.5" />{music.title}{music.artist ? ` · ${music.artist}` : ""} · tap to play</span>}
+    </button>
+  );
 }
 
 export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
@@ -85,6 +99,8 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [caption, setCaption] = useState(post.caption);
   const [pinned, setPinned] = useState(Boolean(post.is_pinned));
   const [edited, setEdited] = useState(Boolean(post.edited_at));
+  const [postedAt, setPostedAt] = useState(post.created_at);
+  const scheduled = new Date(postedAt).getTime() > Date.now();
   const [editOpen, setEditOpen] = useState(false);
   const [editText, setEditText] = useState("");
   const [showComments, setShowComments] = useState(false);
@@ -253,6 +269,13 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     setPinned(next); toast.success(next ? "Pinned to your profile" : "Unpinned"); onLikeChange?.();
   };
 
+  const handlePublishNow = async () => {
+    setShowMenu(false);
+    const { data, error } = await db.from("posts").update({ created_at: new Date().toISOString() }).eq("id", post.id).select("created_at").single();
+    if (error) return toast.error(errMessage(error, "Couldn't publish the post"));
+    setPostedAt((data as { created_at: string }).created_at); toast.success("Post published"); onLikeChange?.();
+  };
+
   const handleRepost = async () => {
     setShowMenu(false);
     if (!user || isGuest) return toast.info("Sign in to repost");
@@ -363,7 +386,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             <span className="font-semibold text-white">{post.profiles.username}<span className="ml-1 inline-block align-middle"><PrimegramBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> is feeling {post.feeling}</span>}{post.location && <span className="font-normal text-zinc-300"> · at {post.location}</span>}</span>
             <span className="flex items-center gap-1 text-[11px] text-zinc-400">
               {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label="Pinned" />}
-              {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}{edited && " · edited"} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
+              {scheduled
+                ? <span className="flex items-center gap-1 text-amber-300"><CalendarClock className="h-3 w-3" /> Scheduled for {format(new Date(postedAt), "PPp")}</span>
+                : formatDistanceToNow(new Date(postedAt), { addSuffix: true })}{edited && " · edited"} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
             </span>
           </span>
         </Link>
@@ -405,6 +430,11 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               )}
               {isOwnPost && (
                 <>
+                  {scheduled && (
+                    <button onClick={() => void handlePublishNow()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                      <Send className="h-4 w-4" /> Publish now
+                    </button>
+                  )}
                   <button onClick={() => { setEditText(caption); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                     <Pencil className="h-4 w-4" /> Edit post
                   </button>
@@ -423,6 +453,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
+      {post.music && <PostMusicChip music={post.music} />}
       {post.repost_of && <RepostEmbed postId={post.repost_of} />}
       {!post.repost_of && post.poll_options && post.poll_options.length > 1 && (
         <>

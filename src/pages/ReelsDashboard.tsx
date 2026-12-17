@@ -1,6 +1,10 @@
 import { useMyLevel } from "@/hooks/useMyLevel";
 import { mediaStorage } from "@/lib/media-storage";
 import { useState } from "react";
+import { MusicPicker } from "@/components/MusicPicker";
+import { MediaEditor, type EditorResult } from "@/components/MediaEditor";
+import type { Edits } from "@/lib/media-edit";
+import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -11,16 +15,29 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Upload, Loader2, Video, Play } from "lucide-react";
+import { Upload, Loader2, Video, Play, Wand2 } from "lucide-react";
 
 const ReelsDashboard = () => {
   const { user } = useAuth();
   const { level } = useMyLevel();
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
+  const [music, setMusic] = useState<PostMusic | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [original, setOriginal] = useState<File | null>(null);
+  const [edits, setEdits] = useState<Edits | undefined>(undefined);
+  const [edited, setEdited] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  const handleEdited = (r: EditorResult) => {
+    setFile(r.file);
+    setEdited(r.edited);
+    setEdits(r.edits);
+    setPreview((old) => { if (old?.startsWith("blob:")) URL.revokeObjectURL(old); return URL.createObjectURL(r.file); });
+    setEditorOpen(false);
+  };
 
   const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
   const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
@@ -36,13 +53,11 @@ const ReelsDashboard = () => {
         toast.error("Video too large. Maximum size is 100MB.");
         return;
       }
-      setFile(selectedFile);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreview(reader.result as string);
-      };
-      reader.readAsDataURL(selectedFile);
+      setOriginal(selectedFile);
+      setEdits(undefined);
+      setEditorOpen(true);
     }
+    e.target.value = "";
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,9 +66,14 @@ const ReelsDashboard = () => {
 
     setLoading(true);
     try {
-      const toastId = toast.loading("Optimising video…");
-      const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
-      toast.dismiss(toastId);
+      let video: { file: Blob; ext: string; contentType: string };
+      if (edited) {
+        video = { file, ext: file.name.split(".").pop() || "mp4", contentType: file.type || "video/mp4" };
+      } else {
+        const toastId = toast.loading("Optimising video…");
+        video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
+        toast.dismiss(toastId);
+      }
       const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
 
       const { error: uploadError } = await mediaStorage
@@ -70,7 +90,8 @@ const ReelsDashboard = () => {
         user_id: user.id,
         video_url: urlData.publicUrl,
         caption,
-      });
+        music,
+      } as never);
 
       if (insertError) throw insertError;
 
@@ -127,9 +148,13 @@ const ReelsDashboard = () => {
                       accept="video/*"
                       className="hidden"
                       onChange={handleFileChange}
-                      required
                     />
                   </label>
+                  {preview && original && (
+                    <Button type="button" size="sm" variant="secondary" className="gap-1" onClick={() => setEditorOpen(true)}>
+                      <Wand2 className="h-4 w-4" /> Edit video
+                    </Button>
+                  )}
 
                   <Textarea
                     placeholder="Write a caption for your reel..."
@@ -138,6 +163,7 @@ const ReelsDashboard = () => {
                     rows={4}
                     className="resize-none"
                   />
+                  <MusicPicker value={music} onChange={setMusic} />
                 </div>
 
                 <Button
@@ -223,6 +249,10 @@ const ReelsDashboard = () => {
           </div>
         </div>
       </main>
+      {editorOpen && original && (
+        <MediaEditor file={original} kind="video" initial={edits} music={music} onMusic={setMusic} hd={level >= 2}
+          onDone={handleEdited} onCancel={() => setEditorOpen(false)} />
+      )}
     </div>
   );
 };

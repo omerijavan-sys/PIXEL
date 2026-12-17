@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
-  Archive, BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download,
+  BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download,
   Flag, Heart, HeartHandshake, Images, Info, Link2, LogOut, Music, Palette, PlayCircle, Radio, Search,
   Shield, ShieldAlert, Store, User, UserPlus, Users, UsersRound,
 } from "lucide-react";
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { PushSettings } from "@/components/PushSettings";
+import { disablePush } from "@/lib/push";
 
 type SettingsItem = {
   icon: LucideIcon;
@@ -54,6 +56,8 @@ const Settings = () => {
   }, [user]);
 
   const handleLogout = async () => {
+    // Stop this device getting the account's pushes before the session ends.
+    await disablePush().catch(() => undefined);
     await supabase.auth.signOut();
     toast.success("Logged out successfully");
     navigate("/auth");
@@ -97,7 +101,6 @@ const Settings = () => {
     {
       title: "Your activity",
       items: [
-        { icon: Archive, label: "Story archive", to: "/home?stories=archive" },
         { icon: Heart, label: "Story highlights", to: "/home?stories=highlights" },
         { icon: Bookmark, label: "Saved posts", to: "/saved" },
         { icon: Images, label: "Photo albums", to: user ? `/albums/${user.id}` : "/albums" },
@@ -187,6 +190,8 @@ const Settings = () => {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         )}
+
+        {(!needle || "push notifications".includes(needle) || needle.includes("push")) && <PushSettings />}
 
         {visibleShortcuts.length > 0 && (
           <section className="mb-6">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { appUrl } from "@/lib/app-url";
 import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -97,7 +98,7 @@ export default function Events() {
               <Button size="sm" variant={mine === "going" ? "default" : "secondary"} onClick={() => void respond(e.id, "going")}>{mine === "going" ? "✓ Going" : "Going"}</Button>
               <Button size="sm" variant={mine === "interested" ? "default" : "secondary"} onClick={() => void respond(e.id, "interested")}>{mine === "interested" ? "★ Interested" : "Interested"}</Button>
               <Button size="sm" variant="ghost" onClick={async () => {
-                const url = `${window.location.origin}/events`;
+                const url = appUrl("/events");
                 try { await navigator.clipboard.writeText(`${e.title} — ${format(new Date(e.starts_at), "PPp")} ${url}`); toast.success("Invite link copied"); } catch { toast.info(url); }
               }}><CalendarDays className="mr-1 h-4 w-4" />Invite</Button>
               {e.host_id === user?.id && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(e.id)}>Delete</Button>}

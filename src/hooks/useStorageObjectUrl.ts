@@ -3,13 +3,13 @@ import { supabase } from "@/integrations/supabase/client";
 
 type PrivateMediaBucket = "posts" | "reels";
 
-export function useStorageObjectUrl(url: string | null | undefined, bucket: PrivateMediaBucket) {
+export function useStorageObjectUrl(url: string | null | undefined, bucket: PrivateMediaBucket, enabled = true) {
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    if (!url) {
+    if (!url || !enabled) {
       setResolvedUrl(null);
       setLoading(false);
       return;
@@ -62,7 +62,7 @@ export function useStorageObjectUrl(url: string | null | undefined, bucket: Priv
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [url, bucket]);
+  }, [url, bucket, enabled]);
 
   return { url: resolvedUrl, loading };
 }

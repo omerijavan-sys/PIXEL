@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { appUrl } from "@/lib/app-url";
 import { Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -64,6 +65,20 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [videoFailed, setVideoFailed] = useState(false);
   const [commentCount, setCommentCount] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Only authorise and fetch a video once its card is close to the screen, so a long feed
+  // doesn't start dozens of large downloads at once.
+  const mediaRef = useRef<HTMLDivElement>(null);
+  const [nearView, setNearView] = useState(!post.video_url);
+  useEffect(() => {
+    if (nearView) return;
+    const node = mediaRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") { setNearView(true); return; }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { setNearView(true); observer.disconnect(); }
+    }, { rootMargin: "300px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [nearView]);
   const [showMenu, setShowMenu] = useState(false);
   const [caption, setCaption] = useState(post.caption);
   const [pinned, setPinned] = useState(Boolean(post.is_pinned));
@@ -97,7 +112,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   });
   const saved = savedPostIds.includes(post.id);
   const { url: securedImageUrl } = useStorageObjectUrl(post.image_url, "posts");
-  const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts");
+  const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts", nearView);
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   useEffect(() => {
@@ -247,7 +262,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
   const handleShare = async () => {
     setShowMenu(false);
-    const url = `${window.location.origin}/profile/${post.profiles.id}`;
+    const url = appUrl(`/profile/${post.profiles.id}`);
     try {
       if (navigator.share) {
         await navigator.share({ title: `Post by ${post.profiles.username}`, text: post.caption || "", url });
@@ -327,7 +342,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   };
 
   const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(`${window.location.origin}/profile/${post.profiles.id}`);
+    await navigator.clipboard.writeText(appUrl(`/profile/${post.profiles.id}`));
     toast.success("Link copied!");
     setShowMenu(false);
   };
@@ -416,8 +431,12 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
       {!post.repost_of && !post.poll_options && !post.image_url && !post.video_url && caption && (
         <p className="px-3 py-6 text-lg leading-relaxed text-zinc-100 sm:px-4"><RichText text={caption} /></p>
       )}
-      {(post.image_url || post.video_url) && !post.repost_of && <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
-      {isVideo ? (
+      {(post.image_url || post.video_url) && !post.repost_of && <div ref={mediaRef} className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
+      {post.media_type === "video" && !securedVideoUrl && !videoFailed ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/80">
+          <Loader2 className="h-8 w-8 animate-spin text-white/80" />
+        </div>
+      ) : isVideo ? (
         <div className="absolute inset-0">
           {videoLoading && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-900/80">

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { appUrl } from "@/lib/app-url";
 import { Heart, MessageCircle, Send, Eye, EyeOff, Volume2, VolumeX, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +44,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   const handleShare = async () => {
-    const url = `${window.location.origin}/reels`;
+    const url = appUrl("/reels");
     try {
       if (navigator.share) {
         await navigator.share({ title: `Reel by ${reel.profiles.username}`, text: reel.caption ?? undefined, url });

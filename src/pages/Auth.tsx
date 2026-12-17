@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { appUrl } from "@/lib/app-url";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { lovable } from "@/integrations/lovable";
@@ -30,7 +31,7 @@ const Auth = () => {
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get("next");
   const nextPath = rawNext ? oauthReturnPath(rawNext) : "/home";
-  const nextUrl = new URL(nextPath, window.location.origin).href;
+  const nextUrl = appUrl(nextPath);
   const { user } = useAuth();
 
   // OTP verification state
@@ -152,7 +153,7 @@ const Auth = () => {
     setLoading(true);
     try {
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: `${window.location.origin}${nextPath}`,
+        redirect_uri: appUrl(nextPath),
       });
       if (result.redirected) return;
       if (result.error) throw result.error;
@@ -169,7 +170,7 @@ const Auth = () => {
     setLoading(true);
     try {
       const result = await lovable.auth.signInWithOAuth("apple", {
-        redirect_uri: `${window.location.origin}${nextPath}`,
+        redirect_uri: appUrl(nextPath),
       });
       if (result.redirected) return;
       if (result.error) throw result.error;
@@ -195,7 +196,7 @@ const Auth = () => {
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: appUrl("/reset-password"),
       });
       if (error) throw error;
       toast.success("Password reset link sent to your email!");

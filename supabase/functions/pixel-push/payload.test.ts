@@ -49,6 +49,18 @@ describe("pixel-push message text", () => {
     expect(buildPush(row({ type: "story_reply", body: null }), null).body).toBe("Someone replied to your story");
   });
 
+  test("likes and comments use the stored title and link to the right page", () => {
+    expect(buildPush(row({ type: "like", title: "Amina reacted ❤️ to your post", body: "Sunset", post_id: "p1" }), "Amina")).toEqual({
+      title: "PIXEL", body: 'Amina reacted ❤️ to your post: "Sunset"', url: "/profile", tag: "like-p1",
+    });
+    expect(buildPush(row({ type: "comment", title: "Ben commented on your post", body: "Wow!" }), "Ben").body)
+      .toBe("Ben commented on your post: Wow!");
+    expect(buildPush(row({ type: "reel_comment_reply", title: "Ben replied to your comment", body: null }), "Ben")).toEqual({
+      title: "PIXEL", body: "Ben replied to your comment", url: "/reels", tag: `comment-${id}`,
+    });
+    expect(buildPush(row({ type: "reel_like", title: "Ben liked your reel", body: null, reel_id: "r1" }), "Ben").tag).toBe("reel-like-r1");
+  });
+
   test("unknown types fall back to the stored title", () => {
     expect(buildPush(row({ type: "event_invite", title: "You're invited" }), "Ben")).toEqual({
       title: "You're invited", body: "From Ben", url: "/notifications", tag: `n-${id}`,

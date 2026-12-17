@@ -13,6 +13,8 @@ export type NotificationRow = {
   type: string;
   title: string;
   body: string | null;
+  post_id?: string | null;
+  reel_id?: string | null;
 };
 
 export type PushMessage = { title: string; body: string; url: string; tag: string };
@@ -43,6 +45,12 @@ const clip = (text: string, max: number) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
+// Stored title plus the text it is about; captions are quoted, comments are not.
+const withStored = (n: NotificationRow, text: string, quote = false) => {
+  const lead = clip(n.title || "PIXEL", 100);
+  return text ? `${lead}: ${quote ? `"${text}"` : text}` : lead;
+};
+
 export function buildPush(n: NotificationRow, actorName: string | null): PushMessage {
   const actor = clip(actorName || "Someone", 40);
   const text = clip(n.body ?? "", 140);
@@ -56,6 +64,18 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
       return { title: "PIXEL", body: withText(`${actor} replied to your story`), url: "/notifications", tag: `story-${n.id}` };
     case "story_reaction":
       return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url: "/notifications", tag: `story-${n.id}` };
+    // Likes and comments are written by database triggers with the person's name
+    // already in the title ("Amina commented on your post"); the body is the text.
+    case "like":
+      return { title: "PIXEL", body: withStored(n, text, true), url: "/profile", tag: `like-${n.post_id ?? n.id}` };
+    case "comment":
+    case "comment_reply":
+      return { title: "PIXEL", body: withStored(n, text), url: "/profile", tag: `comment-${n.id}` };
+    case "reel_like":
+      return { title: "PIXEL", body: withStored(n, text, true), url: "/reels", tag: `reel-like-${n.reel_id ?? n.id}` };
+    case "reel_comment":
+    case "reel_comment_reply":
+      return { title: "PIXEL", body: withStored(n, text), url: "/reels", tag: `comment-${n.id}` };
     default:
       return {
         title: clip(n.title || "PIXEL", 80),

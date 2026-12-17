@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
       if (!secret || !safeEqual(req.headers.get("x-push-secret") ?? "", secret)) return json({ error: "Unauthorized" }, 401);
 
       const { data: n } = await db.from("notifications")
-        .select("id, user_id, from_user_id, type, title, body").eq("id", request.notificationId).maybeSingle();
+        .select("id, user_id, from_user_id, type, title, body, post_id, reel_id").eq("id", request.notificationId).maybeSingle();
       if (!n) return json({ skipped: "missing" });
       const row = n as NotificationRow;
       if (row.from_user_id && row.from_user_id === row.user_id) return json({ skipped: "self" });

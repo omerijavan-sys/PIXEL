@@ -9,6 +9,9 @@ export type PostMusic = {
   /** Spotify track id, when the song came from Spotify. */
   spotifyId?: string | null;
   duration?: number | null;
+  /** Trim: where in the song playback starts, and how many seconds play before it loops. */
+  start?: number;
+  len?: number;
   source?: "spotify" | "primegram";
 };
 

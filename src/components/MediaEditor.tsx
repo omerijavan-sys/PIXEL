@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
-import { MusicSearchDialog, SpotifyMark } from "@/components/MusicPicker";
+import { MusicSearchDialog, MusicTrimDialog, SpotifyMark } from "@/components/MusicPicker";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
 import {
@@ -47,6 +47,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
   const [drawColor, setDrawColor] = useState(COLORS[2]);
   const [drawSize, setDrawSize] = useState(0.012);
   const [musicOpen, setMusicOpen] = useState(false);
+  const [trimOpen, setTrimOpen] = useState(false);
   const [busy, setBusy] = useState<number | null>(null);
 
   // Source media.
@@ -311,6 +312,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
               <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1">
                 <MusicPlayback music={music} play={busy === null} />
                 {music.source === "spotify" && <SpotifyMark className="h-4 w-4" />}
+                <button type="button" aria-label="Trim song" onClick={() => setTrimOpen(true)} className="rounded-full bg-black/50 p-1"><Scissors className="h-3.5 w-3.5" /></button>
                 <button type="button" aria-label="Remove music" onClick={() => onMusic?.(null)} className="rounded-full bg-black/50 p-1"><X className="h-3.5 w-3.5" /></button>
               </div>
             )}
@@ -457,6 +459,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
         </div>
       )}
 
+      {music && <MusicTrimDialog music={music} open={trimOpen} onOpenChange={setTrimOpen} onChange={(m) => onMusic?.(m)} />}
       <MusicSearchDialog open={musicOpen} onOpenChange={setMusicOpen} onPick={(m) => onMusic?.(m)} />
     </div>,
     document.body,

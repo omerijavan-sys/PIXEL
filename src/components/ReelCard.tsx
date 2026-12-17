@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { appUrl } from "@/lib/app-url";
-import { Heart, MessageCircle, Send, Eye, EyeOff, Volume2, VolumeX, Loader2 } from "lucide-react";
+import { Heart, MessageCircle, Send, Volume2, VolumeX, Loader2, Play, Music2 } from "lucide-react";
+import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -39,7 +40,10 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showComments, setShowComments] = useState(false);
-  const [showActions, setShowActions] = useState(true);
+  const [burst, setBurst] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [following, setFollowing] = useState(false);
+  const lastTap = useRef(0);
   const { url: securedVideoUrl } = useStorageObjectUrl(reel.video_url, "reels");
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
@@ -73,6 +77,10 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
           .eq("user_id", user.id)
           .maybeSingle();
         if (!cancelled) setLiked(!!data);
+        if (user.id !== reel.profiles.id) {
+          const { data: f } = await supabase.from("follows").select("follower_id").eq("follower_id", user.id).eq("following_id", reel.profiles.id).maybeSingle();
+          if (!cancelled) setFollowing(!!f);
+        }
       }
     };
     loadState();
@@ -93,16 +101,23 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
     }
   }, [isActive]);
 
+  const togglePlay = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (playing) { v.pause(); setPlaying(false); } else { void v.play(); setPlaying(true); }
+  };
+
   const handleVideoClick = () => {
-    if (videoRef.current) {
-      if (playing) {
-        videoRef.current.pause();
-        setPlaying(false);
-      } else {
-        videoRef.current.play();
-        setPlaying(true);
-      }
+    const now = Date.now();
+    if (now - lastTap.current < 300) {
+      lastTap.current = 0;
+      if (!liked) void handleLike();
+      setBurst(true);
+      setTimeout(() => setBurst(false), 700);
+      return;
     }
+    lastTap.current = now;
+    setTimeout(() => { if (lastTap.current === now) { lastTap.current = 0; togglePlay(); } }, 300);
   };
 
   const handleLike = async () => {
@@ -123,16 +138,26 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
     }
   };
 
+  const toggleFollow = async () => {
+    if (!user) return toast.error("Sign in to follow");
+    const was = following;
+    setFollowing(!was);
+    const { error } = was
+      ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", reel.profiles.id)
+      : await supabase.from("follows").insert({ follower_id: user.id, following_id: reel.profiles.id });
+    if (error) { setFollowing(was); toast.error("Couldn't update follow"); }
+  };
+
   const fmt = (n: number) =>
     n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`;
 
   return (
-    <div className="relative h-screen w-full bg-black snap-start snap-always">
+    <div className="relative h-full w-full snap-start snap-always overflow-hidden bg-black">
       <video
         ref={videoRef}
         src={securedVideoUrl ?? undefined}
-        className="h-full w-full object-contain"
-        loop={false}
+        className="absolute inset-0 h-full w-full object-cover"
+        loop
         playsInline
         muted={muted}
         preload="metadata"
@@ -140,71 +165,86 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
         onLoadedData={() => setLoading(false)}
         onWaiting={() => setLoading(true)}
         onPlaying={() => setLoading(false)}
+        onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }}
       />
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-white/80" />
+        </div>
+      )}
+      {!playing && !loading && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <span className="rounded-full bg-black/40 p-5"><Play className="h-10 w-10 fill-white text-white" /></span>
+        </div>
+      )}
+      {burst && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <Heart className="h-28 w-28 animate-ping fill-white text-white" />
         </div>
       )}
       {outroOverlay}
 
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/60 pointer-events-none" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
 
-      <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
-        <div className="flex items-center gap-2">
+      <button
+        onClick={() => setMuted(!muted)}
+        aria-label={muted ? "Unmute" : "Mute"}
+        className="absolute right-3 top-16 z-10 rounded-full bg-black/40 p-2 text-white"
+      >
+        {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+      </button>
+
+      <div className="absolute bottom-6 right-3 z-10 flex flex-col items-center gap-5">
+        <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label="Like">
+          <Heart className={`h-8 w-8 drop-shadow transition-transform active:scale-125 ${liked ? "fill-red-500 text-red-500" : "text-white"}`} />
+          <span className="text-xs font-semibold text-white drop-shadow">{fmt(likeCount)}</span>
+        </button>
+        <button className="flex flex-col items-center gap-1" onClick={() => setShowComments(!showComments)} aria-label="Comments">
+          <MessageCircle className="h-8 w-8 text-white drop-shadow" />
+          <span className="text-xs font-semibold text-white drop-shadow">{fmt(commentCount)}</span>
+        </button>
+        <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="Share">
+          <Send className="h-7 w-7 text-white drop-shadow" />
+        </button>
+        <Link to={`/profile/${reel.profiles.id}`} aria-label="Profile">
+          <Avatar className="h-9 w-9 rounded-lg border-2 border-white">
+            <AvatarImage src={reel.profiles.avatar_url ?? undefined} />
+            <AvatarFallback className="rounded-lg bg-primary text-white">{reel.profiles.username.charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+        </Link>
+      </div>
+
+      <div className="absolute bottom-6 left-4 right-20 z-10 text-white">
+        <div className="mb-2 flex items-center gap-2">
           <Link to={`/profile/${reel.profiles.id}`}>
-            <Avatar className="h-10 w-10 border-2 border-white">
+            <Avatar className="h-9 w-9 border border-white/70">
               <AvatarImage src={reel.profiles.avatar_url ?? undefined} />
-              <AvatarFallback className="bg-primary text-white">
-                {reel.profiles.username.charAt(0).toUpperCase()}
-              </AvatarFallback>
+              <AvatarFallback className="bg-primary text-white">{reel.profiles.username.charAt(0).toUpperCase()}</AvatarFallback>
             </Avatar>
           </Link>
-          <Link to={`/profile/${reel.profiles.id}`}>
-            <span className="text-white font-semibold drop-shadow-lg">
-              {reel.profiles.username}
-            </span>
+          <Link to={`/profile/${reel.profiles.id}`} className="flex items-center gap-1 font-semibold drop-shadow">
+            {reel.profiles.username}
+            <PrimegramBadge userId={reel.profiles.id} />
           </Link>
+          {user?.id !== reel.profiles.id && (
+            <button
+              onClick={toggleFollow}
+              className="rounded-md border border-white/70 px-2.5 py-0.5 text-xs font-semibold"
+            >
+              {following ? "Following" : "Follow"}
+            </button>
+          )}
         </div>
-        <button
-          onClick={() => setShowActions((s) => !s)}
-          aria-label={showActions ? "Hide buttons" : "Show buttons"}
-          className="liquid-glass rounded-full p-2.5 text-white"
-        >
-          {showActions ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-        </button>
+        {reel.caption && <p className="line-clamp-2 text-sm drop-shadow">{reel.caption}</p>}
+        <p className="mt-1 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {reel.views?.toLocaleString() ?? 0} views</p>
       </div>
 
-      <div className="absolute bottom-24 left-4 right-24 z-10">
-        <p className="text-white text-sm mb-2 drop-shadow-lg line-clamp-3">
-          {reel.caption}
-        </p>
-        <p className="text-white/80 text-xs drop-shadow-lg">
-          {reel.views?.toLocaleString() ?? 0} views
-        </p>
+      <div className="absolute inset-x-0 bottom-0 z-10 h-0.5 bg-white/30">
+        <div className="h-full bg-white" style={{ width: `${progress * 100}%` }} />
       </div>
-
-      {showActions && (
-        <div className="absolute bottom-28 right-3 z-10 liquid-glass rounded-full px-2 py-4 flex flex-col gap-5 animate-in fade-in slide-in-from-right-4">
-          <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label="Like">
-            <Heart className={`h-7 w-7 transition-transform active:scale-125 ${liked ? "fill-red-500 text-red-500" : "text-white"}`} />
-            <span className="text-white text-xs font-semibold">{fmt(likeCount)}</span>
-          </button>
-          <button className="flex flex-col items-center gap-1" onClick={() => setShowComments(!showComments)} aria-label="Comments">
-            <MessageCircle className="h-7 w-7 text-white" />
-            <span className="text-white text-xs font-semibold">{fmt(commentCount)}</span>
-          </button>
-          <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="Share">
-            <Send className="h-7 w-7 text-white" />
-          </button>
-          <button onClick={() => setMuted(!muted)} className="flex flex-col items-center gap-1" aria-label="Mute">
-            {muted ? <VolumeX className="h-7 w-7 text-white" /> : <Volume2 className="h-7 w-7 text-white" />}
-          </button>
-        </div>
-      )}
 
       {showComments && (
-        <div className="absolute bottom-20 left-0 right-0 z-20 bg-black/80 backdrop-blur-md rounded-t-2xl max-h-[50vh] overflow-y-auto">
+        <div className="absolute inset-x-0 bottom-0 z-30 max-h-[60%] overflow-y-auto rounded-t-2xl bg-black/90 backdrop-blur-md">
           <CommentsSection
             targetType="reel"
             targetId={reel.id}

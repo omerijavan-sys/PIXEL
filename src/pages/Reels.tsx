@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, ArrowLeft, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BottomNav } from "@/components/BottomNav";
 
 const Reels = () => {
   const { user, loading: authLoading } = useAuth();
@@ -50,7 +51,7 @@ const Reels = () => {
     const handleScroll = () => {
       if (!containerRef.current) return;
       const scrollTop = containerRef.current.scrollTop;
-      const itemHeight = window.innerHeight;
+      const itemHeight = containerRef.current.clientHeight || window.innerHeight;
       const index = Math.round(scrollTop / itemHeight);
       if (index !== currentIndex && index >= 0 && index < reels.length) {
         setCurrentIndex(index);
@@ -74,46 +75,37 @@ const Reels = () => {
   if (!user) return null;
 
   return (
-    <div className="relative h-screen w-full bg-black overflow-hidden">
-      {/* Header */}
-      <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 pt-4 pb-2">
-        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/home")}>
+    <div className="fixed inset-0 bg-black">
+      <div className="absolute inset-x-0 top-0 z-50 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-3">
+        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/home")} aria-label="Back">
           <ArrowLeft className="h-6 w-6" />
         </Button>
-        <h1 className="text-white font-bold text-lg">Reels</h1>
-        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 bg-primary/80 rounded-full" onClick={() => navigate("/reels/dashboard")}>
+        <h1 className="text-lg font-bold text-white">Reels</h1>
+        <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/reels/dashboard")} aria-label="Create reel">
           <Plus className="h-6 w-6" />
         </Button>
       </div>
 
-      {/* Reels container */}
-      <div ref={containerRef} className="h-full w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide" style={{ scrollbarWidth: "none" }}>
+      <div
+        ref={containerRef}
+        className="absolute inset-x-0 top-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] snap-y snap-mandatory overflow-y-scroll scrollbar-hide lg:bottom-0"
+        style={{ scrollbarWidth: "none" }}
+      >
         {reels.length === 0 ? (
-          <div className="h-screen flex flex-col items-center justify-center text-white gap-4">
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-white">
             <p className="text-xl font-semibold">No reels yet</p>
-            <p className="text-muted-foreground text-sm">Be the first to create one!</p>
-            <Button onClick={() => navigate("/reels/dashboard")}
-              className="bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]">
-              Create your first reel
-            </Button>
+            <p className="text-sm text-white/60">Be the first to create one!</p>
+            <Button onClick={() => navigate("/reels/dashboard")}>Create your first reel</Button>
           </div>
         ) : (
           reels.map((reel, index) => (
-            <ReelCard key={reel.id} reel={reel} isActive={index === currentIndex} />
+            <div key={reel.id} className="h-full w-full snap-start snap-always">
+              <ReelCard reel={reel} isActive={index === currentIndex} />
+            </div>
           ))
         )}
       </div>
-
-      {/* Progress indicators */}
-      {reels.length > 1 && (
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1.5">
-          {reels.slice(0, 10).map((_, index) => (
-            <div key={index} className={`rounded-full transition-all ${
-              index === currentIndex ? "bg-white h-3 w-1.5" : "bg-white/40 h-1.5 w-1.5"
-            }`} />
-          ))}
-        </div>
-      )}
+      <BottomNav />
     </div>
   );
 };

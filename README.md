@@ -69,3 +69,14 @@ npm run android:apk
 
 The generated APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Push notifications
+
+Every row added to the `notifications` table is also sent as a push to the recipient's devices by the `pixel-push` edge function (migration `20261217130000_pixel_push_notifications.sql` adds the device table and the trigger). People turn pushes on for each device in **Settings → Push notifications**.
+
+- **Browsers** need no setup: `pixel-push` creates its key pair on first use. On iPhone and iPad, web push works only after **Add to Home Screen**.
+- **Android app** needs Firebase Cloud Messaging:
+  1. In the Firebase console, add an Android app with the package name `com.pixel.social` and download its `google-services.json`.
+  2. Add that file's contents as the `GOOGLE_SERVICES_JSON` GitHub Actions secret. The APK workflow then writes the file and builds with `VITE_ANDROID_PUSH=true`. Local builds: put the file at `android/app/google-services.json` and set `VITE_ANDROID_PUSH=true`.
+  3. Create a Firebase service-account key and save the whole JSON as the `PIXEL_FCM_SERVICE_ACCOUNT` Supabase edge-function secret.
+
+  Android builds without `VITE_ANDROID_PUSH=true` show the switch disabled, because registering without Firebase config crashes the app.

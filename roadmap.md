@@ -12,3 +12,7 @@
 - [x] Reject client-supplied system roles in Prime AI messages
 - [ ] Resolve likes and comments visibility findings after owner confirms intended audience
 - [x] Post reactions (Like, Love, Haha, Wow, Sad, Angry), comment replies, per-post audience, and direct-message reactions — needs the `20261216090000_pixel_reactions_replies_audience` migration applied to the live database
+- [x] Push notifications for messages, mentions and story replies/reactions on web (Settings switch, `pixel-push` function, service worker)
+- [ ] Apply `20261217130000_pixel_push_notifications` to the live `pixel` schema and deploy `pixel-push` (needs owner confirmation; shared Primegram X project)
+- [ ] Android push: add `GOOGLE_SERVICES_JSON` (GitHub) and `PIXEL_FCM_SERVICE_ACCOUNT` (Supabase) secrets from a Firebase project with `com.pixel.social`
+- [ ] Create notifications (and so pushes) for likes, comments, follows and friend requests; today only messages, mentions and story replies/reactions create them

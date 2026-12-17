@@ -1,0 +1,67 @@
+// Pure helpers for pixel-push: request validation and push text. Kept free of
+// Deno and network APIs so they can be unit-tested with Bun.
+
+export type PushRequest =
+  | { action: "notification"; notificationId: string }
+  | { action: "public_key" }
+  | { action: "test" };
+
+export type NotificationRow = {
+  id: string;
+  user_id: string;
+  from_user_id: string | null;
+  type: string;
+  title: string;
+  body: string | null;
+};
+
+export type PushMessage = { title: string; body: string; url: string; tag: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseRequest(input: unknown): PushRequest | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const body = input as Record<string, unknown>;
+  if (typeof body.notification_id === "string") {
+    return UUID.test(body.notification_id) ? { action: "notification", notificationId: body.notification_id } : null;
+  }
+  if (body.action === "public_key") return { action: "public_key" };
+  if (body.action === "test") return { action: "test" };
+  return null;
+}
+
+// Constant-time comparison for the database's shared secret.
+export function safeEqual(given: string, expected: string): boolean {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+const clip = (text: string, max: number) => {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+};
+
+export function buildPush(n: NotificationRow, actorName: string | null): PushMessage {
+  const actor = clip(actorName || "Someone", 40);
+  const text = clip(n.body ?? "", 140);
+  const withText = (lead: string, sep = ": ") => (text ? `${lead}${sep}${text}` : lead);
+  switch (n.type) {
+    case "message":
+      return { title: actor, body: text || "Sent you a message", url: "/messages", tag: `dm-${n.from_user_id ?? n.id}` };
+    case "mention":
+      return { title: "PIXEL", body: withText(`${actor} mentioned you`), url: "/notifications", tag: `mention-${n.id}` };
+    case "story_reply":
+      return { title: "PIXEL", body: withText(`${actor} replied to your story`), url: "/notifications", tag: `story-${n.id}` };
+    case "story_reaction":
+      return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url: "/notifications", tag: `story-${n.id}` };
+    default:
+      return {
+        title: clip(n.title || "PIXEL", 80),
+        body: text || (n.from_user_id ? `From ${actor}` : "You have a new notification"),
+        url: "/notifications",
+        tag: `n-${n.id}`,
+      };
+  }
+}

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { MessageCircle } from "lucide-react";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useNavigate } from "react-router-dom";
+import { listenForTaps } from "@/lib/push";
 
 export const RealtimeNotifications = () => {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export const RealtimeNotifications = () => {
 
   useEffect(() => {
     if (!user) return;
+    listenForTaps();
 
     // Listen for incoming calls
     const callChannel = supabase

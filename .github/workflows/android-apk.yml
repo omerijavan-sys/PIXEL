@@ -40,6 +40,18 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+      - name: Add Firebase config for Android push notifications (optional)
+        # Push on Android needs the app's google-services.json from Firebase. Without
+        # the GOOGLE_SERVICES_JSON secret the APK still builds, with push turned off.
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set, so this APK is built without push notifications."
+          fi
       - name: Build web assets for Android
         run: npm run build:android
         env:

@@ -8,12 +8,16 @@ import { toast } from "sonner";
 import { LogOut, User, Shield, Bell, Palette, Info, Download, Music, Bookmark, BadgeCheck, UsersRound, Users, Home as HomeIcon, Search, Radio, UserPlus, CalendarDays, Store, Flag, Briefcase, HeartHandshake, PlayCircle, Cake, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { PushSettings } from "@/components/PushSettings";
+import { disablePush } from "@/lib/push";
 
 const Settings = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
+    // Stop this device getting the account's pushes before the session ends.
+    await disablePush().catch(() => undefined);
     await supabase.auth.signOut();
     toast.success("Logged out successfully");
     navigate("/auth");
@@ -50,6 +54,8 @@ const Settings = () => {
       <Header />
       <main className="container mx-auto px-4 py-6 max-w-lg">
         <h1 className="text-2xl font-bold mb-6">Settings</h1>
+
+        <PushSettings />
 
         <Card className="mb-6">
           <CardContent className="p-0">

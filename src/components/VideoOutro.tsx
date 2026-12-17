@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import pixelLogo from "@/assets/pixel-logo.png";
+import pixelLogo from "@/assets/pixel-logo.webp";
 
 /**
  * Wraps a <video> element ref and shows a PIXEL outro

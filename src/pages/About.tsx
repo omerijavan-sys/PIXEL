@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { features } from "@/lib/public-seo";
-import pixelLogo from "@/assets/pixel-logo.png";
+import pixelLogo from "@/assets/pixel-logo.webp";
 
 export default function About() {
   return (

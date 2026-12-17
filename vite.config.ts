@@ -49,6 +49,45 @@ function publicSeoHtml(basePath: string): Plugin {
   };
 }
 
+// Open the connection to Supabase while the app's JavaScript is still downloading.
+function preconnectSupabase(supabaseUrl: string | undefined): Plugin {
+  return {
+    name: "pixel-preconnect-supabase",
+    transformIndexHtml() {
+      if (!supabaseUrl) return [];
+      let origin: string;
+      try {
+        origin = new URL(supabaseUrl).origin;
+      } catch {
+        return [];
+      }
+      return [
+        { tag: "link", attrs: { rel: "preconnect", href: origin, crossorigin: "" }, injectTo: "head" },
+        { tag: "link", attrs: { rel: "dns-prefetch", href: origin }, injectTo: "head" },
+      ];
+    },
+  };
+}
+
+// Libraries change less often than app code; separate chunks stay cached between deploys.
+const vendorChunks: Record<string, string[]> = {
+  "vendor-react": ["react", "react-dom", "react-router-dom", "scheduler"],
+  "vendor-supabase": ["@supabase/"],
+  "vendor-query": ["@tanstack/"],
+  "vendor-icons": ["lucide-react"],
+};
+
+function vendorChunk(id: string) {
+  if (!id.includes("node_modules")) return undefined;
+  const modulePath = id.split("node_modules/").pop() ?? "";
+  for (const [chunk, packages] of Object.entries(vendorChunks)) {
+    if (packages.some((name) => name.endsWith("/") ? modulePath.startsWith(name) : modulePath === name || modulePath.startsWith(`${name}/`))) {
+      return chunk;
+    }
+  }
+  return undefined;
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -66,7 +105,12 @@ export default defineConfig(({ mode }) => {
       host: "::",
       port: 8080,
     },
-    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), publicSeoHtml(basePath)].filter(Boolean),
+    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), preconnectSupabase(env.VITE_SUPABASE_URL), publicSeoHtml(basePath)].filter(Boolean),
+    build: {
+      rollupOptions: {
+        output: { manualChunks: vendorChunk },
+      },
+    },
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

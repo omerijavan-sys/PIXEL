@@ -3,7 +3,6 @@ import { appUrl } from "@/lib/app-url";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { signInWithProvider } from "@/lib/social-auth";
-import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -144,12 +143,6 @@ const Auth = () => {
   };
 
   const handleGoogleSignIn = async () => {
-    if (Capacitor.isNativePlatform()) {
-      // Google refuses OAuth inside embedded WebViews (disallowed_useragent), so the
-      // in-app button cannot complete the flow until a system-browser handoff exists.
-      toast.info("Google blocks sign-in inside apps. Use email here, or sign in with Google on the PIXEL website.");
-      return;
-    }
     setLoading(true);
     try {
       if (await signInWithProvider("google", nextPath)) return;

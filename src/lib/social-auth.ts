@@ -2,6 +2,41 @@ import type { OAuthProvider } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { appUrl } from "@/lib/app-url";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+
+/** The app registers this scheme, so Android hands the sign-in result back to PIXEL. */
+export const NATIVE_AUTH_REDIRECT = "com.pixel.social://auth-callback";
+
+/** Finishes a sign-in that happened in the system browser (Google blocks sign-in inside app webviews). */
+let listening = false;
+export function listenForNativeSignIn() {
+  if (!Capacitor.isNativePlatform() || listening) return;
+  listening = true;
+  void App.addListener("appUrlOpen", async ({ url }) => {
+    if (!url.startsWith(NATIVE_AUTH_REDIRECT)) return;
+    try {
+      const parsed = new URL(url.replace("#", "?"));
+      const code = parsed.searchParams.get("code");
+      const accessToken = parsed.searchParams.get("access_token");
+      const refreshToken = parsed.searchParams.get("refresh_token");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+      } else if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (error) throw error;
+      } else {
+        throw new Error(parsed.searchParams.get("error_description") || "Sign-in was cancelled");
+      }
+    } catch (error) {
+      console.error("[auth] native sign-in failed", error);
+    } finally {
+      void Browser.close().catch(() => {});
+    }
+  });
+}
 
 /** Lovable's sign-in broker lives at /~oauth on Lovable-hosted domains only. */
 const onLovableHost = () => /(^|\.)(lovable\.app|lovableproject\.com|lovable\.dev)$/.test(window.location.hostname);
@@ -28,6 +63,16 @@ async function providerEnabled(provider: OAuthProvider): Promise<boolean> {
  * Returns true when the browser is being redirected.
  */
 export async function signInWithProvider(provider: OAuthProvider, nextPath: string): Promise<boolean> {
+  if (Capacitor.isNativePlatform()) {
+    if (!(await providerEnabled(provider))) throw new Error(`${NAMES[provider]} sign-in isn't switched on for this site yet. Use email for now.`);
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: provider as "google" | "apple",
+      options: { redirectTo: NATIVE_AUTH_REDIRECT, skipBrowserRedirect: true },
+    });
+    if (error || !data.url) throw error ?? new Error("Couldn't start sign-in");
+    await Browser.open({ url: data.url });
+    return true;
+  }
   const redirectTo = appUrl(nextPath);
   if (onLovableHost()) {
     const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: redirectTo });

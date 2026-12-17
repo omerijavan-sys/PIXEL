@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -47,12 +48,14 @@ const ReelsDashboard = () => {
 
     setLoading(true);
     try {
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${user.id}/${crypto.randomUUID()}.${fileExt}`;
+      const toastId = toast.loading("Optimising video…");
+      const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }));
+      toast.dismiss(toastId);
+      const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from("reels")
-        .upload(fileName, file);
+        .upload(fileName, video.file, { contentType: video.contentType });
 
       if (uploadError) throw uploadError;
 

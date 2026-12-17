@@ -1,4 +1,5 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { compressVideo } from "@/lib/compress-video";
 import { Archive, Heart, Loader2, Plus, Send, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -234,9 +235,11 @@ export function StoriesExperience() {
     try {
       const rows = [];
       for (const file of selectedFiles) {
-        const extension = file.name.split(".").pop()?.toLowerCase() || (file.type.startsWith("video/") ? "mp4" : "jpg");
+        const isVideo = file.type.startsWith("video/");
+        const video = isVideo ? await compressVideo(file) : null;
+        const extension = video?.ext ?? (file.name.split(".").pop()?.toLowerCase() || "jpg");
         const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from("posts").upload(path, file, { contentType: file.type });
+        const { error: uploadError } = await supabase.storage.from("posts").upload(path, video?.file ?? file, { contentType: video?.contentType ?? file.type });
         if (uploadError) throw uploadError;
         uploadedPaths.push(path);
         const { data } = supabase.storage.from("posts").getPublicUrl(path);

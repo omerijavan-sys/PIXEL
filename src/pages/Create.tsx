@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { compressVideo } from "@/lib/compress-video";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -129,8 +130,11 @@ const Create = () => {
         const { error: insertError } = await db.from("posts").insert({ user_id: user.id, media_type: "image", caption, audience, ...extra });
         if (insertError) throw insertError;
       } else if (mediaType === "video") {
-        const fileName = `${user.id}/${crypto.randomUUID()}.mp4`;
-        const { error: uploadError } = await supabase.storage.from("posts").upload(fileName, file);
+        const toastId = toast.loading("Optimising video…");
+        const video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }));
+        toast.dismiss(toastId);
+        const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
+        const { error: uploadError } = await supabase.storage.from("posts").upload(fileName, video.file, { contentType: video.contentType });
         if (uploadError) throw uploadError;
         const { data: urlData } = supabase.storage.from("posts").getPublicUrl(fileName);
         await runSafetyCheck(undefined, fileName);

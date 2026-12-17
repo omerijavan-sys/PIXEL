@@ -35,7 +35,7 @@ import Live from "./pages/Live";
 import SavedPosts from "./pages/SavedPosts";
 import AdminReports from "./pages/AdminReports";
 import Groups from "./pages/Groups";
-import Verification from "./pages/Verification";
+import Premium from "./pages/Premium";
 import Friends from "./pages/Friends";
 import { HelmetProvider } from "react-helmet-async";
 import Events from "@/pages/Events";
@@ -93,7 +93,8 @@ const App = () => (
               <Route path="/friends" element={<Friends />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/groups/:groupId" element={<Groups />} />
-              <Route path="/verification" element={<Verification />} />
+              <Route path="/verification" element={<Premium />} />
+              <Route path="/premium" element={<Premium />} />
               <Route path="/live" element={<Live />} />
               <Route path="/saved" element={<SavedPosts />} />
               <Route path="/events" element={<Events />} />

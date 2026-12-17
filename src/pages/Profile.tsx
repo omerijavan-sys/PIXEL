@@ -1,3 +1,4 @@
+import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -10,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Grid, Settings, Trash2, Play, BadgeCheck, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -482,7 +483,7 @@ const Profile = () => {
               <div className="flex flex-wrap items-center gap-2 sm:gap-4 mb-4">
                 <h1 className="flex items-center gap-1.5 text-lg font-semibold sm:text-2xl">
                   {profile.username}
-                  {profile.pixel_verified && <span title="PIXEL Verified"><BadgeCheck aria-label="PIXEL Verified" className="h-5 w-5 shrink-0 text-primary" /></span>}
+                  <PrimegramBadge userId={profile.id} className="h-5 w-5" />
                   {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
                 </h1>
                 {isOwnProfile ? (

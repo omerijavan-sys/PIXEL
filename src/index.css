@@ -197,3 +197,7 @@ input, textarea, select {
 /* Hide scrollbar for reels */
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* No big grey play button over videos (Android WebView draws one for videos without a poster). */
+video::-webkit-media-controls-start-playback-button,
+video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }

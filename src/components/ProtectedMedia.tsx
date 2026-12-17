@@ -1,3 +1,4 @@
+import { BLANK_POSTER } from "@/lib/video-poster";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 type PrivateMediaBucket = "posts" | "reels";
@@ -24,5 +25,5 @@ export function ProtectedVideo({
   bucket: PrivateMediaBucket;
 }) {
   const { url } = useStorageObjectUrl(src, bucket);
-  return <video {...props} src={url ?? undefined} />;
+  return <video poster={BLANK_POSTER} {...props} src={url ?? undefined} />;
 }

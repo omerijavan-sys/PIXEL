@@ -28,6 +28,6 @@
 - [x] Apply `20261223150000_pixel_safety` to the live `pixel` schema (applied 2026-12-23 with owner confirmation)
 - [ ] Have the legal pages reviewed, and confirm the operator name and contact address
 - [x] Safety gaps: files of removed content, private birthdays, live stream reports, device list, sign-in alerts, deactivation
-- [ ] Put the safety gaps live, in this order: `20261223200000_pixel_safety_gaps` on the `pixel` schema, `workers/pixel-media` on Cloudflare, `pixel-push`, then merge to `main`
+- [x] Put the safety gaps live: `20261223200000_pixel_safety_gaps` on the `pixel` schema, `workers/pixel-media` on Cloudflare, `pixel-push` (2026-12-23 with owner confirmation)
 - [ ] Set GitHub Pages source to "GitHub Actions", so GitHub stops publishing the raw source over the real site
 - [ ] Decide on passkeys and trusted contacts (both change the login shared with Primegram X) and on parental controls (what a parent may see)

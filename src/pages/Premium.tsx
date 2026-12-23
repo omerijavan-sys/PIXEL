@@ -6,7 +6,7 @@ import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
-import { PrimegramBadge } from "@/components/PrimegramBadge";
+import { PrimegramBadge, TierTick } from "@/components/PrimegramBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { appUrl } from "@/lib/app-url";
@@ -19,7 +19,6 @@ type Target = { user_id: string; username: string; is_self: boolean };
 
 const WEB_HOME = "https://omerijavan-sys.github.io/PIXEL";
 const ORDER = ["standard", "pro", "max", "ultra"];
-const TICKS: Record<string, string> = { standard: "#0866FF", pro: "#8A8D91", max: "#E8A800", ultra: "#111111" };
 const TAGLINE: Record<string, string> = {
   standard: "Get verified and stand out",
   pro: "For creators who post every week",
@@ -38,7 +37,7 @@ const PIXEL_PERKS: Record<string, string[]> = {
   standard: ["Your tick on every post, reel and profile in PIXEL", "Accent colour ring around your profile photo"],
   pro: ["Insights: followers, likes, comments and reel views", "HD uploads: 1080p video at a higher bitrate", "Everything in Standard"],
   max: ["Everything in Pro"],
-  ultra: ["Everything in Max"],
+  ultra: ["Purple, pink and orange tick", "Everything in Max"],
 };
 
 const Premium = () => {
@@ -148,7 +147,7 @@ const Premium = () => {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-2 text-lg font-bold capitalize">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><circle cx="12" cy="12" r="10" fill={TICKS[plan.tier]} /><path d="M7.6 12.3l3 3 5.8-6.1" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    <TierTick tier={plan.tier} className="h-5 w-5" />
                     {plan.tier}
                   </p>
                   <p className="text-sm text-muted-foreground">{TAGLINE[plan.tier]}</p>

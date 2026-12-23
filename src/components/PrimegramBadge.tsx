@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Crown, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -41,11 +41,13 @@ function lookup(id: string): Promise<PrimegramStatus | null> {
 }
 
 const isFuture = (d: string | null | undefined) => !!d && new Date(d).getTime() > Date.now();
+/** Ultra is black on Primegram X, but that is hard to see on PIXEL's dark background, so it gets PIXEL's colours here. */
+const ULTRA = "ultra";
 const TIERS: Record<string, { name: string; tick: string }> = {
   standard: { name: "Standard", tick: "#0866FF" },
   pro: { name: "Pro", tick: "#8A8D91" },
   max: { name: "Max", tick: "#E8A800" },
-  ultra: { name: "Ultra", tick: "#111111" },
+  ultra: { name: "Ultra", tick: ULTRA },
 };
 const GLOW = "drop-shadow(0 0 3px rgba(255,255,255,0.6))";
 
@@ -59,15 +61,27 @@ const TICK_POINTS = (() => {
   return pts.join(" ");
 })();
 
-/** The Primegram X tick, drawn the same way as on primegramx.co.ke. */
+/** The Primegram X tick, drawn the same way as on primegramx.co.ke except for Ultra's colours. */
 function Tick({ color = "#0866FF", glow = false, className }: { color?: string; glow?: boolean; className: string }) {
+  const gradient = `ultra-${useId().replace(/\W/g, "")}`;
+  const paint = color === ULTRA ? `url(#${gradient})` : color;
   return (
     <svg viewBox="0 0 24 24" className={className} style={glow ? { filter: GLOW } : undefined} aria-hidden="true">
-      <polygon points={TICK_POINTS} fill={color} stroke={color} strokeWidth="2.8" strokeLinejoin="round" />
+      {color === ULTRA && (
+        <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22">
+          <stop offset="0" stopColor="#8B2FF5" /><stop offset="0.5" stopColor="#F0288C" /><stop offset="1" stopColor="#FF7A1A" />
+        </linearGradient>
+      )}
+      <polygon points={TICK_POINTS} fill={paint} stroke={paint} strokeWidth="2.8" strokeLinejoin="round" />
       <path d="M7.6 12.3l3 3 5.8-6.1" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
+
+/** The tick a plan gives, for showing plans on sale. */
+export const TierTick = ({ tier, className }: { tier: string; className: string }) => (
+  <Tick color={TIERS[tier]?.tick} glow={tier === ULTRA} className={className} />
+);
 
 /** Same rules as Primegram X: official > active premium tier > legacy badge > verified. */
 export function PrimegramBadge({ userId, className = "h-4 w-4" }: { userId: string | null | undefined; className?: string }) {

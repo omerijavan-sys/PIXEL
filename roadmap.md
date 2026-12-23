@@ -22,4 +22,5 @@
 - [x] Apply `20261217170000_pixel_follow_friend_notifications` to the live `pixel` schema and redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 
 - [x] Fix broken parts: two-factor sign-in, hiding Activity status, links to a single post/reel/event, tappable notifications, Explore topics, private event invites, reel views, declining calls, message tampering
-- [ ] Apply `20261223090000_pixel_fix_broken_parts` to the live `pixel` schema, then redeploy `pixel-push` (it reads the new `notifications.event_id`) — needs owner confirmation
+- [x] Apply `20261223090000_pixel_fix_broken_parts` to the live `pixel` schema and redeploy `pixel-push` (applied and deployed 2026-12-23 with owner confirmation)
+- [ ] Merge `claude/sharp-mayer-yvloyy` to `main` so the site and app get these fixes; until then pushes link to `/post/…` pages the live site does not have

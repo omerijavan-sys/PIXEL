@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { Input } from "@/components/ui/input";
@@ -7,30 +7,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2 } from "lucide-react";
 import { useMusicPlayer, Track } from "@/contexts/MusicPlayerContext";
+import { PostMusic, searchSpotify } from "@/lib/music";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
-interface YouTubeItem {
-  id: string | { videoId: string };
-  snippet: {
-    title: string;
-    channelTitle: string;
-    thumbnails: { high?: { url: string }; medium?: { url: string }; default?: { url: string } };
-  };
-}
-
-const mapYouTubeItem = (item: YouTubeItem): Track => {
-  const videoId = typeof item.id === "string" ? item.id : item.id.videoId;
-  return {
-    id: videoId,
-    title: item.snippet.title,
-    artist: item.snippet.channelTitle,
-    albumArt: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || item.snippet.thumbnails?.default?.url || "",
-    platform: "youtube",
-    previewUrl: videoId,
-  };
-};
+const toTrack = (m: PostMusic): Track => ({
+  id: m.spotifyId!, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "spotify", previewUrl: "",
+});
 
 interface DBPlaylist {
   id: string;
@@ -98,44 +82,32 @@ const MusicHub = () => {
     setPlaylistSongs(prev => ({ ...prev, [playlistId]: (data as DBPlaylistSong[]) || [] }));
   }, []);
 
-  const fetchTrending = useCallback(async () => {
+  // `searched` is what the list shows now, which isn't always what is in the box.
+  const [searched, setSearched] = useState("");
+  const latest = useRef(0);
+
+  const show = useCallback(async (query: string) => {
+    const request = ++latest.current;
     setLoading(true);
     try {
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/youtube-music?action=trending`;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } });
-      const json = await res.json();
-      const trending: Track[] = json.items ? json.items.map(mapYouTubeItem) : [];
-      // Always include hard-coded curated tracks at the top
-      const combined = [...HARDCODED_TRACKS, ...trending.filter((t) => !HARDCODED_TRACKS.some((h) => h.id === t.id))];
-      setTracks(combined);
-      setQueue(combined);
-    } catch {
-      // Even on failure show the hard-coded tracks
-      setTracks(HARDCODED_TRACKS);
-      setQueue(HARDCODED_TRACKS);
-      toast.error("Failed to load trending — showing curated tracks");
+      const found = (await searchSpotify(query, 30)).map(toTrack);
+      if (request !== latest.current) return;
+      const list = query ? found : [...HARDCODED_TRACKS, ...found];
+      setTracks(list);
+      setQueue(list);
+      setSearched(query);
+    } catch (error) {
+      if (request !== latest.current) return;
+      console.error("[music] Could not load songs", error);
+      if (query) toast.error("Search isn't working right now. Try again in a moment.");
+      else { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); }
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [setQueue]);
+  const handleSearch = () => void show(searchQuery.trim());
 
-  const handleSearch = useCallback(async () => {
-    if (!searchQuery.trim()) return;
-    setLoading(true);
-    try {
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/youtube-music?action=search&q=${encodeURIComponent(searchQuery)}`;
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` } });
-      const json = await res.json();
-      if (json.items) {
-        const mapped = json.items.map(mapYouTubeItem);
-        setTracks(mapped);
-        setQueue(mapped);
-      }
-    } catch { toast.error("Search failed"); }
-    finally { setLoading(false); }
-  }, [searchQuery, setQueue]);
-
-  useEffect(() => { fetchTrending(); }, [fetchTrending]);
+  useEffect(() => { void show(""); }, [show]);
 
   const handleTrackClick = (track: Track) => {
     if (currentTrack?.id === track.id) togglePlayPause();
@@ -275,7 +247,7 @@ const MusicHub = () => {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <Music className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold">Prime Music</h1>
+            <h1 className="text-2xl font-bold">Music Hub</h1>
           </div>
           <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
             <ListMusic className="h-4 w-4 mr-1" /> Playlists
@@ -292,10 +264,10 @@ const MusicHub = () => {
 
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="h-5 w-5 text-accent" />
-          <h2 className="text-lg font-semibold">{searchQuery ? "Search Results" : "Trending Now"}</h2>
+          <h2 className="text-lg font-semibold">{searched ? `Results for "${searched}"` : "Popular songs"}</h2>
         </div>
 
-        <p className="text-xs text-muted-foreground mb-4">🎵 Powered by YouTube — full song playback</p>
+        <p className="text-xs text-muted-foreground mb-4">Search by Spotify, full songs played through YouTube</p>
 
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>

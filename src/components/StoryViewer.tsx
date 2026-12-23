@@ -1,3 +1,4 @@
+import { deleteMyContent } from "@/lib/delete-content";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -167,8 +168,13 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
 
   const remove = async () => {
     if (!story || !isOwn || !window.confirm("Delete this story?")) return;
-    const { error } = await supabase.from("stories").delete().eq("id", story.id);
-    if (error) { toast.error("Could not delete the story."); return; }
+    try {
+      await deleteMyContent("story", story.id);
+    } catch (error) {
+      console.error("[stories] Could not delete the story", error);
+      toast.error("Could not delete the story.");
+      return;
+    }
     toast.success("Story deleted");
     onDeleted(story.id);
   };

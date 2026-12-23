@@ -1,3 +1,4 @@
+import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useState, useRef, useEffect } from "react";
@@ -241,8 +242,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const handleDelete = async () => {
     if (!user || !isOwnPost) return;
     try {
-      const { error } = await supabase.from("posts").delete().eq("id", post.id);
-      if (error) throw error;
+      await deleteMyContent("post", post.id);
       toast.success("Post deleted");
       onLikeChange?.();
     } catch {

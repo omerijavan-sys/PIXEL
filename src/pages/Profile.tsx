@@ -1,3 +1,4 @@
+import { deleteMyContent } from "@/lib/delete-content";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -430,8 +431,7 @@ const Profile = () => {
   const handleDeletePost = async (postId: string) => {
     if (!user || !isOwnProfile) return;
     try {
-      const { error } = await supabase.from("posts").delete().eq("id", postId);
-      if (error) throw error;
+      await deleteMyContent("post", postId);
       toast.success("Post deleted");
       setPosts(prev => prev.filter(p => p.id !== postId));
     } catch {

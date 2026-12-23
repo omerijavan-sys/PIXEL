@@ -31,3 +31,7 @@
 - [x] Put the safety gaps live: `20261223200000_pixel_safety_gaps` on the `pixel` schema, `workers/pixel-media` on Cloudflare, `pixel-push` (2026-12-23 with owner confirmation)
 - [ ] Set GitHub Pages source to "GitHub Actions", so GitHub stops publishing the raw source over the real site
 - [ ] Decide on passkeys and trusted contacts (both change the login shared with Primegram X) and on parental controls (what a parent may see)
+- [x] Phase 1 fixes: Music Hub search through Spotify, photo enhance on the device, post safety check on Gemini/Groq, deleting a post deletes its files, practice trading page removed
+- [ ] Apply `20261224090000_pixel_delete_own_files` to the live `pixel` schema and deploy `post-safety-check`, before merging the app changes to `main`
+- [ ] AI assistant connection (`mcp`): needs Supabase's OAuth server switched on, which affects the login shared with Primegram X; then rebuild with the real project id and deploy
+- [ ] Let people delete their own reels (`delete_my_content` already supports it)

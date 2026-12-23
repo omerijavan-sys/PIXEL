@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Camera as CameraIcon, RotateCw, Sparkles, X, Check, Loader2, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { enhancePhoto } from "@/lib/enhance-photo";
 
 const Camera = () => {
   const navigate = useNavigate();
@@ -90,16 +90,8 @@ const Camera = () => {
     if (!captured) return;
     setEnhancing(true);
     try {
-      const { data, error } = await supabase.functions.invoke("image-enhance", {
-        body: { image: captured, prompt: "Enhance this photo: make it photorealistic, sharper, with natural lighting and vibrant true-to-life colors. Keep the subject identical." },
-      });
-      if (error) throw error;
-      if (data?.image) {
-        setCaptured(data.image);
-        toast.success("Enhanced ✨");
-      } else {
-        throw new Error(data?.error || "No image returned");
-      }
+      setCaptured(await enhancePhoto(captured));
+      toast.success("Enhanced ✨");
     } catch (e: any) {
       toast.error(e?.message || "Enhance failed");
     } finally {
@@ -124,7 +116,7 @@ const Camera = () => {
             </Button>
             <Button onClick={enhance} disabled={enhancing} variant="secondary" className="rounded-full px-5 gap-2">
               {enhancing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {enhancing ? "Enhancing..." : "AI Enhance"}
+              {enhancing ? "Enhancing..." : "Enhance"}
             </Button>
             <Button onClick={usePhoto} className="rounded-full px-6 gap-2 bg-gradient-to-r from-primary to-accent">
               <Check className="h-5 w-5" /> Use

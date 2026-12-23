@@ -1,3 +1,4 @@
+import { deleteMyContent } from "@/lib/delete-content";
 import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -50,7 +51,10 @@ export default function Marketplace() {
   };
 
   const setStatus = async (id: string, status: string) => { await db.from("marketplace_listings").update({ status }).eq("id", id); setSelected(null); void load(); };
-  const remove = async (id: string) => { await db.from("marketplace_listings").delete().eq("id", id); setSelected(null); void load(); };
+  const remove = async (id: string) => {
+    try { await deleteMyContent("listing", id); } catch (error) { toast.error(errMessage(error)); return; }
+    setSelected(null); void load();
+  };
 
   const shown = items.filter((i) => (cat === "All" || i.category === cat) && (`${i.title} ${i.description}`).toLowerCase().includes(q.toLowerCase()));
   return (

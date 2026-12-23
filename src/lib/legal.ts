@@ -2,8 +2,8 @@
 export const SUPPORT_EMAIL = "support@primegramx.co.ke";
 export const MINIMUM_AGE = 13;
 /** Change this when the terms, privacy policy or rules change in a way people must agree to again. */
-export const TERMS_VERSION = "2026-12-23";
-const UPDATED = "Last updated 23 December 2026.";
+export const TERMS_VERSION = "2026-12-24";
+const UPDATED = "Last updated 24 December 2026.";
 
 export interface LegalPageContent {
   title: string;
@@ -43,7 +43,7 @@ export const legalPages = {
         "Premium features show their price before you pay, and payments are handled by a payment company. Your rights to a refund under the law are not affected by these terms.",
       ] },
       { title: "Prime AI and other services", text: [
-        "Prime AI can be wrong. Don't rely on it for medical, legal or financial decisions. The trading page is a simulation with practice money.",
+        "Prime AI can be wrong. Don't rely on it for medical, legal or financial decisions.",
         "Music, videos and sports information come from other companies, and their own terms apply.",
       ] },
       { title: "Leaving PIXEL", text: ["You can stop using PIXEL or delete your account at any time in Settings, or from the Delete your account page."] },
@@ -87,14 +87,14 @@ export const legalPages = {
         "Supabase: accounts, database and older media files.",
         "Cloudflare: photos, videos and voice notes, and connecting calls.",
         "Open Relay (Metered): passing calls through when two phones can't connect directly.",
-        "Google: Google sign-in, push notifications on Android and in Chrome, and YouTube playback.",
-        "Lovable's AI gateway: what you type to Prime AI, photos you choose to enhance, and automatic safety checks on posts.",
-        "Deezer and TheSportsDB: music search and sports information.",
+        "Google: Google sign-in, push notifications on Android and in Chrome, and YouTube playback and song lookup.",
+        "Google Gemini and Groq: automatic safety checks on the photo and words of a post before it is published, and what you type or send to Prime AI. If both are busy, Prime AI may use Pollinations.",
+        "Spotify, GIPHY and TheSportsDB: music search, GIF search and sports information.",
         "Paystack: payments for paid features. We don't see your full card number.",
         "GitHub: hosting the website and the Android download.",
       ], text: ["Some of these companies store data outside your country, including outside Kenya."] },
       { title: "How long we keep it", text: [
-        "We keep your data while you have an account. Deleting a post, message or story removes it from PIXEL. Deleting your account removes what the Delete your account page lists.",
+        "We keep your data while you have an account. Deleting a post, message or story removes it from PIXEL, and deleting a post, story or listing deletes its photo or video too, unless someone has reported it and we still need to review it. Deleting your account removes what the Delete your account page lists.",
         "We keep reports, suspensions and moderation records after an account is deleted, so that people can't avoid a suspension by starting again. When a moderator removes something, its photo or video is deleted too. If it may show harm to a child, we take it offline and keep a locked copy as evidence. Backups are replaced over time.",
       ] },
       { title: "Your choices and rights", text: [

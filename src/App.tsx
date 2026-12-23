@@ -34,7 +34,6 @@ const Appearance = lazy(() => import("./pages/Appearance"));
 const PrivacySecurity = lazy(() => import("./pages/PrivacySecurity"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const Trading = lazy(() => import("./pages/Trading"));
 const Sports = lazy(() => import("./pages/Sports"));
 const Camera = lazy(() => import("./pages/Camera"));
 const About = lazy(() => import("./pages/About"));
@@ -124,7 +123,6 @@ const App = () => (
               <Route path="/settings/appearance" element={<Appearance />} />
               <Route path="/settings/privacy" element={<PrivacySecurity />} />
               <Route path="/music" element={<MusicHub />} />
-              <Route path="/trading" element={<Trading />} />
               <Route path="/sports" element={<Sports />} />
               <Route path="/camera" element={<Camera />} />
               <Route path="/people" element={<People />} />

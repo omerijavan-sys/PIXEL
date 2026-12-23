@@ -1,3 +1,5 @@
+import { findYoutubeId } from "@/lib/music";
+import { toast } from "sonner";
 import { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from "react";
 
 export interface Track {
@@ -6,7 +8,7 @@ export interface Track {
   artist: string;
   albumArt: string;
   platform: "youtube" | "deezer" | "spotify" | "apple";
-  previewUrl: string; // YouTube video ID for youtube platform
+  previewUrl: string; // YouTube video ID for the youtube platform; Spotify songs are looked up when played
   embedUrl?: string;
 }
 
@@ -114,15 +116,10 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     return () => clearInterval(timerRef.current);
   }, [isPlaying]);
 
-  const playNextFromQueue = useCallback(() => {
-    const track = pendingTrackRef.current || currentTrack;
-    if (!track || queue.length === 0) return;
-    const idx = queue.findIndex(t => t.id === track.id);
-    if (idx >= 0 && idx < queue.length - 1) {
-      const next = queue[idx + 1];
-      handleSetTrack(next);
-    }
-  }, [queue]);
+  // Kept in refs because the player is made once and would otherwise remember the first queue.
+  const queueRef = useRef<Track[]>([]);
+  queueRef.current = queue;
+  const playNextRef = useRef<() => void>(() => {});
 
   const initPlayer = useCallback(async (videoId: string) => {
     await loadYTApi();
@@ -172,16 +169,16 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
           } else if (e.data === YT.PlayerState.ENDED) {
             setIsPlaying(false);
             setProgress(0);
-            playNextFromQueue();
+            playNextRef.current();
           }
         },
         onError: () => {
           setIsPlaying(false);
-          playNextFromQueue();
+          playNextRef.current();
         },
       },
     });
-  }, [playNextFromQueue]);
+  }, []);
 
   const handleSetTrack = useCallback((track: Track | null) => {
     if (!track) {
@@ -201,7 +198,16 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     setProgress(0);
 
     if (track.platform === "youtube") {
-      initPlayer(track.previewUrl);
+      void initPlayer(track.previewUrl);
+    } else if (track.platform === "spotify") {
+      try { ytPlayerRef.current?.pauseVideo(); } catch { /* nothing was playing */ }
+      setIsPlaying(false);
+      setDuration(0);
+      void findYoutubeId({ title: track.title, artist: track.artist }).then((id) => {
+        if (pendingTrackRef.current !== track) return; // another song was chosen meanwhile
+        if (id) void initPlayer(id);
+        else toast.error(`Couldn't find "${track.title}" to play. Try another song.`);
+      });
     }
   }, [initPlayer]);
 
@@ -221,12 +227,11 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   }, [currentTrack, isPlaying]);
 
   const playNext = useCallback(() => {
-    if (!currentTrack || queue.length === 0) return;
-    const idx = queue.findIndex(t => t.id === currentTrack.id);
-    if (idx >= 0 && idx < queue.length - 1) {
-      handleSetTrack(queue[idx + 1]);
-    }
-  }, [currentTrack, queue, handleSetTrack]);
+    const songs = queueRef.current;
+    const idx = songs.findIndex((t) => t.id === pendingTrackRef.current?.id);
+    if (idx >= 0 && idx < songs.length - 1) handleSetTrack(songs[idx + 1]);
+  }, [handleSetTrack]);
+  playNextRef.current = playNext;
 
   const seekTo = useCallback((seconds: number) => {
     const p = ytPlayerRef.current;

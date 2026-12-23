@@ -1,6 +1,7 @@
+import { db } from "@/lib/db";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { useState, useRef, useEffect } from "react";
-import { appUrl } from "@/lib/app-url";
+import { shareUrl } from "@/lib/app-url";
 import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -54,7 +55,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   const handleShare = async () => {
-    const url = appUrl("/reels");
+    const url = shareUrl(`/reels/${reel.id}`);
     try {
       if (navigator.share) {
         await navigator.share({ title: `Reel by ${reel.profiles.username}`, text: reel.caption ?? undefined, url });
@@ -106,6 +107,19 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
       }
     }
   }, [isActive]);
+
+  // Count a view once the reel has been on screen for a moment, not while scrolling past.
+  const [views, setViews] = useState(reel.views ?? 0);
+  useEffect(() => {
+    if (!user || !isActive) return;
+    const timer = setTimeout(() => {
+      void db.rpc("record_reel_view", { _reel_id: reel.id }).then(({ data, error }) => {
+        if (error) console.error("[reels] Could not record view", error);
+        else if (typeof data === "number") setViews(data);
+      });
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [user, isActive, reel.id]);
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -240,7 +254,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
             {!expanded && reel.caption.length > 80 && <span className="font-semibold"> See more</span>}
           </button>
         )}
-        <p className="mt-1.5 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {reel.views?.toLocaleString() ?? 0} views</p>
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {views.toLocaleString()} {views === 1 ? "view" : "views"}</p>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 h-0.5 bg-white/30">

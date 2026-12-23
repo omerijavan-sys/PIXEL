@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -9,21 +9,21 @@ import { listenForTaps } from "@/lib/push";
 
 export const RealtimeNotifications = () => {
   const { user } = useAuth();
+  const userId = user?.id;
+  const navigate = useNavigate();
+  // navigate changes with every page; a ref keeps the listeners below from reconnecting, which could miss a call.
+  const navigateRef = useRef(navigate);
+  useEffect(() => { navigateRef.current = navigate; }, [navigate]);
   const [incomingCall, setIncomingCall] = useState<{
+    sessionId: string;
     callerId: string;
     type: string;
     callerName: string;
     callerAvatar: string | null;
   } | null>(null);
 
-  // We need to attempt navigation but can't use useNavigate outside Router
-  // So we use window.location as fallback
-  const navigateToMessages = () => {
-    window.location.assign("/messages");
-  };
-
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     listenForTaps();
 
     // Listen for incoming calls
@@ -35,7 +35,7 @@ export const RealtimeNotifications = () => {
           event: "INSERT",
           schema: "pixel",
           table: "call_sessions",
-          filter: `receiver_id=eq.${user.id}`,
+          filter: `receiver_id=eq.${userId}`,
         },
         async (payload) => {
           const call = payload.new as any;
@@ -48,6 +48,7 @@ export const RealtimeNotifications = () => {
               .single();
 
             setIncomingCall({
+              sessionId: call.id,
               callerId: call.caller_id,
               type: call.call_type,
               callerName: caller?.full_name || caller?.username || "Unknown",
@@ -55,8 +56,17 @@ export const RealtimeNotifications = () => {
             });
 
             // Auto-dismiss after 30s
-            setTimeout(() => setIncomingCall(null), 30000);
+            setTimeout(() => setIncomingCall((current) => (current?.sessionId === call.id ? null : current)), 30000);
           }
+        }
+      )
+      // The caller hung up, or the call was picked up or declined on another device.
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "pixel", table: "call_sessions", filter: `receiver_id=eq.${userId}` },
+        (payload) => {
+          const call = payload.new as { id: string; status: string };
+          if (call.status !== "ringing") setIncomingCall((current) => (current?.sessionId === call.id ? null : current));
         }
       )
       .subscribe();
@@ -70,7 +80,7 @@ export const RealtimeNotifications = () => {
           event: "INSERT",
           schema: "pixel",
           table: "messages",
-          filter: `receiver_id=eq.${user.id}`,
+          filter: `receiver_id=eq.${userId}`,
         },
         async (payload) => {
           const msg = payload.new as any;
@@ -85,7 +95,7 @@ export const RealtimeNotifications = () => {
             icon: <MessageCircle className="h-5 w-5 text-primary" />,
             action: {
               label: "Reply",
-              onClick: () => window.location.assign("/messages"),
+              onClick: () => navigateRef.current(`/messages?with=${msg.sender_id}`),
             },
           });
         }
@@ -96,15 +106,15 @@ export const RealtimeNotifications = () => {
       supabase.removeChannel(callChannel);
       supabase.removeChannel(msgChannel);
     };
-  }, [user]);
+  }, [userId]);
 
-  const handleAccept = () => {
+  const answer = async (status: "active" | "rejected") => {
+    if (!incomingCall) return;
+    const { sessionId, callerId, type } = incomingCall;
     setIncomingCall(null);
-    navigateToMessages();
-  };
-
-  const handleDecline = () => {
-    setIncomingCall(null);
+    if (status === "active") navigate(`/messages?with=${callerId}&answer=${type}`);
+    const { error } = await supabase.from("call_sessions").update({ status }).eq("id", sessionId).eq("status", "ringing");
+    if (error) console.error("[calls] Could not update call", error);
   };
 
   return (
@@ -114,8 +124,8 @@ export const RealtimeNotifications = () => {
           callerName={incomingCall.callerName}
           callerAvatar={incomingCall.callerAvatar}
           callType={incomingCall.type}
-          onAccept={handleAccept}
-          onDecline={handleDecline}
+          onAccept={() => void answer("active")}
+          onDecline={() => void answer("rejected")}
         />
       )}
     </>

@@ -53,6 +53,7 @@ const Birthdays = lazy(() => import("@/pages/Birthdays"));
 const Watch = lazy(() => import("@/pages/Watch"));
 const Albums = lazy(() => import("@/pages/Albums"));
 const Hashtag = lazy(() => import("@/pages/Hashtag"));
+const PostDetail = lazy(() => import("@/pages/PostDetail"));
 const UserLookup = lazy(() => import("@/pages/UserLookup"));
 
 // After the first screen is up, quietly fetch the main tabs so switching to them is instant.
@@ -88,10 +89,10 @@ const App = () => (
       <MusicPlayerProvider>
         <LiquidBackground />
         <Sonner />
-        <RealtimeNotifications />
         <UniversalMusicPlayer />
         <BrowserRouter basename={routerBasename}>
           <RouteMetadata />
+          <RealtimeNotifications />
           <PreloadMainTabs />
           <Suspense fallback={<PageLoader />}>
             <Routes>
@@ -107,6 +108,8 @@ const App = () => (
               <Route path="/create" element={<Create />} />
               <Route path="/explore" element={<Explore />} />
               <Route path="/reels" element={<Reels />} />
+              <Route path="/post/:postId" element={<PostDetail />} />
+              <Route path="/reels/:reelId" element={<Reels />} />
               <Route path="/reels/dashboard" element={<ReelsDashboard />} />
               <Route path="/messages" element={<Messages />} />
               <Route path="/notifications" element={<Notifications />} />
@@ -128,6 +131,7 @@ const App = () => (
               <Route path="/live" element={<Live />} />
               <Route path="/saved" element={<SavedPosts />} />
               <Route path="/events" element={<Events />} />
+              <Route path="/events/:eventId" element={<Events />} />
               <Route path="/pages" element={<PagesBiz />} />
               <Route path="/pages/:pageId" element={<PagesBiz />} />
               <Route path="/marketplace" element={<Marketplace />} />

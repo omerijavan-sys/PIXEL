@@ -11,7 +11,17 @@ import { Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp
 import { Link } from "react-router-dom";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 
-const TAGS = ["Trending", "Music", "Sports", "Travel", "Food", "Art", "Tech", "Fashion"];
+/** Words that put a post under each topic, matched whole, with or without a # in front. */
+const TOPICS: Record<string, string> = {
+  Music: "music|songs?|singing|singer|album|concert|playlist|dj|afrobeats?|amapiano|gengetone",
+  Sports: "sports?|football|soccer|basketball|rugby|athletics|match|goal|gym|fitness|running",
+  Travel: "travel|trip|vacation|holiday|safari|beach|adventure|tour|tourism|wanderlust",
+  Food: "food|foodie|recipe|cooking|dinner|lunch|breakfast|restaurant|delicious|baking",
+  Art: "art|artist|artwork|drawing|painting|sketch|design|illustration|photography",
+  Tech: "tech|technology|coding|programming|software|gadgets?|ai|startup|computer|developer",
+  Fashion: "fashion|style|outfit|ootd|clothes|dress|shoes|sneakers|makeup|beauty",
+};
+const TAGS = ["Trending", ...Object.keys(TOPICS)];
 
 const Explore = () => {
   const [posts, setPosts] = useState<any[]>([]);
@@ -22,8 +32,15 @@ const Explore = () => {
   const [activeTag, setActiveTag] = useState("Trending");
 
   useEffect(() => {
-    fetchPosts();
-  }, []);
+    let current = true;
+    setLoading(true);
+    void fetchPosts(activeTag).then((next) => {
+      if (!current) return;
+      setPosts(next);
+      setLoading(false);
+    });
+    return () => { current = false; };
+  }, [activeTag]);
 
   useEffect(() => {
     if (searchQuery.trim() && searchMode === "people") {
@@ -31,19 +48,20 @@ const Explore = () => {
     }
   }, [searchQuery, searchMode]);
 
-  const fetchPosts = async () => {
+  const fetchPosts = async (tag: string): Promise<any[]> => {
     try {
-      const { data, error } = await supabase
+      let request = supabase
         .from("posts")
-        .select("id, image_url, video_url, media_type, caption, user_id, profiles:user_id(username, avatar_url)")
-        .order("created_at", { ascending: false })
-        .limit(48);
+        .select("id, image_url, video_url, media_type, caption, user_id, profiles:user_id(username, avatar_url), likes(count)");
+      if (TOPICS[tag]) request = request.filter("caption", "imatch", `\\m(${TOPICS[tag]})\\M`);
+      const { data, error } = await request.order("created_at", { ascending: false }).limit(48);
       if (error) throw error;
-      setPosts(data || []);
-    } catch {
-      console.error("Error fetching posts");
-    } finally {
-      setLoading(false);
+      const reactions = (post: { likes: { count: number }[] }) => post.likes[0]?.count ?? 0;
+      // Trending: the recent posts with the most reactions first. Topics stay newest first.
+      return tag === "Trending" ? [...(data ?? [])].sort((a, b) => reactions(b) - reactions(a)) : data ?? [];
+    } catch (error) {
+      console.error("[explore] Could not load posts", error);
+      return [];
     }
   };
 
@@ -171,15 +189,17 @@ const Explore = () => {
             ) : (
               <div className="grid grid-cols-3 auto-rows-[110px] sm:auto-rows-[140px] gap-1.5">
                 {filteredPosts.map((post, i) => (
-                  <Card
-                    key={post.id}
-                    className={`${tileClass(i)} overflow-hidden cursor-pointer group relative border-none`}
-                  >
+                  <Link key={post.id} to={`/post/${post.id}`} aria-label={`Open post by ${post.profiles?.username ?? "user"}`} className={tileClass(i)}>
+                  <Card className="h-full w-full overflow-hidden group relative border-none">
                     {post.media_type === "video" && post.video_url ? (
                       <>
-                        <ProtectedVideo src={post.video_url} className="w-full h-full object-cover" muted />
+                        <ProtectedVideo src={post.video_url} bucket="posts" className="w-full h-full object-cover" muted />
                         <Video className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />
                       </>
+                    ) : !post.image_url ? (
+                      <span className="flex h-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
+                        <span className="line-clamp-4">{post.caption || "Post"}</span>
+                      </span>
                     ) : (
                       <ProtectedImage
                         src={post.image_url}
@@ -195,6 +215,7 @@ const Explore = () => {
                       </p>
                     </div>
                   </Card>
+                  </Link>
                 ))}
               </div>
             )}

@@ -1,5 +1,6 @@
 // Pure helpers for pixel-push: request validation and push text. Kept free of
 // Deno and network APIs so they can be unit-tested with Bun.
+import { notificationUrl } from "./notification-url.ts";
 
 export type PushRequest =
   | { action: "notification"; notificationId: string }
@@ -15,6 +16,7 @@ export type NotificationRow = {
   body: string | null;
   post_id?: string | null;
   reel_id?: string | null;
+  event_id?: string | null;
 };
 
 export type PushMessage = { title: string; body: string; url: string; tag: string };
@@ -55,41 +57,44 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
   const actor = clip(actorName || "Someone", 40);
   const text = clip(n.body ?? "", 140);
   const withText = (lead: string, sep = ": ") => (text ? `${lead}${sep}${text}` : lead);
+  const url = notificationUrl(n) ?? "/notifications";
   switch (n.type) {
     case "message":
-      return { title: actor, body: text || "Sent you a message", url: "/messages", tag: `dm-${n.from_user_id ?? n.id}` };
+      return { title: actor, body: text || "Sent you a message", url, tag: `dm-${n.from_user_id ?? n.id}` };
     case "mention":
-      return { title: "PIXEL", body: withText(`${actor} mentioned you`), url: "/notifications", tag: `mention-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} mentioned you`), url, tag: `mention-${n.id}` };
     case "story_reply":
-      return { title: "PIXEL", body: withText(`${actor} replied to your story`), url: "/notifications", tag: `story-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} replied to your story`), url, tag: `story-${n.id}` };
     case "story_reaction":
-      return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url: "/notifications", tag: `story-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url, tag: `story-${n.id}` };
     // Likes and comments are written by database triggers with the person's name
     // already in the title ("Amina commented on your post"); the body is the text.
     case "like":
-      return { title: "PIXEL", body: withStored(n, text, true), url: "/profile", tag: `like-${n.post_id ?? n.id}` };
+      return { title: "PIXEL", body: withStored(n, text, true), url, tag: `like-${n.post_id ?? n.id}` };
     case "comment":
     case "comment_reply":
-      return { title: "PIXEL", body: withStored(n, text), url: "/profile", tag: `comment-${n.id}` };
+      return { title: "PIXEL", body: withStored(n, text), url, tag: `comment-${n.id}` };
     case "reel_like":
-      return { title: "PIXEL", body: withStored(n, text, true), url: "/reels", tag: `reel-like-${n.reel_id ?? n.id}` };
+      return { title: "PIXEL", body: withStored(n, text, true), url, tag: `reel-like-${n.reel_id ?? n.id}` };
     case "reel_comment":
     case "reel_comment_reply":
-      return { title: "PIXEL", body: withStored(n, text), url: "/reels", tag: `comment-${n.id}` };
+      return { title: "PIXEL", body: withStored(n, text), url, tag: `comment-${n.id}` };
     // Follows and friend requests: the title already says who and what.
     case "follow":
     case "follow_accept":
     case "friend_accept":
-      return { title: "PIXEL", body: withStored(n, ""), url: n.from_user_id ? `/profile/${n.from_user_id}` : "/notifications", tag: `${n.type}-${n.from_user_id ?? n.id}` };
+      return { title: "PIXEL", body: withStored(n, ""), url, tag: `${n.type}-${n.from_user_id ?? n.id}` };
     case "follow_request":
-      return { title: "PIXEL", body: withStored(n, ""), url: "/settings/privacy", tag: `follow_request-${n.from_user_id ?? n.id}` };
+      return { title: "PIXEL", body: withStored(n, ""), url, tag: `follow_request-${n.from_user_id ?? n.id}` };
     case "friend_request":
-      return { title: "PIXEL", body: withStored(n, ""), url: "/friends", tag: `friend_request-${n.from_user_id ?? n.id}` };
+      return { title: "PIXEL", body: withStored(n, ""), url, tag: `friend_request-${n.from_user_id ?? n.id}` };
+    case "event_invite":
+      return { title: "PIXEL", body: withStored(n, text, true), url, tag: `event-${n.event_id ?? n.id}` };
     default:
       return {
         title: clip(n.title || "PIXEL", 80),
         body: text || (n.from_user_id ? `From ${actor}` : "You have a new notification"),
-        url: "/notifications",
+        url,
         tag: `n-${n.id}`,
       };
   }

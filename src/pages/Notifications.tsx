@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { PrimeAI } from "@/components/PrimeAI";
@@ -8,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Bell } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { notificationUrl } from "@/lib/notification-url";
 import { PushSettings } from "@/components/PushSettings";
 
 interface Notification {
@@ -19,6 +21,9 @@ interface Notification {
   body: string | null;
   read: boolean;
   created_at: string;
+  post_id?: string | null;
+  reel_id?: string | null;
+  event_id?: string | null;
 }
 
 const Notifications = () => {
@@ -66,8 +71,10 @@ const Notifications = () => {
           </Card>
         ) : (
           <div className="space-y-2">
-            {notifications.map((n) => (
-              <Card key={n.id} className={`${!n.read ? "border-primary/30 bg-primary/5" : ""}`}>
+            {notifications.map((n) => {
+              const to = notificationUrl(n);
+              const card = (
+              <Card className={`${!n.read ? "border-primary/30 bg-primary/5" : ""} ${to ? "transition-colors hover:bg-accent/30" : ""}`}>
                 <CardContent className="p-4 flex items-start gap-3">
                   <Avatar className="h-10 w-10">
                     <AvatarFallback><Bell className="h-4 w-4" /></AvatarFallback>
@@ -81,7 +88,11 @@ const Notifications = () => {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+              return to
+                ? <Link key={n.id} to={to} className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{card}</Link>
+                : <div key={n.id}>{card}</div>;
+            })}
           </div>
         )}
       </main>

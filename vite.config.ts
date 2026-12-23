@@ -28,7 +28,7 @@ function publicSeoHtml(basePath: string): Plugin {
       this.emitFile({ type: "asset", fileName: "about/index.html", source: renderPublicHtml(shell, "/about") });
       this.emitFile({ type: "asset", fileName: "app/index.html", source: renderPrivateHtml(shell) });
       for (const route of [
-        "auth", "home", "profile", "create", "explore", "reels", "reels/dashboard",
+        "auth", "home", "post", "profile", "create", "explore", "reels", "reels/dashboard",
         "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
         "music", "trading", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
         "events", "pages", "marketplace", "jobs", "fundraisers", "birthdays", "watch", "albums", "tag", "u",

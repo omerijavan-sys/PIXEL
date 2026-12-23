@@ -49,6 +49,7 @@ describe("public SEO boundaries", () => {
     expect(new RegExp(`^${app.src}$`).test("/profile/example-user")).toBe(true);
     expect(new RegExp(`^${app.src}$`).test("/groups/example-group")).toBe(true);
     expect(new RegExp(`^${app.src}$`).test("/friends")).toBe(true);
+    for (const path of ["/post/p1", "/reels/r1", "/events/e1"]) expect(new RegExp(`^${app.src}$`).test(path)).toBe(true);
     expect(new RegExp(`^${app.src}$`).test("/verification")).toBe(true);
     expect(config.routes.at(-1)).toMatchObject({ status: 404, dest: "/404.html" });
   });

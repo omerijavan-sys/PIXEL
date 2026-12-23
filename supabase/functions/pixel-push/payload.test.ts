@@ -37,9 +37,9 @@ describe("pixel-push secret check", () => {
 });
 
 describe("pixel-push message text", () => {
-  test("messages show the sender and text, and open the inbox", () => {
+  test("messages show the sender and text, and open the chat", () => {
     expect(buildPush(row({ type: "message", body: "See you at 6" }), "Amina")).toEqual({
-      title: "Amina", body: "See you at 6", url: "/messages", tag: "dm-u2",
+      title: "Amina", body: "See you at 6", url: "/messages?with=u2", tag: "dm-u2",
     });
   });
 
@@ -51,12 +51,12 @@ describe("pixel-push message text", () => {
 
   test("likes and comments use the stored title and link to the right page", () => {
     expect(buildPush(row({ type: "like", title: "Amina reacted ❤️ to your post", body: "Sunset", post_id: "p1" }), "Amina")).toEqual({
-      title: "PIXEL", body: 'Amina reacted ❤️ to your post: "Sunset"', url: "/profile", tag: "like-p1",
+      title: "PIXEL", body: 'Amina reacted ❤️ to your post: "Sunset"', url: "/post/p1", tag: "like-p1",
     });
     expect(buildPush(row({ type: "comment", title: "Ben commented on your post", body: "Wow!" }), "Ben").body)
       .toBe("Ben commented on your post: Wow!");
-    expect(buildPush(row({ type: "reel_comment_reply", title: "Ben replied to your comment", body: null }), "Ben")).toEqual({
-      title: "PIXEL", body: "Ben replied to your comment", url: "/reels", tag: `comment-${id}`,
+    expect(buildPush(row({ type: "reel_comment_reply", title: "Ben replied to your comment", body: null, reel_id: "r1" }), "Ben")).toEqual({
+      title: "PIXEL", body: "Ben replied to your comment", url: "/reels/r1", tag: `comment-${id}`,
     });
     expect(buildPush(row({ type: "reel_like", title: "Ben liked your reel", body: null, reel_id: "r1" }), "Ben").tag).toBe("reel-like-r1");
   });
@@ -70,9 +70,15 @@ describe("pixel-push message text", () => {
     expect(buildPush(row({ type: "friend_accept", title: "Ben accepted your friend request" }), "Ben").url).toBe("/profile/u2");
   });
 
+  test("event invites open the event", () => {
+    expect(buildPush(row({ type: "event_invite", title: "Ben invited you to an event", body: "Beach day", event_id: "e1" }), "Ben")).toEqual({
+      title: "PIXEL", body: 'Ben invited you to an event: "Beach day"', url: "/events/e1", tag: "event-e1",
+    });
+  });
+
   test("unknown types fall back to the stored title", () => {
-    expect(buildPush(row({ type: "event_invite", title: "You're invited" }), "Ben")).toEqual({
-      title: "You're invited", body: "From Ben", url: "/notifications", tag: `n-${id}`,
+    expect(buildPush(row({ type: "something_new", title: "Hello", from_user_id: null }), null)).toEqual({
+      title: "Hello", body: "You have a new notification", url: "/notifications", tag: `n-${id}`,
     });
   });
 

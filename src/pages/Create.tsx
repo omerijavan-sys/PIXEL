@@ -124,7 +124,10 @@ const Create = () => {
       if (Number.isNaN(ahead) || ahead < 5 * 60 * 1000) return toast.error("Pick a time at least 5 minutes from now");
       if (ahead > SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000) return toast.error(`You can schedule up to ${SCHEDULE_MAX_DAYS} days ahead`);
     }
+    // Chosen here so mention notifications can link to the post.
+    const postId = crypto.randomUUID();
     const extra = {
+      id: postId,
       feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null, music,
       ...(scheduledFor ? { created_at: scheduledFor.toISOString() } : {}),
     };
@@ -184,7 +187,7 @@ const Create = () => {
       if (mentioned.length) {
         const { data: people } = await db.from("profiles").select("id, username").in("username", mentioned);
         const rows = ((people ?? []) as { id: string }[]).filter((person) => person.id !== user.id)
-          .map((person) => ({ user_id: person.id, from_user_id: user.id, type: "mention", title: "You were mentioned", body: caption.substring(0, 100) }));
+          .map((person) => ({ user_id: person.id, from_user_id: user.id, type: "mention", post_id: postId, title: "You were mentioned", body: caption.substring(0, 100) }));
         if (rows.length) await db.from("notifications").insert(rows);
       }
       toast.success("Post created successfully!");

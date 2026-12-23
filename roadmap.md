@@ -20,3 +20,6 @@
 - [x] Apply `20261217150000_pixel_like_comment_notifications` to the live `pixel` schema, then redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 - [x] Notifications (and pushes) for follows, follow requests and friend requests, including acceptances (`20261217170000_pixel_follow_friend_notifications`)
 - [x] Apply `20261217170000_pixel_follow_friend_notifications` to the live `pixel` schema and redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
+
+- [x] Fix broken parts: two-factor sign-in, hiding Activity status, links to a single post/reel/event, tappable notifications, Explore topics, private event invites, reel views, declining calls, message tampering
+- [ ] Apply `20261223090000_pixel_fix_broken_parts` to the live `pixel` schema, then redeploy `pixel-push` (it reads the new `notifications.event_id`) — needs owner confirmation

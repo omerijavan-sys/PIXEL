@@ -165,7 +165,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
       {tab === "reels" && (reels.length ? (
         <div className="grid grid-cols-3 gap-1">
           {reels.map((r) => (
-            <Link key={r.id} to="/reels" className="relative aspect-[9/16] overflow-hidden rounded bg-muted">
+            <Link key={r.id} to={`/reels/${r.id}`} className="relative aspect-[9/16] overflow-hidden rounded bg-muted">
               <ProtectedVideo src={r.video_url} bucket="reels" className="h-full w-full object-cover" muted />
               <Play className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
             </Link>

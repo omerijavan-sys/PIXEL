@@ -1,16 +1,18 @@
 import { db } from "@/lib/db";
 import { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ReelCard, type ReelCardReel } from "@/components/ReelCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, ArrowLeft, Camera, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
 
 const Reels = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const { reelId } = useParams();
   const [reels, setReels] = useState<ReelCardReel[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -19,12 +21,12 @@ const Reels = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) navigate("/auth");
-  }, [user, authLoading, navigate]);
+    if (!authLoading && !user) navigate(reelId ? `/auth?next=${encodeURIComponent(`/reels/${reelId}`)}` : "/auth");
+  }, [user, authLoading, navigate, reelId]);
 
   useEffect(() => {
     if (user) fetchReels();
-  }, [user]);
+  }, [user, reelId]);
 
   useEffect(() => {
     if (!user) return;
@@ -36,18 +38,19 @@ const Reels = () => {
   useEffect(() => {
     setCurrentIndex(0);
     containerRef.current?.scrollTo({ top: 0 });
-  }, [tab]);
+  }, [tab, reelId]);
 
   const fetchReels = async () => {
     try {
-      const { data, error } = await db
-        .from("reels")
-        .select(
-          "id, video_url, caption, music, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)"
-        )
-        .order("created_at", { ascending: false })
-        .limit(30);
+      const columns = "id, video_url, caption, music, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)";
+      const [{ data: latest, error }, linked] = await Promise.all([
+        db.from("reels").select(columns).order("created_at", { ascending: false }).limit(30),
+        reelId ? db.from("reels").select(columns).eq("id", reelId).maybeSingle() : null,
+      ]);
       if (error) throw error;
+      if (reelId && !linked?.data) toast.info("That reel isn't available.");
+      // A shared reel plays first, followed by the latest ones.
+      const data = linked?.data ? [linked.data, ...(latest ?? []).filter((r) => r.id !== reelId)] : latest;
       setReels(
         ((data ?? []) as Array<Record<string, any> & { reel_likes: { count: number }[]; reel_comments: { count: number }[] }>).map(({ reel_likes, reel_comments, ...reel }) => ({
           ...reel,

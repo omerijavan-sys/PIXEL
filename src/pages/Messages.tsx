@@ -183,7 +183,8 @@ const Messages = () => {
   const navigate = useNavigate();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [messageText, setMessageText] = useState("");
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeCall, setActiveCall] = useState<{ type: "audio" | "video"; isCaller: boolean; sessionId?: string } | null>(null);
   const [peerTyping, setPeerTyping] = useState(false);
   const typingChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSent = useRef(0);
@@ -191,8 +192,14 @@ const Messages = () => {
   // Open a chat straight from a link such as /messages?with=<user id>
   useEffect(() => {
     const target = searchParams.get("with");
-    if (target) setSelectedChat(target);
-  }, [searchParams]);
+    if (target) { setSelectedChat(target); setShowGroups(false); }
+    // Picked up from the incoming-call screen, which can appear on any page.
+    const answer = searchParams.get("answer");
+    if (target && (answer === "audio" || answer === "video")) {
+      setActiveCall({ type: answer, isCaller: false });
+      setSearchParams({ with: target }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Typing indicator over a broadcast channel shared by the two people in this chat.
   useEffect(() => {
@@ -226,12 +233,10 @@ const Messages = () => {
   const recordStartRef = useRef<number>(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [activeCall, setActiveCall] = useState<{ type: "audio" | "video"; isCaller: boolean } | null>(null);
   const [chatBg, setChatBg] = useState("");
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGroups, setShowGroups] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
-  const [incomingCall, setIncomingCall] = useState<{ callerId: string; type: string } | null>(null);
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
@@ -298,8 +303,20 @@ const Messages = () => {
     void fetchLastMessages().catch((error: unknown) => console.error("[messages] Could not load conversations", error));
   }, [user, profiles]);
 
+  const { data: showActivity } = useQuery({
+    queryKey: ["show-activity", user?.id],
+    enabled: !!user,
+    gcTime: 0, // always re-read, it may have just been changed in Settings
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("show_activity").eq("id", user!.id).single();
+      if (error) throw error;
+      return data.show_activity;
+    },
+  });
+
+  // Only people with Activity status on join this channel, so turning it off hides you (and others from you).
   useEffect(() => {
-    if (!user) return;
+    if (!user || !showActivity) return;
     const channel = supabase.channel("pixel-message-presence", { config: { presence: { key: user.id } } });
     const syncOnlineUsers = () => {
       const ids = new Set(Object.keys(channel.presenceState()));
@@ -315,25 +332,34 @@ const Messages = () => {
           void channel.track({ user_id: user.id, online_at: new Date().toISOString() });
         }
       });
-    return () => { void supabase.removeChannel(channel); };
-  }, [user]);
+    return () => { setOnlineIds(new Set()); void supabase.removeChannel(channel); };
+  }, [user, showActivity]);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
+  // While our call rings, watch for the other person declining it.
+  const currentCallId = useRef<string | null>(null);
+  const [placedCallId, setPlacedCallId] = useState<string | null>(null);
+  const ringingCallId = activeCall && placedCallId === activeCall.sessionId ? placedCallId : null;
   useEffect(() => {
-    if (!user) return;
+    if (!ringingCallId) return;
+    let handled = false;
+    const onStatus = (status?: string) => {
+      if (status !== "rejected" || handled) return;
+      handled = true;
+      setActiveCall((call) => (call?.sessionId === ringingCallId ? null : call));
+      toast({ title: "Call declined" });
+    };
     const channel = supabase
-      .channel("call-incoming-" + user.id)
-      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "call_sessions", filter: `receiver_id=eq.${user.id}` }, (payload) => {
-        const session = payload.new as any;
-        if (session.status === "ringing") {
-          setIncomingCall({ callerId: session.caller_id, type: session.call_type });
-          setTimeout(() => setIncomingCall(null), 30000);
-        }
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [user]);
+      .channel(`call-status-${ringingCallId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "call_sessions", filter: `id=eq.${ringingCallId}` },
+        (payload) => onStatus((payload.new as { status?: string }).status))
+      .subscribe((state) => {
+        // They may have declined before this subscription was ready.
+        if (state === "SUBSCRIBED") void supabase.from("call_sessions").select("status").eq("id", ringingCallId).maybeSingle().then(({ data }) => onStatus(data?.status));
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [ringingCallId]);
 
   useEffect(() => {
     if (!user) return;
@@ -548,21 +574,35 @@ const Messages = () => {
 
   const startCall = async (type: "audio" | "video") => {
     if (!selectedChat || !user) return;
-    setActiveCall({ type, isCaller: true });
-    await supabase.from("call_sessions").insert({ caller_id: user.id, receiver_id: selectedChat, call_type: type, status: "ringing" });
+    const sessionId = crypto.randomUUID();
+    currentCallId.current = sessionId;
+    setActiveCall({ type, isCaller: true, sessionId });
+    const { error } = await supabase.from("call_sessions").insert({ id: sessionId, caller_id: user.id, receiver_id: selectedChat, call_type: type, status: "ringing" });
+    if (error) {
+      console.error("[messages] Could not start call", error);
+      setActiveCall(null);
+      toast({ title: "Call failed", description: "Could not start the call. Try again.", variant: "destructive" });
+      return;
+    }
+    // Hung up before the call was even saved: tell the other phone to stop ringing.
+    if (currentCallId.current !== sessionId) return markCallEnded(sessionId);
+    setPlacedCallId(sessionId);
   };
 
-  const answerCall = () => {
-    if (!incomingCall) return;
-    setActiveCall({ type: incomingCall.type as "audio" | "video", isCaller: false });
-    setSelectedChat(incomingCall.callerId);
-    setIncomingCall(null);
+  /** Also stops the other person's phone ringing if they hadn't picked up yet. */
+  const markCallEnded = async (sessionId: string) => {
+    const { error } = await supabase.from("call_sessions").update({ status: "ended", ended_at: new Date().toISOString() })
+      .eq("id", sessionId).in("status", ["ringing", "active"]);
+    if (error) console.error("[messages] Could not end call", error);
   };
 
-  const declineCall = () => setIncomingCall(null);
+  const endCall = () => {
+    currentCallId.current = null;
+    if (activeCall?.sessionId) void markCallEnded(activeCall.sessionId);
+    setActiveCall(null);
+  };
 
   const selectedProfile = profiles?.find((p) => p.id === selectedChat);
-  const incomingCallerProfile = profiles?.find((p) => p.id === incomingCall?.callerId);
 
   if (showGroups) {
     return (
@@ -875,28 +915,8 @@ const Messages = () => {
 
       {!selectedChat && <BottomNav />}
 
-      {incomingCall && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center">
-          <div className="text-center text-white">
-            <Avatar className="w-24 h-24 mx-auto mb-4">
-              <AvatarImage src={incomingCallerProfile?.avatar_url || undefined} />
-              <AvatarFallback className="text-3xl">{incomingCallerProfile?.username?.[0]?.toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <p className="text-xl font-semibold">{incomingCallerProfile?.full_name || incomingCallerProfile?.username}</p>
-            <p className="text-muted-foreground capitalize mb-6">Incoming {incomingCall.type} call</p>
-            <div className="flex gap-6 justify-center">
-              <Button variant="destructive" size="icon" className="h-16 w-16 rounded-full" onClick={declineCall}>
-                <X className="h-8 w-8" />
-              </Button>
-              <Button className="h-16 w-16 rounded-full bg-[hsl(142_71%_45%)] hover:bg-[hsl(142_71%_38%)]" size="icon" onClick={answerCall}>
-                <Phone className="h-8 w-8" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
       {activeCall && user && selectedChat && (
-        <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={() => setActiveCall(null)} />
+        <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={endCall} />
       )}
     </div>
   );

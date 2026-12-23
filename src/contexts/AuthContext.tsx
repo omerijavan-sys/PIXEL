@@ -2,6 +2,8 @@ import { listenForNativeSignIn } from "@/lib/social-auth";
 import { createContext, useContext, useEffect, useState } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { TwoFactorChallenge } from "@/components/TwoFactorChallenge";
+import { needsTwoFactorCode } from "@/lib/two-factor";
 
 interface AuthContextType {
   user: User | null;
@@ -45,7 +47,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
-        if (session?.user) void ensureProfile(session.user.id);
+        if (session?.user && !needsTwoFactorCode(session)) void ensureProfile(session.user.id);
       }
     );
 
@@ -53,7 +55,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
-      if (session?.user) void ensureProfile(session.user.id);
+      if (session?.user && !needsTwoFactorCode(session)) void ensureProfile(session.user.id);
     });
 
     return () => subscription.unsubscribe();
@@ -61,7 +63,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{ user, session, loading }}>
-      {children}
+      {needsTwoFactorCode(session) ? <TwoFactorChallenge session={session!} /> : children}
     </AuthContext.Provider>
   );
 };

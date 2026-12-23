@@ -130,6 +130,11 @@ const PrivacySecurity = () => {
   const beginMfaSetup = async () => {
     setMfaLoading(true);
     try {
+      // A setup that was started but never finished would block a new one with the same name.
+      const { data: existing } = await supabase.auth.mfa.listFactors();
+      for (const factor of existing?.all ?? []) {
+        if (factor.factor_type === "totp" && factor.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
+      }
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         friendlyName: "PIXEL authenticator",
@@ -216,7 +221,7 @@ const PrivacySecurity = () => {
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 {settings.show_activity ? <Eye className="h-5 w-5 text-muted-foreground" /> : <EyeOff className="h-5 w-5 text-muted-foreground" />}
-                <div><p className="text-sm font-medium">Activity status</p><p className="text-xs text-muted-foreground">Allow followers to see when you’re active</p></div>
+                <div><p className="text-sm font-medium">Activity status</p><p className="text-xs text-muted-foreground">Show a green dot when you’re active. When off, you don’t see others’ either</p></div>
               </div>
               <Switch checked={settings.show_activity} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("show_activity", value)} />
             </div>

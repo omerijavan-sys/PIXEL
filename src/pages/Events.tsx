@@ -1,7 +1,9 @@
 import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
-import { appUrl } from "@/lib/app-url";
-import { CalendarDays, MapPin, Plus, Users } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { InviteFriends } from "@/components/InviteFriends";
+import { shareUrl } from "@/lib/app-url";
+import { ArrowLeft, Link2, MapPin, Plus, UserPlus, Users } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
@@ -18,6 +20,9 @@ interface Rsvp { event_id: string; user_id: string; status: string }
 
 export default function Events() {
   const { user } = useAuth();
+  const { eventId } = useParams();
+  const [loaded, setLoaded] = useState(false);
+  const [inviting, setInviting] = useState<EventRow | null>(null);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [rsvps, setRsvps] = useState<Rsvp[]>([]);
   const [tab, setTab] = useState<"upcoming" | "mine" | "past">("upcoming");
@@ -26,13 +31,18 @@ export default function Events() {
 
   const load = useCallback(async () => {
     const [{ data: e }, { data: r }] = await Promise.all([
-      db.from("events").select("*").order("starts_at", { ascending: true }).limit(100),
-      db.from("event_rsvps").select("event_id, user_id, status"),
+      eventId
+        ? db.from("events").select("*").eq("id", eventId)
+        : db.from("events").select("*").order("starts_at", { ascending: true }).limit(100),
+      eventId
+        ? db.from("event_rsvps").select("event_id, user_id, status").eq("event_id", eventId)
+        : db.from("event_rsvps").select("event_id, user_id, status"),
     ]);
     setEvents((e ?? []) as EventRow[]);
     setRsvps((r ?? []) as Rsvp[]);
-  }, []);
-  useEffect(() => { void load(); }, [load]);
+    setLoaded(true);
+  }, [eventId]);
+  useEffect(() => { setLoaded(false); void load(); }, [load, user?.id]);
 
   const create = async () => {
     if (!user) return toast.info("Sign in to create events");
@@ -44,12 +54,15 @@ export default function Events() {
     toast.success("Event created"); void load();
   };
 
-  const respond = async (eventId: string, status: string) => {
+  const respond = async (event: EventRow, status: string) => {
     if (!user) return toast.info("Sign in to respond");
-    const mine = rsvps.find((r) => r.event_id === eventId && r.user_id === user.id);
-    const { error } = mine?.status === status
-      ? await db.from("event_rsvps").delete().eq("event_id", eventId).eq("user_id", user.id)
-      : await db.from("event_rsvps").upsert({ event_id: eventId, user_id: user.id, status });
+    const mine = rsvps.find((r) => r.event_id === event.id && r.user_id === user.id);
+    const undo = mine?.status === status;
+    // On a private event the row is the invitation, so removing it would lock the guest out.
+    const keepInvite = event.privacy === "private" && event.host_id !== user.id;
+    const { error } = undo && !keepInvite
+      ? await db.from("event_rsvps").delete().eq("event_id", event.id).eq("user_id", user.id)
+      : await db.from("event_rsvps").upsert({ event_id: event.id, user_id: user.id, status: undo ? "declined" : status });
     if (error) return toast.error(errMessage(error));
     void load();
   };
@@ -62,6 +75,7 @@ export default function Events() {
 
   const now = Date.now();
   const shown = events.filter((e) => {
+    if (eventId) return true;
     const upcoming = new Date(e.ends_at ?? e.starts_at).getTime() >= now - 6 * 3600_000;
     if (tab === "past") return !upcoming;
     if (tab === "mine") return e.host_id === user?.id || rsvps.some((r) => r.event_id === e.id && r.user_id === user?.id && r.status !== "declined");
@@ -69,44 +83,55 @@ export default function Events() {
   });
 
   return (
-    <PageLayout title="Events" subtitle="Find things to do and invite your friends"
+    <PageLayout title={eventId ? "Event" : "Events"} subtitle={eventId ? undefined : "Find things to do and invite your friends"}
       action={<Button onClick={() => setOpen(true)} className="gap-1"><Plus className="h-4 w-4" /> Create</Button>}>
-      <div className="flex gap-2">
+      {eventId ? <Link to="/events" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />All events</Link> : <div className="flex gap-2">
         {(["upcoming", "mine", "past"] as const).map((t) => (
           <Button key={t} size="sm" variant={tab === t ? "default" : "secondary"} onClick={() => setTab(t)}>
             {t === "upcoming" ? "Upcoming" : t === "mine" ? "Your events" : "Past"}
           </Button>
         ))}
-      </div>
-      {shown.length === 0 && <Empty>No events here yet.</Empty>}
+      </div>}
+      {!loaded && <Empty>Loading…</Empty>}
+      {loaded && shown.length === 0 && <Empty>
+        {!eventId ? "No events here yet." : <>This event isn't available. It may have been deleted, or it's invite-only.
+          {!user && <> <Link to={`/auth?next=${encodeURIComponent(`/events/${eventId}`)}`} className="text-primary underline">Sign in</Link> to check.</>}</>}
+      </Empty>}
       {shown.map((e) => {
         const mine = rsvps.find((r) => r.event_id === e.id && r.user_id === user?.id)?.status;
         const going = rsvps.filter((r) => r.event_id === e.id && r.status === "going").length;
+        const invited = rsvps.filter((r) => r.event_id === e.id && r.status === "invited").length;
         const interested = rsvps.filter((r) => r.event_id === e.id && r.status === "interested").length;
         return (
           <Card key={e.id} className="space-y-2 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase text-fuchsia-300">{format(new Date(e.starts_at), "EEE, d MMM · h:mm a")}</p>
-                <h2 className="text-lg font-semibold">{e.title}</h2>
+                <h2 className="text-lg font-semibold"><Link to={`/events/${e.id}`} className="hover:underline">{e.title}</Link></h2>
               </div>
               <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs capitalize">{e.privacy}</span>
             </div>
             {e.location && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{e.location}</p>}
             {e.description && <p className="text-sm">{e.description}</p>}
-            <p className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />{going} going · {interested} interested</p>
+            <p className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />{going} going · {interested} interested{e.host_id === user?.id && invited > 0 && ` · ${invited} invited`}</p>
+            {mine === "invited" && <p className="text-sm font-medium text-fuchsia-300">You're invited. Are you going?</p>}
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant={mine === "going" ? "default" : "secondary"} onClick={() => void respond(e.id, "going")}>{mine === "going" ? "✓ Going" : "Going"}</Button>
-              <Button size="sm" variant={mine === "interested" ? "default" : "secondary"} onClick={() => void respond(e.id, "interested")}>{mine === "interested" ? "★ Interested" : "Interested"}</Button>
+              <Button size="sm" variant={mine === "going" ? "default" : "secondary"} onClick={() => void respond(e, "going")}>{mine === "going" ? "✓ Going" : "Going"}</Button>
+              <Button size="sm" variant={mine === "interested" ? "default" : "secondary"} onClick={() => void respond(e, "interested")}>{mine === "interested" ? "★ Interested" : "Interested"}</Button>
+              {mine === "invited" && <Button size="sm" variant="secondary" onClick={() => void respond(e, "declined")}>Can't go</Button>}
+              {e.host_id === user?.id && <Button size="sm" variant="secondary" onClick={() => setInviting(e)}><UserPlus className="mr-1 h-4 w-4" />Invite friends</Button>}
               <Button size="sm" variant="ghost" onClick={async () => {
-                const url = appUrl("/events");
-                try { await navigator.clipboard.writeText(`${e.title} — ${format(new Date(e.starts_at), "PPp")} ${url}`); toast.success("Invite link copied"); } catch { toast.info(url); }
-              }}><CalendarDays className="mr-1 h-4 w-4" />Invite</Button>
+                const url = shareUrl(`/events/${e.id}`);
+                try { await navigator.clipboard.writeText(`${e.title} — ${format(new Date(e.starts_at), "PPp")} ${url}`); toast.success(e.privacy === "private" ? "Link copied. Only people you invite can open it." : "Event link copied"); } catch { toast.info(url); }
+              }}><Link2 className="mr-1 h-4 w-4" />Copy link</Button>
               {e.host_id === user?.id && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(e.id)}>Delete</Button>}
             </div>
           </Card>
         );
       })}
+      {inviting && user && <InviteFriends eventId={inviting.id} title={inviting.title} hostId={user.id}
+        already={new Set(rsvps.filter((r) => r.event_id === inviting.id).map((r) => r.user_id))}
+        onClose={() => setInviting(null)} onInvited={() => void load()} />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Create event</DialogTitle></DialogHeader>

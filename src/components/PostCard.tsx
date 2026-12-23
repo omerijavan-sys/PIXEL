@@ -1,7 +1,7 @@
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { useState, useRef, useEffect } from "react";
-import { appUrl } from "@/lib/app-url";
+import { shareUrl } from "@/lib/app-url";
 import { CalendarClock, Send, Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -287,7 +287,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
   const handleShare = async () => {
     setShowMenu(false);
-    const url = appUrl(`/profile/${post.profiles.id}`);
+    const url = shareUrl(`/post/${post.id}`);
     try {
       if (navigator.share) {
         await navigator.share({ title: `Post by ${post.profiles.username}`, text: post.caption || "", url });
@@ -367,7 +367,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   };
 
   const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(appUrl(`/profile/${post.profiles.id}`));
+    await navigator.clipboard.writeText(shareUrl(`/post/${post.id}`));
     toast.success("Link copied!");
     setShowMenu(false);
   };

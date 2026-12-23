@@ -738,6 +738,7 @@ const Profile = () => {
                     <span className="line-clamp-5">{post.repost_of ? "🔁 Reposted" : post.poll_options ? "📊 " : ""}{post.caption}</span>
                   </div>
                 )}
+                <Link to={`/post/${post.id}`} aria-label="Open post" className="absolute inset-0" />
                 {post.is_pinned && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px]">📌 Pinned</span>}
                 {isOwnProfile && (
                   <button onClick={() => handleDeletePost(post.id)}

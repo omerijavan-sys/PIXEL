@@ -25,7 +25,7 @@
 - [x] Apply `20261223090000_pixel_fix_broken_parts` to the live `pixel` schema and redeploy `pixel-push` (applied and deployed 2026-12-23 with owner confirmation)
 - [x] Merge `claude/sharp-mayer-yvloyy` to `main` so the site and app get these fixes (merged and deployed 2026-12-23)
 - [x] Safety and legal: Terms, Privacy, Community Rules and Delete-account pages; age check; report anything; moderation with removal, suspension and appeals; data download; account deletion
-- [ ] Apply `20261223150000_pixel_safety` to the live `pixel` schema BEFORE merging, because the app's reporting needs it
+- [x] Apply `20261223150000_pixel_safety` to the live `pixel` schema (applied 2026-12-23 with owner confirmation)
 - [ ] Have the legal pages reviewed, and confirm the operator name and contact address
 - [ ] Let `pixel-media` delete a file when an admin removes the content; today the file stays reachable by its link
 - [ ] Hide `profiles.birthday` from people its owner didn't choose; today the table lets anyone read it

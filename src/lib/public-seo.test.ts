@@ -1,18 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { legalPaths } from "./legal";
 import { canonicalOrigin, publicPages, publicSchema } from "./public-seo";
 import { renderPrivateHtml, renderPublicHtml } from "./public-html";
 
 const html = readFileSync("index.html", "utf8");
 
 describe("public SEO boundaries", () => {
-  test("only the homepage and about page are indexable", () => {
-    expect(Object.keys(publicPages)).toEqual(["/", "/about"]);
+  test("only the homepage, about page and legal pages are indexable", () => {
+    expect(Object.keys(publicPages)).toEqual(["/", "/about", ...legalPaths]);
     const sitemap = readFileSync("public/sitemap.xml", "utf8");
     const robots = readFileSync("public/robots.txt", "utf8");
     expect([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1])).toEqual([
       "https://omerijavan-sys.github.io/PIXEL/",
       "https://omerijavan-sys.github.io/PIXEL/about",
+      ...legalPaths.map(path => `https://omerijavan-sys.github.io/PIXEL${path}`),
     ]);
     expect(sitemap.includes("<lastmod>")).toBe(false);
     expect(robots).toContain("Allow: /PIXEL/$");
@@ -29,6 +31,17 @@ describe("public SEO boundaries", () => {
     expect(about).toContain("Messages and voice notes");
     expect(about).toContain("Music discovery");
     expect(about).toContain('content="index, follow"');
+  });
+  test("legal pages are readable without the app, self-canonical and routed", () => {
+    const config = JSON.parse(readFileSync("vercel.json", "utf8"));
+    const robots = readFileSync("public/robots.txt", "utf8");
+    for (const path of legalPaths) {
+      const page = renderPublicHtml(html, path);
+      expect(page).toContain(`href="https://omerijavan-sys.github.io/PIXEL${path}"`);
+      expect(page).toContain("support@primegramx.co.ke");
+      expect(robots).toContain(`Allow: /PIXEL${path}$`);
+      expect(new RegExp(`^${config.routes[0].src}$`).test(path)).toBe(true);
+    }
   });
   test("private shell cannot inherit homepage indexing, canonical, or schema", () => {
     const app = renderPrivateHtml(html);

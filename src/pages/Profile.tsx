@@ -7,12 +7,13 @@ import { PrimeAI } from "@/components/PrimeAI";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { PhotoCropper } from "@/components/PhotoCropper";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Ban, Cake, Heart, Home, Link2, MapPin, Sparkles, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Ban, Flag, Cake, Heart, Home, Link2, MapPin, Sparkles, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { ProfileTabs } from "@/components/ProfileTabs";
@@ -620,6 +621,7 @@ const Profile = () => {
                 <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
                 <Button variant="outline" size="icon" aria-label="Share profile" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
+                <ReportButton type="profile" id={profile.id} ownerId={profile.id} className={buttonVariants({ variant: "outline", size: "icon" })}><Flag className="h-4 w-4" /></ReportButton>
               </>
             )}
           </div>

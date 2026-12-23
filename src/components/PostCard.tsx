@@ -16,7 +16,7 @@ import { useVideoOutro } from "@/components/VideoOutro";
 import { useGlobalMute } from "@/hooks/useGlobalMute";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ReportDialog } from "@/components/ReportDialog";
 import { Textarea } from "@/components/ui/textarea";
 import { RichText } from "@/components/RichText";
 import { PollBlock, RepostEmbed } from "@/components/PostExtras";
@@ -107,9 +107,6 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [savingPost, setSavingPost] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState("");
-  const [reportDetails, setReportDetails] = useState("");
-  const [reporting, setReporting] = useState(false);
   const queryClient = useQueryClient();
   const { data: savedPostIds = [] } = useQuery({
     queryKey: ["saved-post-ids", user?.id],
@@ -324,32 +321,6 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     toast.success(saved ? "Removed from saved" : "Post saved");
   };
 
-  const handleReport = async () => {
-    if (!user || isGuest) {
-      toast.info("Sign in to report posts");
-      return;
-    }
-    if (!reportReason || reporting) return;
-    setReporting(true);
-    const { error } = await supabase.from("content_reports").insert({
-      reporter_id: user.id,
-      target_user_id: post.profiles.id,
-      post_id: post.id,
-      reason: reportReason,
-      details: reportDetails.trim(),
-    });
-    setReporting(false);
-    if (error) {
-      console.error("[post-card] Could not submit report", error);
-      toast.error("Could not submit report.");
-      return;
-    }
-    setReportOpen(false);
-    setReportReason("");
-    setReportDetails("");
-    toast.success("Report submitted for review.");
-  };
-
   const handleBlock = async () => {
     if (!user || isGuest) {
       toast.info("Sign in to block accounts");
@@ -393,7 +364,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           </span>
         </Link>
         <div className="relative">
-          <Button variant="ghost" size="icon" onClick={() => setShowMenu(!showMenu)}>
+          <Button variant="ghost" size="icon" aria-label="Post options" onClick={() => setShowMenu(!showMenu)}>
             <MoreHorizontal className="h-5 w-5" />
           </Button>
           {showMenu && (
@@ -601,29 +572,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           <Button onClick={() => void handleEditSave()}>Save changes</Button>
         </DialogContent>
       </Dialog>
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Report this post</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <Select value={reportReason} onValueChange={setReportReason}>
-              <SelectTrigger aria-label="Report reason"><SelectValue placeholder="Choose a reason" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="spam">Spam</SelectItem>
-                <SelectItem value="harassment">Harassment or bullying</SelectItem>
-                <SelectItem value="hate">Hate speech</SelectItem>
-                <SelectItem value="nudity">Nudity or sexual content</SelectItem>
-                <SelectItem value="violence">Violence or dangerous content</SelectItem>
-                <SelectItem value="scam">Scam or fraud</SelectItem>
-                <SelectItem value="other">Something else</SelectItem>
-              </SelectContent>
-            </Select>
-            <Textarea value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={1000} placeholder="Optional details for the review team" />
-            <Button className="w-full" disabled={!reportReason || reporting} onClick={() => void handleReport()}>
-              {reporting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Submit report"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <ReportDialog type="post" id={post.id} open={reportOpen} onOpenChange={setReportOpen} />
     </Card>
   );
 };

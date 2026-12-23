@@ -393,6 +393,10 @@ const Auth = () => {
             </div>
           )}
           <p className="mt-4 text-center text-xs text-muted-foreground">
+            By continuing, you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/community-rules" className="underline">Community Rules</Link>.
+            See our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+          </p>
+          <p className="mt-4 text-center text-xs text-muted-foreground">
             Sponsored by <span className="font-semibold">JAVA PRIME</span> & <span className="font-semibold">JP7 ULTRA</span>
           </p>
         </CardContent>

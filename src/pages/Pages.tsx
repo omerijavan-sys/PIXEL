@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BarChart3, Plus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,7 @@ function PageDetail({ id }: { id: string }) {
     <PageLayout title={page.name} subtitle={`${page.category} · ${followers.length} followers`}
       action={<Button variant={following ? "secondary" : "default"} onClick={() => void toggleFollow()}>{following ? "Following" : "Follow"}</Button>}>
       {page.about && <Card className="p-4 text-sm">{page.about}{page.website && <a className="mt-2 block text-sky-300 hover:underline" href={page.website} target="_blank" rel="noopener noreferrer">{page.website}</a>}</Card>}
+      <ReportButton type="page" id={page.id} ownerId={page.owner_id} />
       {isAdmin && (
         <Card className="space-y-3 p-4">
           <p className="flex items-center gap-2 font-semibold"><BarChart3 className="h-4 w-4" /> Page insights</p>

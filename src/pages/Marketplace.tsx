@@ -2,6 +2,7 @@ import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MapPin, Plus, Search } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { ProtectedImage } from "@/components/ProtectedMedia";
@@ -86,6 +87,7 @@ export default function Marketplace() {
                 <Button variant="ghost" className="text-destructive" onClick={() => void remove(selected.id)}>Delete</Button>
               </div>
             ) : <Button onClick={() => navigate(`/messages?with=${selected.seller_id}`)}>Message seller</Button>}
+            <ReportButton type="listing" id={selected.id} ownerId={selected.seller_id} />
           </>)}
         </DialogContent>
       </Dialog>

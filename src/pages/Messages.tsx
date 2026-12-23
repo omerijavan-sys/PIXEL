@@ -11,6 +11,7 @@ import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useWebRTC } from "@/hooks/useWebRTC";
+import { ReportButton } from "@/components/ReportDialog";
 import { GroupChat } from "@/components/GroupChat";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
@@ -817,6 +818,7 @@ const Messages = () => {
                     <span className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500">
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}
+                      <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">Report</ReportButton>
                     </span>
                   </div>
                 </div>

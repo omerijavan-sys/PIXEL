@@ -5,6 +5,7 @@ import { InviteFriends } from "@/components/InviteFriends";
 import { shareUrl } from "@/lib/app-url";
 import { ArrowLeft, Link2, MapPin, Plus, UserPlus, Users } from "lucide-react";
 import { format } from "date-fns";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,7 @@ export default function Events() {
                 try { await navigator.clipboard.writeText(`${e.title} — ${format(new Date(e.starts_at), "PPp")} ${url}`); toast.success(e.privacy === "private" ? "Link copied. Only people you invite can open it." : "Event link copied"); } catch { toast.info(url); }
               }}><Link2 className="mr-1 h-4 w-4" />Copy link</Button>
               {e.host_id === user?.id && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(e.id)}>Delete</Button>}
+              <ReportButton type="event" id={e.id} ownerId={e.host_id} />
             </div>
           </Card>
         );

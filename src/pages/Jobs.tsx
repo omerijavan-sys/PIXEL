@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Briefcase, MapPin, Plus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,8 @@ export default function Jobs() {
           {j.description && <p className="line-clamp-4 whitespace-pre-wrap text-sm">{j.description}</p>}
           <div className="flex items-center justify-between pt-1">
             <span className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(j.created_at), { addSuffix: true })}</span>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
+              <ReportButton type="job" id={j.id} ownerId={j.poster_id} />
               {j.apply_url && <Button size="sm" asChild><a href={j.apply_url} target="_blank" rel="noopener noreferrer">Apply</a></Button>}
               {j.poster_id === user?.id && <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { await db.from("job_listings").delete().eq("id", j.id); void load(); }}>Delete</Button>}
             </div>

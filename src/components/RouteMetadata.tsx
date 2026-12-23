@@ -1,10 +1,12 @@
 import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
-import { canonicalOrigin, publicPages, publicSchema, publicShareImage } from "@/lib/public-seo";
+import { canonicalOrigin, publicPages, publicSchema, publicShareImage, type PublicPath } from "@/lib/public-seo";
 
 export function RouteMetadata() {
-  const { pathname } = useLocation();
-  const publicPath = pathname === "/" || pathname === "/about" ? pathname : undefined;
+  const location = useLocation();
+  // Static hosting serves folders with a trailing slash; the canonical address has none.
+  const pathname = location.pathname.replace(/(.)\/$/, "$1");
+  const publicPath = pathname in publicPages ? pathname as PublicPath : undefined;
   const page = publicPath ? publicPages[publicPath] : undefined;
   const title = page?.title ?? "PIXEL";
   const description = page?.description ?? "Sign in to access PIXEL's social platform.";

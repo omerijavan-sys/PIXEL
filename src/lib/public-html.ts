@@ -1,6 +1,6 @@
-import { canonicalOrigin, publicContentHtml, publicPages, publicSchema, publicShareImage } from "./public-seo";
+import { canonicalOrigin, publicContentHtml, publicPages, publicSchema, publicShareImage, type PublicPath } from "./public-seo";
 
-export function renderPublicHtml(html: string, route: "/" | "/about") {
+export function renderPublicHtml(html: string, route: PublicPath) {
   const page = publicPages[route];
   return html
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)

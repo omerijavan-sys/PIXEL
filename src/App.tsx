@@ -11,6 +11,8 @@ import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 import { lazy, Suspense, useEffect } from "react";
 import { PageLoader } from "@/components/PageLoader";
+import { AccountGate } from "@/components/AccountGate";
+import { legalPaths } from "@/lib/legal";
 
 // Each page is its own chunk, so the first screen only downloads the code it needs.
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
@@ -36,6 +38,8 @@ const Trading = lazy(() => import("./pages/Trading"));
 const Sports = lazy(() => import("./pages/Sports"));
 const Camera = lazy(() => import("./pages/Camera"));
 const About = lazy(() => import("./pages/About"));
+const Legal = lazy(() => import("./pages/Legal"));
+const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const Live = lazy(() => import("./pages/Live"));
 const SavedPosts = lazy(() => import("./pages/SavedPosts"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
@@ -85,19 +89,22 @@ const App = () => (
   <HelmetProvider>
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
-      <PermissionsPrompt />
       <MusicPlayerProvider>
         <LiquidBackground />
         <Sonner />
         <UniversalMusicPlayer />
         <BrowserRouter basename={routerBasename}>
           <RouteMetadata />
+          <AccountGate>
+          <PermissionsPrompt />
           <RealtimeNotifications />
           <PreloadMainTabs />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Welcome />} />
               <Route path="/about" element={<About />} />
+              {legalPaths.filter((path) => path !== "/delete-account").map((path) => <Route key={path} path={path} element={<Legal path={path} />} />)}
+              <Route path="/delete-account" element={<DeleteAccount />} />
               <Route path="/landing" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
@@ -148,6 +155,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </AccountGate>
         </BrowserRouter>
       </MusicPlayerProvider>
     </AuthProvider>

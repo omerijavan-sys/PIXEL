@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Plus, Send, Users, Check } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 
@@ -151,7 +152,10 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
               <div className={`max-w-[75%] rounded-2xl px-4 py-2 ${msg.sender_id === user?.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                 {msg.sender_id !== user?.id && <p className="text-[10px] font-semibold text-accent mb-0.5">{getSenderName(msg.sender_id)}</p>}
                 <p className="text-sm">{msg.content}</p>
-                <p className="text-[10px] opacity-60 mt-1">{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                <p className="text-[10px] opacity-60 mt-1 flex items-center gap-2">
+                  {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">Report</ReportButton>
+                </p>
               </div>
             </div>
           ))}

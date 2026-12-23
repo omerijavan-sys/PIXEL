@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Send, Trash2, Loader2, X } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
@@ -166,6 +167,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
                 Reply
               </button>
             )}
+            <ReportButton type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} ownerId={comment.user_id} className="hover:text-foreground">Report</ReportButton>
           </div>
         </div>
         {user?.id === comment.user_id && (

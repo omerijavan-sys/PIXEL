@@ -5,6 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   ArrowLeft, Globe, LockKeyhole, MoreHorizontal, Newspaper, Plus, Search, Shield, Trash2, Users, UsersRound,
 } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -396,6 +397,7 @@ const Groups = () => {
         </DropdownMenu>}
       </div>
       <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>
+      <ReportButton type="group_post" id={post.id} ownerId={post.user_id} />
     </Card>
   );
 
@@ -548,6 +550,7 @@ const Groups = () => {
               </p>
               <p className="flex gap-3"><Shield className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="text-muted-foreground">Created {ago(group.created_at)}</span></p>
+              <ReportButton type="group" id={group.id} ownerId={group.created_by} />
             </div>
           </Card>
         </TabsContent>

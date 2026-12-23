@@ -1,6 +1,7 @@
 import { openedForNew } from "@/lib/open-on-arrival";
 import { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Plus } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export default function Fundraisers() {
               <Button onClick={() => void pledge(f)}>Pledge</Button>
               {f.organizer_id === user?.id && <Button variant="ghost" className="text-destructive" onClick={async () => { await db.from("fundraisers").delete().eq("id", f.id); void load(); }}>Delete</Button>}
             </div>
+            <ReportButton type="fundraiser" id={f.id} ownerId={f.organizer_id} />
           </Card>
         );
       })}

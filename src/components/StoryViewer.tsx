@@ -1,11 +1,12 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Eye, Heart, Loader2, MoreHorizontal, Pause, Play, Send, Star, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Eye, Flag, Heart, Loader2, MoreHorizontal, Pause, Play, Send, Star, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { ReportDialog } from "@/components/ReportDialog";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -49,10 +50,11 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
   const [typing, setTyping] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
   const [muted, setMuted] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const paused = holding || userPaused || typing || sheet || menu || hidden || externalPause || !loaded;
+  const paused = holding || userPaused || typing || sheet || menu || reporting || hidden || externalPause || !loaded;
 
   // Progress: photos run on a clock that stops while paused; videos follow their own time.
   const [progress, setProgress] = useState(0);
@@ -201,7 +203,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typing || sheet) return;
+      if (typing || sheet || reporting) return;
       if (e.key === "ArrowRight") onNext();
       else if (e.key === "ArrowLeft") onPrevious();
       else if (e.key === "Escape") onClose();
@@ -211,7 +213,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = overflow; };
-  }, [typing, sheet, onNext, onPrevious, onClose]);
+  }, [typing, sheet, reporting, onNext, onPrevious, onClose]);
 
   // Silence everything behind the viewer (feed videos, reels, other songs) so sounds never mix.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -293,6 +295,9 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
                 )}
               </div>
             )}
+            {userId && !isOwn && (
+              <button type="button" aria-label="Report story" onClick={() => setReporting(true)} className="rounded-full p-2 hover:bg-white/15"><Flag className="h-5 w-5" /></button>
+            )}
             <button type="button" aria-label="Close story" onClick={onClose} className="rounded-full p-2 hover:bg-white/15"><X className="h-6 w-6" /></button>
           </div>
         </div>
@@ -300,6 +305,8 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
         {story.caption && (
           <p className={`pointer-events-none absolute inset-x-6 bottom-28 z-10 text-center text-base font-medium drop-shadow-lg transition-opacity ${chrome}`}>{story.caption}</p>
         )}
+
+        <ReportDialog type="story" id={story.id} open={reporting} onOpenChange={setReporting} />
 
         {/* Reactions flying up */}
         {bursts.map((b) => (

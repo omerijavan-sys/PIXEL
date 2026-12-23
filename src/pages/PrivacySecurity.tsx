@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Shield, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { AccountData } from "@/components/AccountData";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -280,6 +281,13 @@ const PrivacySecurity = () => {
               </Button>
             )}
             <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>Change password</Button>
+          </CardContent></Card>
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Your data</h2>
+          <Card><CardContent className="space-y-3 p-4">
+            <AccountData />
+            <p className="text-xs text-muted-foreground">
+              Read <Link to="/delete-account" className="underline">what gets deleted</Link> and our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+            </p>
           </CardContent></Card>
           <div className="flex items-start gap-2 rounded-lg border p-3 text-xs text-muted-foreground">
             <UserX className="mt-0.5 h-4 w-4 shrink-0" />

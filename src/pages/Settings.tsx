@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
-  BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download,
+  BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download, FileText,
   Flag, Heart, HeartHandshake, Images, Info, Link2, LogOut, Music, Palette, PlayCircle, Radio, Search,
-  Shield, ShieldAlert, Store, User, UserPlus, Users, UsersRound,
+  Shield, ShieldAlert, Store, Trash2, User, UserPlus, Users, UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -16,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { PushSettings } from "@/components/PushSettings";
 import { disablePush } from "@/lib/push";
+import { legalLinks } from "@/lib/legal";
 
 type SettingsItem = {
   icon: LucideIcon;
@@ -94,7 +95,7 @@ const Settings = () => {
       description: "Control who can see what you share on PIXEL.",
       items: [
         { icon: User, label: "Profile details", description: "Name, photo and bio", to: user ? `/profile/${user.id}` : "/auth" },
-        { icon: Shield, label: "Privacy & security", description: "Profile locking, blocking and password", to: "/settings/privacy" },
+        { icon: Shield, label: "Privacy & security", description: "Blocking, password, download or delete your data", to: "/settings/privacy" },
         { icon: Users, label: "Stories: Close Friends", description: "Who sees your Close Friends stories", to: "/home?stories=close-friends" },
       ],
     },
@@ -118,7 +119,7 @@ const Settings = () => {
       title: "Admin",
       description: "Tools only PIXEL administrators can see.",
       items: [
-        { icon: ShieldAlert, label: "Content reports", description: "Review and resolve reported content", to: "/admin/reports" },
+        { icon: ShieldAlert, label: "Moderation", description: "Review reports and appeals", to: "/admin/reports" },
       ],
     }] : []),
     {
@@ -126,6 +127,7 @@ const Settings = () => {
       items: [
         { icon: Download, label: "Download the Android app", href: APK_URL },
         { icon: Info, label: "About PIXEL", to: "/about" },
+        ...legalLinks.map(({ path, label }) => ({ icon: path === "/delete-account" ? Trash2 : FileText, label, to: path })),
       ],
     },
   ];

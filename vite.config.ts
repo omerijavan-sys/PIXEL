@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/supabase/vite";
+import { publicPages, type PublicPath } from "./src/lib/public-seo";
 import { renderPrivateHtml, renderPublicHtml } from "./src/lib/public-html";
 
 function publicSeoHtml(basePath: string): Plugin {
@@ -13,7 +14,7 @@ function publicSeoHtml(basePath: string): Plugin {
       order: "post",
       handler(html, context) {
         if (context.server && context.path !== "/" && context.path !== "/index.html") {
-          return context.path === "/about" ? renderPublicHtml(html, "/about") : renderPrivateHtml(html);
+          return context.path in publicPages ? renderPublicHtml(html, context.path as PublicPath) : renderPrivateHtml(html);
         }
         return html;
       },
@@ -25,7 +26,9 @@ function publicSeoHtml(basePath: string): Plugin {
         ? index.source
         : new TextDecoder().decode(index.source);
       index.source = renderPublicHtml(shell, "/");
-      this.emitFile({ type: "asset", fileName: "about/index.html", source: renderPublicHtml(shell, "/about") });
+      for (const route of (Object.keys(publicPages) as PublicPath[]).filter((path) => path !== "/")) {
+        this.emitFile({ type: "asset", fileName: `${route.slice(1)}/index.html`, source: renderPublicHtml(shell, route) });
+      }
       this.emitFile({ type: "asset", fileName: "app/index.html", source: renderPrivateHtml(shell) });
       for (const route of [
         "auth", "home", "post", "profile", "create", "explore", "reels", "reels/dashboard",

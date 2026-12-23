@@ -1,5 +1,5 @@
-# Public content is limited to the welcome page and /about.
-# Empty Disallow permits both pages; all other pages carry noindex metadata.
+# Public content is limited to the welcome page, /about and the legal pages.
+# Empty Disallow permits them; all other pages carry noindex metadata.
 User-agent: Googlebot
 User-agent: Bingbot
 User-agent: OAI-SearchBot
@@ -8,6 +8,14 @@ User-agent: *
 Allow: /PIXEL/$
 Allow: /PIXEL/about$
 Allow: /PIXEL/about/$
+Allow: /PIXEL/terms$
+Allow: /PIXEL/terms/$
+Allow: /PIXEL/privacy$
+Allow: /PIXEL/privacy/$
+Allow: /PIXEL/community-rules$
+Allow: /PIXEL/community-rules/$
+Allow: /PIXEL/delete-account$
+Allow: /PIXEL/delete-account/$
 Allow: /PIXEL/assets/
 Allow: /PIXEL/favicon.png
 Allow: /PIXEL/apple-touch-icon.png

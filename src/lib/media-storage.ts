@@ -40,7 +40,11 @@ export const mediaStorage = {
       async remove(paths: string[]) {
         try {
           const headers = await authHeader();
-          await Promise.all(paths.map((p) => fetch(objectUrl(bucket, p), { method: "DELETE", headers })));
+          for (let i = 0; i < paths.length; i += 20) {
+            const responses = await Promise.all(paths.slice(i, i + 20).map((p) => fetch(objectUrl(bucket, p), { method: "DELETE", headers })));
+            const failed = responses.find((res) => !res.ok);
+            if (failed) throw new Error(`Delete failed (${failed.status})`);
+          }
           return { data: null, error: null };
         } catch (e) {
           return { data: null, error: e instanceof Error ? e : new Error("Delete failed") };

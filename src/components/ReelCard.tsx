@@ -2,13 +2,14 @@ import { db } from "@/lib/db";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
-import { ThumbsUp, MessageCircle, Share2, MoreHorizontal, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
+import { ThumbsUp, MessageCircle, Share2, Flag, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
 import { PrimegramBadge } from "@/components/PrimegramBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
+import { ReportButton } from "@/components/ReportDialog";
 import { CommentsSection } from "@/components/CommentsSection";
 import { useVideoOutro } from "@/components/VideoOutro";
 import { MusicPlayback } from "@/components/MusicPlayback";
@@ -223,9 +224,10 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
           <Share2 className="h-7 w-7 text-white drop-shadow" />
           <span className="text-xs font-semibold text-white drop-shadow">Share</span>
         </button>
-        <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="More options">
-          <MoreHorizontal className="h-7 w-7 text-white drop-shadow" />
-        </button>
+        <ReportButton type="reel" id={reel.id} ownerId={reel.profiles.id} className="flex flex-col items-center gap-1">
+          <Flag className="h-6 w-6 text-white drop-shadow" />
+          <span className="text-xs font-semibold text-white drop-shadow">Report</span>
+        </ReportButton>
       </div>
 
       <div className="absolute bottom-5 left-4 right-20 z-10 text-white">

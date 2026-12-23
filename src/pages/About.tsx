@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { features } from "@/lib/public-seo";
+import { legalLinks } from "@/lib/legal";
 import pixelLogo from "@/assets/pixel-logo.webp";
 
 export default function About() {
@@ -21,6 +22,9 @@ export default function About() {
       <nav aria-label="Public pages" className="flex flex-wrap gap-3">
         <Button asChild><Link to="/auth">Join PIXEL</Link></Button>
         <Button asChild variant="outline"><Link to="/landing">Back to welcome</Link></Button>
+      </nav>
+      <nav aria-label="Legal pages" className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {legalLinks.map((link) => <Link key={link.path} to={link.path} className="text-primary hover:underline">{link.label}</Link>)}
       </nav>
     </main>
   );

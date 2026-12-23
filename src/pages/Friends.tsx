@@ -230,36 +230,20 @@ const Friends = () => {
     </Avatar>
   );
 
-  // Facebook-style tile: big picture on top, name, mutual friends, stacked actions.
-  const tile = (person: Person, actions: ReactNode) => (
-    <Card key={person.id} className="flex flex-col overflow-hidden">
-      <Link to={`/profile/${person.id}`} className="block">
-        {avatar(person, "aspect-square h-auto w-full rounded-none")}
-      </Link>
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <Link to={`/profile/${person.id}`} className="min-w-0">
+  // One line per person. With two actions, phones put them under the name so it stays readable.
+  const row = (person: Person, actions: ReactNode, detail?: string | null, twoActions = false) => (
+    <Card key={person.id} className="flex items-center gap-3 p-3">
+      <Link to={`/profile/${person.id}`} tabIndex={-1} aria-hidden="true" className="shrink-0">{avatar(person, "h-14 w-14")}</Link>
+      <div className={`flex min-w-0 flex-1 gap-2 ${twoActions ? "flex-col sm:flex-row sm:items-center sm:gap-3" : "items-center gap-3"}`}>
+        <Link to={`/profile/${person.id}`} className="min-w-0 flex-1">
           <span className="block truncate font-semibold hover:underline">{displayName(person)}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {mutualLabel(person.mutual) ?? (person.profile?.username ? `@${person.profile.username}` : " ")}
-          </span>
+          {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
         </Link>
-        <div className="mt-auto flex flex-col gap-2">{actions}</div>
+        <div className={twoActions ? "grid grid-cols-2 gap-2 sm:flex sm:shrink-0" : "flex shrink-0 gap-2"}>{actions}</div>
       </div>
     </Card>
   );
-
-  const row = (person: Person, actions: ReactNode, detail?: string | null) => (
-    <Card key={person.id} className="flex items-center gap-3 p-3">
-      <Link to={`/profile/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-        {avatar(person, "h-14 w-14")}
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{displayName(person)}</span>
-          {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
-        </span>
-      </Link>
-      <div className="flex shrink-0 gap-2">{actions}</div>
-    </Card>
-  );
+  const about = (person: Person) => mutualLabel(person.mutual) ?? (person.profile?.username ? `@${person.profile.username}` : null);
 
   const empty = (icon: ReactNode, title: string, text: string, action?: ReactNode) => (
     <Card className="flex flex-col items-center gap-2 p-8 text-center">
@@ -270,7 +254,6 @@ const Friends = () => {
     </Card>
   );
 
-  const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3";
   const count = (value: number) => value > 0 && (
     <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{value}</span>
   );
@@ -302,18 +285,18 @@ const Friends = () => {
           </TabsList>
 
           {loading ? (
-            <div className={`${grid} mt-4`}>
+            <div className="mt-4 space-y-2">
               {Array.from({ length: 6 }, (_, index) => (
-                <Card key={index} className="overflow-hidden"><Skeleton className="aspect-square w-full rounded-none" /><div className="space-y-2 p-3"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-9 w-full" /></div></Card>
+                <Card key={index} className="flex items-center gap-3 p-3"><Skeleton className="h-14 w-14 rounded-full" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/3" /></div></Card>
               ))}
             </div>
           ) : <>
             <TabsContent value="requests" className="mt-4">
-              {visibleIncoming.length ? <div className={grid}>
-                {visibleIncoming.map((person) => tile(person, <>
+              {visibleIncoming.length ? <div className="space-y-2">
+                {visibleIncoming.map((person) => row(person, <>
                   <Button size="sm" disabled={busyId === person.id} onClick={() => void respond(person, true)}>Confirm</Button>
                   <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void respond(person, false)}>Delete</Button>
-                </>))}
+                </>, about(person), true))}
               </div> : empty(<UserCheck className="h-8 w-8" />, query ? "No matching requests" : "No new requests",
                 "When people send you friend requests, they'll show up here.",
                 <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}>See suggestions</Button>)}
@@ -321,11 +304,11 @@ const Friends = () => {
 
             <TabsContent value="suggestions" className="mt-4">
               <h2 className="mb-3 font-semibold">People you may know</h2>
-              {visibleSuggestions.length ? <div className={grid}>
-                {visibleSuggestions.map((person) => tile(person, <>
+              {visibleSuggestions.length ? <div className="space-y-2">
+                {visibleSuggestions.map((person) => row(person, <>
                   <Button size="sm" disabled={busyId === person.id} onClick={() => void addFriend(person)}><UserPlus className="mr-1.5 h-4 w-4" />Add friend</Button>
                   <Button size="sm" variant="secondary" onClick={() => dismiss(person)}>Remove</Button>
-                </>))}
+                </>, about(person), true))}
               </div> : empty(<UsersRound className="h-8 w-8" />, "No suggestions right now",
                 "Follow more people on PIXEL and we'll suggest friends you may know.",
                 <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/people">Discover people</Link></Button>)}

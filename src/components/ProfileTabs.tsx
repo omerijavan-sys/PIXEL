@@ -29,7 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "photos", label: "Photos" }, { id: "reels", label: "Reels" },
 ];
 
-type Person = { id: string; username: string; avatar_url: string | null };
+type Person = { id: string; username: string; full_name: string | null; avatar_url: string | null };
 
 export function ProfileTabs({ profileId, canSee, bio, website, joined, followers, following, details, experiences, posts, children }: Props) {
   const [tab, setTab] = useState<Tab>("posts");
@@ -44,8 +44,8 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
         .then(async ({ data: fr }) => {
           const ids = (fr ?? []).map((f: { user_low_id: string; user_high_id: string }) => (f.user_low_id === profileId ? f.user_high_id : f.user_low_id));
           if (!ids.length) return [] as Person[];
-          const { data } = await db.from("profiles").select("id, username, avatar_url").in("id", ids);
-          return (data ?? []) as Person[];
+          const { data } = await db.from("profiles").select("id, username, full_name, avatar_url").in("id", ids);
+          return ((data ?? []) as Person[]).sort((a, b) => (a.full_name || a.username).localeCompare(b.full_name || b.username));
         }),
       db.from("reels").select("id, video_url, thumbnail_url").eq("user_id", profileId).order("created_at", { ascending: false }).limit(30),
       db.from("story_highlights").select("id, title").eq("owner_id", profileId).order("created_at", { ascending: false }).limit(12),
@@ -82,15 +82,18 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
     </Card>
   );
 
-  const friendsGrid = (list: Person[]) => (
-    <div className="grid grid-cols-3 gap-2">
+  const friendsList = (list: Person[]) => (
+    <div className="space-y-1">
       {list.map((f) => (
-        <Link key={f.id} to={`/profile/${f.id}`} className="text-center">
-          <Avatar className="mx-auto h-full w-full rounded-lg [&>*]:rounded-lg aspect-square">
-            <AvatarImage src={f.avatar_url ?? undefined} className="object-cover" />
-            <AvatarFallback className="text-xl">{f.username[0]?.toUpperCase()}</AvatarFallback>
+        <Link key={f.id} to={`/profile/${f.id}`} className="flex items-center gap-3 rounded-lg p-2 hover:bg-accent/30">
+          <Avatar className="h-12 w-12 shrink-0">
+            <AvatarImage src={f.avatar_url ?? undefined} alt="" className="object-cover" />
+            <AvatarFallback className="text-lg">{(f.full_name || f.username)[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>
-          <p className="mt-1 truncate text-xs font-medium">{f.username}</p>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{f.full_name || f.username}</span>
+            <span className="block truncate text-xs text-muted-foreground">@{f.username}</span>
+          </span>
         </Link>
       ))}
     </div>
@@ -126,7 +129,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
             <Card className="space-y-3 p-4">
               <div className="flex items-center justify-between"><h2 className="text-base font-bold">Friends <span className="text-xs font-normal text-muted-foreground">{friends.length}</span></h2>
                 <button className="text-sm text-primary" onClick={() => setTab("friends")}>See all</button></div>
-              {friendsGrid(friends.slice(0, 6))}
+              {friendsList(friends.slice(0, 3))}
             </Card>
           )}
           {photos.length > 0 && canSee && (
@@ -154,7 +157,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
         </div>
       )}
 
-      {tab === "friends" && (friends.length ? friendsGrid(friends) : <p className="py-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />No friends to show yet.</p>)}
+      {tab === "friends" && (friends.length ? <Card className="p-2">{friendsList(friends)}</Card> : <p className="py-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />No friends to show yet.</p>)}
 
       {tab === "photos" && (canSee && photos.length ? (
         <div className="grid grid-cols-3 gap-1">

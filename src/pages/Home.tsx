@@ -77,6 +77,7 @@ const Home = () => {
   const fetchCreators = useCallback(async () => {
     const profilesQuery = supabase.from("profiles")
       .select("id, username, avatar_url")
+      .eq("is_deactivated", false)
       .order("created_at", { ascending: false })
       .limit(20);
     const { data: profiles, error } = user

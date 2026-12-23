@@ -250,6 +250,8 @@ export function useLiveStream(userId: string) {
           if (heartbeatError) {
             setError(heartbeatError.message);
             console.error("[live-stream] Host heartbeat failed", heartbeatError);
+            // The database says the stream is over (a moderator ended it): stop filming.
+            if (heartbeatError.code === "P0001") void leaveRef.current().catch(() => undefined);
           }
         });
       }, 20000);

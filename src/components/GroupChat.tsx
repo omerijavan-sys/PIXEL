@@ -47,7 +47,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const { data: profiles } = useQuery({
     queryKey: ["all-profiles"],
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("id, username, avatar_url").neq("id", user?.id || "");
+      const { data } = await supabase.from("profiles").select("id, username, avatar_url").neq("id", user?.id || "").eq("is_deactivated", false);
       return (data || []) as Profile[];
     },
     enabled: !!user,

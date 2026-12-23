@@ -9,3 +9,5 @@
 - PIXEL shares its logins with Primegram X: never delete from `auth.users`. Any new table holding personal data must be added to `personal_tables()`, which data export and account deletion use.
 - Keep birth dates given for the age check in `account_private`, never in `profiles`, because anyone can read `profiles`. Bump `TERMS_VERSION` in `src/lib/legal.ts` when people must agree to changed terms.
 - Send push notifications only from the `pixel-push` edge function, triggered by inserts into `notifications`; it trusts the database through the `push_private` secret and signed-in users only for their own devices. Keep Android push behind `VITE_ANDROID_PUSH`, because registering without `google-services.json` crashes the app.
+- Keep birthdays in `birthdays`, never in `profiles`. Lists and search that pick people from `profiles` must leave out `is_deactivated` ones.
+- `workers/pixel-media/worker.js` is the deployed code of the Cloudflare `pixel-media` Worker; change it here and upload it with its bindings kept. It lets moderators remove only files that `removal_allowed()` approves, and holds child-safety files instead of deleting them.

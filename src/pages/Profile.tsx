@@ -60,6 +60,7 @@ interface ProfileRecord {
   avatar_url: string | null;
   bio: string | null;
   website: string | null;
+  is_deactivated?: boolean;
   is_private: boolean;
   profile_locked: boolean;
   profile_slug: string | null;
@@ -306,7 +307,7 @@ const Profile = () => {
       setFollowingIds(followedIds);
 
       // Get suggested people (not already followed, not self)
-      const { data } = await supabase.from("profiles").select("id, username, avatar_url, is_private").neq("id", user.id).limit(20);
+      const { data } = await supabase.from("profiles").select("id, username, avatar_url, is_private").neq("id", user.id).eq("is_deactivated", false).limit(20);
       const notFollowed = (data || []).filter((profileRow) => !followedIds.has(profileRow.id)).slice(0, 10);
       setSuggested(notFollowed);
       const { data: requests, error: requestsError } = await supabase
@@ -499,6 +500,16 @@ const Profile = () => {
         <div className="container mx-auto px-4 py-8 text-center">
           <p className="text-muted-foreground">Profile not found</p>
         </div>
+      </div>
+    );
+  }
+
+  if (profile.is_deactivated && !isOwnProfile) {
+    return (
+      <div className="min-h-screen">
+        <Header />
+        <p className="py-20 text-center text-muted-foreground">This account isn't available right now.</p>
+        <BottomNav />
       </div>
     );
   }

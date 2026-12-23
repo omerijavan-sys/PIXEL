@@ -27,6 +27,7 @@
 - [x] Safety and legal: Terms, Privacy, Community Rules and Delete-account pages; age check; report anything; moderation with removal, suspension and appeals; data download; account deletion
 - [x] Apply `20261223150000_pixel_safety` to the live `pixel` schema (applied 2026-12-23 with owner confirmation)
 - [ ] Have the legal pages reviewed, and confirm the operator name and contact address
-- [ ] Let `pixel-media` delete a file when an admin removes the content; today the file stays reachable by its link
-- [ ] Hide `profiles.birthday` from people its owner didn't choose; today the table lets anyone read it
-- [ ] Later: login alerts, device list, account deactivation, passkeys, trusted contacts, parental controls
+- [x] Safety gaps: files of removed content, private birthdays, live stream reports, device list, sign-in alerts, deactivation
+- [ ] Put the safety gaps live, in this order: `20261223200000_pixel_safety_gaps` on the `pixel` schema, `workers/pixel-media` on Cloudflare, `pixel-push`, then merge to `main`
+- [ ] Set GitHub Pages source to "GitHub Actions", so GitHub stops publishing the raw source over the real site
+- [ ] Decide on passkeys and trusted contacts (both change the login shared with Primegram X) and on parental controls (what a parent may see)

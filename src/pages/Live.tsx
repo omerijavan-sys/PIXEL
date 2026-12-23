@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Loader2, Radio, Send, Users, Video } from "lucide-react";
+import { AlertCircle, Flag, Loader2, Radio, Send, Users, Video } from "lucide-react";
+import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
 import { Header } from "@/components/Header";
@@ -229,6 +230,11 @@ const Live = () => {
     if (callError) toast.error(callError);
   }, [callError]);
 
+  // The room can close from the other side, for example when a moderator ends it.
+  useEffect(() => {
+    if (activeStream && !role && !starting && !joiningId) setActiveStream(null);
+  }, [activeStream, role, starting, joiningId]);
+
   const activeHostName = activeStream?.host?.username ?? (role === "host" ? "You" : "Creator");
 
   return (
@@ -295,6 +301,7 @@ const Live = () => {
                   <h2 className="truncate font-semibold">{activeStream.stream.title}</h2>
                   <p className="text-sm text-muted-foreground">{role === "host" ? "You’re streaming to your followers" : `Live with ${activeHostName}`}</p>
                 </div>
+                <ReportButton type="live_stream" id={activeStream.stream.id} ownerId={activeStream.stream.host_id} className="ml-auto shrink-0 p-2 text-muted-foreground hover:text-foreground"><Flag className="h-5 w-5" /></ReportButton>
                 <Button variant={role === "host" ? "destructive" : "outline"} onClick={() => void handleLeave()}>
                   {role === "host" ? "End stream" : "Leave"}
                 </Button>
@@ -309,10 +316,13 @@ const Live = () => {
               <h2 className="border-b p-4 font-semibold">Live chat</h2>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {messages.map((chatMessage) => (
-                  <p key={chatMessage.id} className="break-words text-sm">
-                    <span className="mr-2 font-semibold">{chatMessage.user_id === user?.id ? "You" : "Viewer"}</span>
-                    {chatMessage.content}
-                  </p>
+                  <div key={chatMessage.id} className="flex items-start justify-between gap-2 text-sm">
+                    <p className="min-w-0 break-words">
+                      <span className="mr-2 font-semibold">{chatMessage.user_id === user?.id ? "You" : "Viewer"}</span>
+                      {chatMessage.content}
+                    </p>
+                    <ReportButton type="live_message" id={chatMessage.id} ownerId={chatMessage.user_id} className="p-1 text-muted-foreground hover:text-foreground"><Flag className="h-3.5 w-3.5" /></ReportButton>
+                  </div>
                 ))}
                 {messages.length === 0 && <p className="text-sm text-muted-foreground">Start the conversation.</p>}
               </div>

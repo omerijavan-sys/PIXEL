@@ -18,13 +18,13 @@ export default function Birthdays() {
   const { user } = useAuth();
   const [upcoming, setUpcoming] = useState<Birthday[]>([]);
   const [memories, setMemories] = useState<FeedPost[]>([]);
-  const [mine, setMine] = useState({ birthday: "", birthday_visibility: "friends" });
+  const [mine, setMine] = useState({ birthday: "", visibility: "friends" });
 
   useEffect(() => {
     if (!user) return;
     void db.rpc("get_upcoming_birthdays", { _days: 45 }).then(({ data }) => setUpcoming((data ?? []) as Birthday[]));
-    void db.from("profiles").select("birthday, birthday_visibility").eq("id", user.id).maybeSingle().then(({ data }) => {
-      if (data) setMine({ birthday: data.birthday ?? "", birthday_visibility: data.birthday_visibility ?? "friends" });
+    void db.from("birthdays").select("birthday, visibility").eq("user_id", user.id).maybeSingle().then(({ data }) => {
+      if (data) setMine(data);
     });
     // "On this day": my own posts from earlier years that share today's month and day.
     void queryPosts().eq("user_id", user.id).order("created_at", { ascending: false }).limit(500).then(({ data }) => {
@@ -38,9 +38,9 @@ export default function Birthdays() {
 
   const save = async () => {
     if (!user) return;
-    const { error } = await db.from("profiles").update({
-      birthday: mine.birthday || null, birthday_visibility: mine.birthday_visibility,
-    }).eq("id", user.id);
+    const { error } = mine.birthday
+      ? await db.from("birthdays").upsert({ user_id: user.id, ...mine })
+      : await db.from("birthdays").delete().eq("user_id", user.id);
     if (error) return toast.error(errMessage(error));
     toast.success("Saved");
   };
@@ -65,11 +65,12 @@ export default function Birthdays() {
       <h2 className="font-semibold">Your birthday</h2>
       <Card className="space-y-3 p-4">
         <label className="block text-sm">Birthday<Input type="date" value={mine.birthday} onChange={(e) => setMine({ ...mine, birthday: e.target.value })} /></label>
-        <label className="block text-sm">Who can see your birthday
-          <select className="mt-1 w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={mine.birthday_visibility} onChange={(e) => setMine({ ...mine, birthday_visibility: e.target.value })}>
+        <label className="block text-sm">Who is told about your birthday
+          <select className="mt-1 w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={mine.visibility} onChange={(e) => setMine({ ...mine, visibility: e.target.value })}>
             <option value="friends" className="text-black">Friends</option><option value="public" className="text-black">Everyone</option><option value="hidden" className="text-black">Only me</option>
           </select>
         </label>
+        <p className="text-xs text-muted-foreground">They see the day, never the year.</p>
         <Button onClick={() => void save()}>Save</Button>
       </Card>
     </PageLayout>

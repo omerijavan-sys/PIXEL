@@ -65,12 +65,12 @@ export const legalPages = {
     sections: [
       { title: "What we collect", items: [
         "Account details: email address or phone number, name, username, profile photo, and your password in a scrambled form we can't read. If you sign in with Google, we get your name, email and photo from Google.",
-        "Date of birth: used to check your age. It is stored privately and never shown on your profile. If you add a birthday to your profile yourself, other people may be able to see it.",
+        "Date of birth: used to check your age. It is stored privately and never shown on your profile. If you add a birthday under Birthdays yourself, the people you choose are told the day, not the year.",
         "What you share: posts, reels, stories, comments, reactions, groups, pages, events, listings, jobs, fundraisers and profile details.",
         "Messages and calls: the messages, photos and voice notes you send, and who you called and when. We don't record calls. Messages are not end-to-end encrypted.",
         "Connections and activity: friends, followers, people you block, stories and reels you viewed, and when you were last active if you leave Activity status on.",
         "Reports and appeals you send us, including a copy of the reported content.",
-        "Device details: if you turn on push notifications, the address needed to reach your device and its browser type. Our hosting companies also see your IP address.",
+        "Device details: if you turn on push notifications, the address needed to reach your device and its browser type. We also keep a list of where your login is signed in, with the browser type and IP address, so you can check it and we can tell you about new sign-ins. Our hosting companies also see your IP address.",
         "Location: only what you type into a post or listing. The Android app may ask for permission, but PIXEL doesn't collect your phone's location.",
       ] },
       { title: "Why we use it", items: [
@@ -95,10 +95,10 @@ export const legalPages = {
       ], text: ["Some of these companies store data outside your country, including outside Kenya."] },
       { title: "How long we keep it", text: [
         "We keep your data while you have an account. Deleting a post, message or story removes it from PIXEL. Deleting your account removes what the Delete your account page lists.",
-        "We keep reports, suspensions and moderation records after an account is deleted, so that people can't avoid a suspension by starting again. Backups are replaced over time.",
+        "We keep reports, suspensions and moderation records after an account is deleted, so that people can't avoid a suspension by starting again. When a moderator removes something, its photo or video is deleted too. If it may show harm to a child, we take it offline and keep a locked copy as evidence. Backups are replaced over time.",
       ] },
       { title: "Your choices and rights", text: [
-        "You can correct your profile, download your data and delete your account in Settings. Depending on where you live, for example under Kenya's Data Protection Act, 2019, you may also object to how we use your data or ask us to limit it. Email us and we will answer.",
+        "You can correct your profile, download your data, deactivate your account and delete your account in Settings. Depending on where you live, for example under Kenya's Data Protection Act, 2019, you may also object to how we use your data or ask us to limit it. Email us and we will answer.",
         "If you are not happy with our answer, you can complain to your data protection authority. In Kenya that is the Office of the Data Protection Commissioner.",
       ] },
       { title: "Children", text: [
@@ -146,7 +146,7 @@ export const legalPages = {
     title: "Delete your account — PIXEL",
     description: "How to permanently delete your PIXEL account and data, what is deleted and what is kept.",
     heading: "Delete your PIXEL account",
-    intro: ["You can delete your PIXEL account and data yourself, at any time. It takes effect immediately and can't be undone."],
+    intro: ["You can delete your PIXEL account and data yourself, at any time. It takes effect immediately and can't be undone. If you only want a break, you can deactivate your account in Privacy & security instead."],
     sections: [
       { title: "How to delete it", items: [
         "In the app: open Settings, then Privacy & security, then Delete my account.",

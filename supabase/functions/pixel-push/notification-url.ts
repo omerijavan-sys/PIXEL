@@ -12,7 +12,7 @@ export type NotificationTarget = {
 /** In-app path, or null when there is nothing specific to open. */
 export function notificationUrl(n: NotificationTarget): string | null {
   if (n.type === "message") return n.from_user_id ? `/messages?with=${n.from_user_id}` : "/messages";
-  if (n.type === "follow_request") return "/settings/privacy";
+  if (n.type === "follow_request" || n.type === "sign_in") return "/settings/privacy";
   if (n.type === "friend_request") return "/friends";
   if (n.post_id) return `/post/${n.post_id}`;
   if (n.reel_id) return `/reels/${n.reel_id}`;

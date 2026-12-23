@@ -106,6 +106,11 @@ async function enableAndroid() {
   }
 }
 
+/** Signing out other devices can also drop this one's registration, so put it back if it was on. */
+export async function restorePush() {
+  if (await getPushStatus() === "on") await enablePush();
+}
+
 export async function enablePush() {
   const reason = pushUnsupportedReason();
   if (reason) throw new Error(reason);

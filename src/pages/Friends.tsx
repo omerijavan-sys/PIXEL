@@ -82,7 +82,7 @@ const Friends = () => {
       ...(blockRows.data ?? []).map((row) => row.blocked_id),
     ]);
     const { data: candidateRows, error: candidateError } = await supabase
-      .from("profiles").select(PROFILE_COLUMNS).neq("id", user.id)
+      .from("profiles").select(PROFILE_COLUMNS).neq("id", user.id).eq("is_deactivated", false)
       .order("created_at", { ascending: false }).limit(100);
     if (candidateError) throw candidateError;
     const candidates = (candidateRows ?? [])

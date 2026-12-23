@@ -10,8 +10,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { AccountData } from "@/components/AccountData";
+import { Devices } from "@/components/Devices";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { setDeactivated } from "@/lib/account";
 
 type AccountSettings = { is_private: boolean; profile_locked: boolean; show_activity: boolean };
 type UserSummary = { id: string; username: string; avatar_url: string | null };
@@ -189,6 +191,17 @@ const PrivacySecurity = () => {
     toast.success("Two-factor authentication disabled");
   };
 
+  const deactivate = async () => {
+    if (!window.confirm("Deactivate your account? People won't see your profile, posts or comments. Messages you've already sent stay in their chats with your name. Open PIXEL and choose Reactivate to come back.")) return;
+    try {
+      await setDeactivated(true);
+      window.location.assign(`${import.meta.env.BASE_URL}home`);
+    } catch (error) {
+      console.error("[privacy-settings] Could not deactivate", error);
+      toast.error("Could not deactivate your account. Try again.");
+    }
+  };
+
   if (authLoading || loading) {
     return <div className="flex min-h-screen items-center justify-center"><span className="animate-spin">⏳</span></div>;
   }
@@ -282,8 +295,11 @@ const PrivacySecurity = () => {
             )}
             <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>Change password</Button>
           </CardContent></Card>
-          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Your data</h2>
+          <Card><CardContent className="p-4"><Devices /></CardContent></Card>
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Your account and data</h2>
           <Card><CardContent className="space-y-3 p-4">
+            <Button variant="outline" className="w-full" onClick={() => void deactivate()}>Take a break (deactivate)</Button>
+            <p className="text-xs text-muted-foreground">Hides your profile, posts and comments until you come back. Nothing is deleted.</p>
             <AccountData />
             <p className="text-xs text-muted-foreground">
               Read <Link to="/delete-account" className="underline">what gets deleted</Link> and our <Link to="/privacy" className="underline">Privacy Policy</Link>.

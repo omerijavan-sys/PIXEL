@@ -11,6 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { db, errMessage } from "@/lib/db";
+import { mediaStorage } from "@/lib/media-storage";
+import type { MediaBucket } from "@/lib/media-location";
 import { reasonLabel, typeLabel } from "@/lib/reports";
 
 interface Report {
@@ -53,6 +55,18 @@ function Snapshot({ text }: { text: string }) {
   );
 }
 
+/** Takes the files of removed content offline. Anything that fails stays listed, so the next visit tries again. */
+async function clearRemovedFiles() {
+  const { data, error } = await db.rpc("files_to_remove");
+  if (error) throw error;
+  for (const file of (data ?? []) as { bucket: MediaBucket; path: string }[]) {
+    const { error: removeError } = await mediaStorage.from(file.bucket).remove([file.path]);
+    if (removeError) throw removeError;
+    const { error: doneError } = await db.rpc("file_removed", { _bucket: file.bucket, _path: file.path });
+    if (doneError) throw doneError;
+  }
+}
+
 const Person = ({ id, username }: { id: string; username: string | null }) =>
   username ? <Link to={`/profile/${id}`} className="hover:underline">@{username}</Link> : <>deleted account</>;
 
@@ -74,6 +88,10 @@ const AdminReports = () => {
     setOpen((results[0].data ?? []) as Report[]);
     setHistory((results[1].data ?? []) as Report[]);
     setAppeals((results[2].data ?? []) as Appeal[]);
+    void clearRemovedFiles().catch((error: unknown) => {
+      console.error("[admin-reports] Could not take files offline", error);
+      toast.error("Some removed photos or videos are still online. Open this page again to retry.");
+    });
   }, []);
 
   useEffect(() => {

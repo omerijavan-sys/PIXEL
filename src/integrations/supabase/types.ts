@@ -771,6 +771,7 @@ export type Database = {
           profile_locked: boolean
           professional_mode: boolean
           show_activity: boolean
+          is_deactivated: boolean
           updated_at: string
           username: string
           website: string | null
@@ -788,6 +789,7 @@ export type Database = {
           profile_locked?: boolean
           professional_mode?: boolean
           show_activity?: boolean
+          is_deactivated?: boolean
           updated_at?: string
           username: string
           website?: string | null
@@ -804,6 +806,7 @@ export type Database = {
           profile_locked?: boolean
           professional_mode?: boolean
           show_activity?: boolean
+          is_deactivated?: boolean
           updated_at?: string
           username?: string
           website?: string | null

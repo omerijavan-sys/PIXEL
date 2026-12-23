@@ -24,7 +24,8 @@ const People = () => {
       try {
         let profilesQuery = supabase
           .from("profiles")
-          .select("id, username, avatar_url, full_name, bio, is_private");
+          .select("id, username, avatar_url, full_name, bio, is_private")
+          .eq("is_deactivated", false);
         if (user) profilesQuery = profilesQuery.neq("id", user.id);
         const { data: profiles } = await profilesQuery.limit(50);
         setPeople(profiles || []);

@@ -70,6 +70,7 @@ const Explore = () => {
       const { data } = await supabase
         .from("profiles")
         .select("id, username, avatar_url, full_name")
+        .eq("is_deactivated", false)
         .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`)
         .limit(20);
       setPeople(data || []);

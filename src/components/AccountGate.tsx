@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import type { AccountStatus } from "@/lib/account";
+import { setDeactivated, type AccountStatus } from "@/lib/account";
 import { db, errMessage } from "@/lib/db";
 import { legalPaths, MINIMUM_AGE, TERMS_VERSION } from "@/lib/legal";
 import { reasonLabel } from "@/lib/reports";
@@ -20,7 +20,7 @@ const OPEN_PATHS = new Set<string>([...legalPaths, "/about", "/reset-password"])
 /** Remembers that this account was fine last time, so the app opens without waiting for the check. */
 const CLEARED_KEY = "pixel-account-cleared";
 const isClear = (status: AccountStatus) =>
-  !status.deleted && !status.suspension && !status.too_young && status.has_birth_date && status.terms_accepted;
+  !status.deleted && !status.deactivated && !status.suspension && !status.too_young && status.has_birth_date && status.terms_accepted;
 
 /** Holds signed-in people back until they've given their age and agreed to the terms, or while suspended. */
 export function AccountGate({ children }: { children: ReactNode }) {
@@ -35,6 +35,10 @@ export function AccountGate({ children }: { children: ReactNode }) {
     // If the check itself fails, let people in: the database still enforces suspensions and age.
     if (error) console.error("[account] Could not check account status", error);
     const status = (data ?? null) as AccountStatus | null;
+    // Announces new sign-ins to all of this person's devices.
+    void db.rpc("check_sign_ins").then(({ error: signInError }) => {
+      if (signInError) console.error("[account] Could not check sign-ins", signInError);
+    });
     if (status) {
       if (isClear(status)) localStorage.setItem(CLEARED_KEY, `${userId}:${TERMS_VERSION}`);
       else localStorage.removeItem(CLEARED_KEY);
@@ -58,6 +62,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   if (!status || isClear(status)) return <>{children}</>;
   if (status.deleted) return <DeletedScreen onChange={check} />;
   if (status.suspension || status.too_young) return <BlockedScreen status={status} onChange={check} />;
+  if (status.deactivated) return <DeactivatedScreen onChange={check} />;
   return <ConfirmScreen needsBirthDate={!status.has_birth_date} onChange={check} />;
 }
 
@@ -156,6 +161,27 @@ function BlockedScreen({ status, onChange }: { status: AccountStatus; onChange: 
           <Button type="submit" className="w-full" disabled={busy || !message.trim()}>{busy ? "Sending…" : "Send appeal"}</Button>
         </form>
       )}
+      <AccountData />
+    </Screen>
+  );
+}
+
+function DeactivatedScreen({ onChange }: { onChange: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const reactivate = async () => {
+    setBusy(true);
+    try {
+      await setDeactivated(false);
+    } catch (error) {
+      console.error("[account] Could not reactivate", error);
+      toast.error("Could not reactivate your account. Try again.");
+    }
+    await onChange();
+    setBusy(false);
+  };
+  return (
+    <Screen title="Your account is deactivated" description="People can't see your profile, posts or comments. Everything is still here.">
+      <Button className="w-full" disabled={busy} onClick={() => void reactivate()}>{busy ? "Reactivating…" : "Reactivate"}</Button>
       <AccountData />
     </Screen>
   );

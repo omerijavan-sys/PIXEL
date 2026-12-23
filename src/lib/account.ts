@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export interface AccountStatus {
   deleted: boolean;
+  deactivated?: boolean;
   has_birth_date: boolean;
   terms_accepted: boolean;
   too_young: boolean;
@@ -22,6 +23,13 @@ export async function downloadMyData() {
   link.download = `pixel-data-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Hides or shows the account. While hidden, this device gets no notifications. */
+export async function setDeactivated(deactivated: boolean) {
+  const { error } = await db.rpc("set_deactivated", { _deactivated: deactivated });
+  if (error) throw error;
+  if (deactivated) await disablePush().catch(() => undefined);
 }
 
 /** Files directly in a folder and one level down, which is as deep as uploads go. */

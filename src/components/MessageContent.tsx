@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
+import { IS_LITE } from "@/lib/lite";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 /** What a message shows: its text, or the photo, video, GIF or voice note stored as "[kind]link". */
@@ -21,7 +22,7 @@ export const MessageContent = ({ content, own }: { content: string; own: boolean
   }
   if (content.startsWith("[video]")) {
     return (
-      <video src={securedMediaUrl ?? undefined} controls playsInline preload="metadata" className="rounded-xl max-w-full max-h-80" />
+      <video src={securedMediaUrl ?? undefined} controls playsInline preload={IS_LITE ? "none" : "metadata"} className="rounded-xl max-w-full max-h-80" />
     );
   }
   if (content.startsWith("[voice]")) {

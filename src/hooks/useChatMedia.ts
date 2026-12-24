@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { photoForUpload } from "@/lib/media-edit";
 import { mediaStorage } from "@/lib/media-storage";
 
 const MAX_FILE = 25 * 1024 * 1024;
@@ -12,9 +13,11 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
   const interval = useRef<ReturnType<typeof setInterval> | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
 
-  const upload = async (blob: Blob, ext: string) => {
+  const upload = async (original: Blob, originalExt: string) => {
     if (!userId) return null;
     setUploading(true);
+    const blob = await photoForUpload(original);
+    const ext = blob === original ? originalExt : "jpg";
     const path = `${userId}/messages/${crypto.randomUUID()}.${ext}`;
     const { error } = await mediaStorage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
     setUploading(false);

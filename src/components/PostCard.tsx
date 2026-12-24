@@ -1,5 +1,7 @@
 import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
+import { IS_LITE, useAutoLoad } from "@/lib/lite";
+import { TapToLoad } from "@/components/TapToLoad";
 import { GiveAura } from "@/components/GiveAura";
 import { PixelBadge } from "@/components/PixelBadge";
 import { StyledName } from "@/components/StyledName";
@@ -138,8 +140,15 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     },
   });
   const saved = savedPostIds.includes(post.id);
-  const { url: securedImageUrl } = useStorageObjectUrl(post.image_url, "posts");
-  const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts", nearView);
+  // Lite: videos (and photos, if chosen in Data saver) wait for a tap before anything downloads.
+  const autoVideos = useAutoLoad("videos");
+  const autoPhotos = useAutoLoad("photos");
+  const [videoTapped, setVideoTapped] = useState(false);
+  const [photoTapped, setPhotoTapped] = useState(false);
+  const videoWanted = autoVideos || videoTapped;
+  const photoWanted = autoPhotos || photoTapped || post.media_type === "video";
+  const { url: securedImageUrl } = useStorageObjectUrl(post.image_url, "posts", photoWanted);
+  const { url: securedVideoUrl } = useStorageObjectUrl(post.video_url, "posts", nearView && videoWanted);
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   useEffect(() => {
@@ -159,7 +168,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-          video.play().catch(() => {});
+          if (autoVideos || videoTapped) video.play().catch(() => {});
         } else {
           video.pause();
         }
@@ -168,7 +177,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     );
     observer.observe(video);
     return () => observer.disconnect();
-  }, [securedVideoUrl]);
+  }, [securedVideoUrl, autoVideos, videoTapped]);
 
 
   useEffect(() => {
@@ -501,7 +510,11 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         <p className="px-3 py-6 text-lg leading-relaxed text-zinc-100 sm:px-4"><RichText text={caption} /></p>
       )}
       {(post.image_url || post.video_url) && !post.repost_of && <div ref={mediaRef} className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
-      {post.media_type === "video" && !securedVideoUrl && !videoFailed ? (
+      {IS_LITE && post.media_type === "video" && !videoWanted ? (
+        <TapToLoad kind="video" onLoad={() => { setVideoTapped(true); setNearView(true); }} />
+      ) : IS_LITE && post.media_type !== "video" && post.image_url && !photoWanted ? (
+        <TapToLoad kind="photo" onLoad={() => setPhotoTapped(true)} />
+      ) : post.media_type === "video" && !securedVideoUrl && !videoFailed ? (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900/80">
           <Loader2 className="h-8 w-8 animate-spin text-white/80" />
         </div>
@@ -549,6 +562,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             src={securedImageUrl}
             alt={`Post by ${post.profiles.username}`}
             loading="lazy"
+            decoding="async"
             onLoad={() => setImageLoading(false)}
             onError={() => { setImageFailed(true); setImageLoading(false); }}
             className="h-full w-full object-cover"

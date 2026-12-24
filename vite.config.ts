@@ -91,10 +91,35 @@ function vendorChunk(id: string) {
   return undefined;
 }
 
+// PIXEL Lite (VITE_LITE=true): same app, light build for low-end phones. Rename every page,
+// keep search engines on full PIXEL, and drop the splash screen's glow and pulse.
+function liteHtml(): Plugin {
+  const lighten = (html: string) => html
+    .replace(/<title>PIXEL/g, "<title>PIXEL Lite")
+    .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")PIXEL/g, "$1PIXEL Lite")
+    .replace(/(<meta property="og:site_name" content=")PIXEL"/, '$1PIXEL Lite"')
+    .replace(/<meta name="robots" content="[^"]*"/, '<meta name="robots" content="noindex, follow"')
+    .replace(/aria-label="Loading PIXEL"/, 'aria-label="Loading PIXEL Lite"')
+    .replace(/box-shadow:0 0 48px rgba\(168,85,247,\.35\);animation:boot-pulse 1\.6s ease-in-out infinite/, "");
+  return {
+    name: "pixel-lite-html",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === "asset" && file.fileName.endsWith(".html")) {
+          const source = typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source);
+          file.source = lighten(source);
+        }
+      }
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const basePath = env.VITE_BASE_PATH || "/";
+  const lite = env.VITE_LITE === "true";
 
   return {
     base: basePath,
@@ -105,13 +130,17 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(env.VITE_SUPABASE_PROJECT_ID ?? ""),
       // Set to "true" only in Android builds that include google-services.json.
       "import.meta.env.VITE_ANDROID_PUSH": JSON.stringify(env.VITE_ANDROID_PUSH ?? ""),
+      // "true" builds PIXEL Lite (src/lib/lite.ts).
+      "import.meta.env.VITE_LITE": JSON.stringify(lite ? "true" : ""),
     },
     server: {
       host: "::",
       port: 8080,
     },
-    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), preconnectSupabase(env.VITE_SUPABASE_URL), publicSeoHtml(basePath)].filter(Boolean),
+    plugins: [react(), mcpPlugin(), mode === "development" && componentTagger(), preconnectSupabase(env.VITE_SUPABASE_URL), publicSeoHtml(basePath), lite && liteHtml()].filter(Boolean),
     build: {
+      // Lite also runs on older Android WebViews (Chrome 69, Android 6 phones that never updated it).
+      ...(lite ? { target: ["es2018", "chrome69"], cssTarget: "chrome69" } : {}),
       rollupOptions: {
         output: { manualChunks: vendorChunk },
       },

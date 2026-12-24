@@ -1,0 +1,72 @@
+name: Build PIXEL Lite APK
+
+# PIXEL Lite: the same app built for low-end phones (VITE_LITE=true, app id com.pixel.lite).
+# This builds an unsigned release APK. PIXEL Lite's signing key is kept outside GitHub: sign the
+# APK from the pixel-lite-android-latest release with it (zipalign + apksigner) before publishing.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-lite-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: npm ci
+      - name: Turn the Android project into PIXEL Lite
+        # Primegram X's Firebase file only knows com.pixel.social, so Lite builds without phone push
+        # (the switch shows as off). Lite icons carry a LITE badge.
+        run: |
+          rm -f android/app/google-services.json
+          cp -R android/lite/res/. android/app/src/main/res/
+          sed -i 's|<string name="app_name">PIXEL</string>|<string name="app_name">PIXEL Lite</string>|; s|<string name="title_activity_main">PIXEL</string>|<string name="title_activity_main">PIXEL Lite</string>|; s|<string name="package_name">com.pixel.social</string>|<string name="package_name">com.pixel.lite</string>|' android/app/src/main/res/values/strings.xml
+          cat android/app/src/main/res/values/strings.xml
+      - name: Build PIXEL Lite web assets for Android
+        run: npm run build:android:lite
+        env:
+          VITE_BASE_PATH: /
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+          VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
+      - name: Build unsigned release APK
+        working-directory: android
+        env:
+          PIXEL_LITE: "true"
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../PIXEL-Lite-unsigned.apk
+          ls -l ../PIXEL-Lite-unsigned.apk
+      - name: Publish latest unsigned APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pixel-lite-android-latest
+          name: PIXEL Lite Android APK (unsigned, latest)
+          body: Unsigned PIXEL Lite APK built from commit ${{ github.sha }}. Sign it with PIXEL Lite's key before sharing; the signed APK is in the Prime Store.
+          prerelease: true
+          files: PIXEL-Lite-unsigned.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

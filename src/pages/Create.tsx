@@ -3,7 +3,7 @@ import { mediaStorage } from "@/lib/media-storage";
 import { useState, useRef, useEffect } from "react";
 import { MusicPicker } from "@/components/MusicPicker";
 import { MediaEditor, type EditorResult } from "@/components/MediaEditor";
-import { NO_EDITS, renderPhoto, type Edits } from "@/lib/media-edit";
+import { photoForUpload, type Edits } from "@/lib/media-edit";
 import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,17 +34,6 @@ const SCHEDULE_MAX_DAYS = 30;
 interface Media { id: string; kind: "image" | "video"; original: File; file: File; edited: boolean; edits?: Edits; preview: string }
 const newMedia = (file: File): Media => ({ id: crypto.randomUUID(), kind: file.type.startsWith("video/") ? "video" : "image", original: file, file, edited: false, preview: URL.createObjectURL(file) });
 const replaceAll = (old: Media[], next: Media[]) => { old.forEach((item) => URL.revokeObjectURL(item.preview)); return next; };
-
-/** At most 2048px and without the place and phone details a camera writes into a photo. GIFs keep moving. */
-const uploadSize = async (file: File): Promise<Blob> => {
-  if (file.type === "image/gif") return file;
-  try {
-    return await renderPhoto(file, NO_EDITS);
-  } catch (error) {
-    console.error("[create] Could not resize the photo", error);
-    return file;
-  }
-};
 
 const Create = () => {
   const { user } = useAuth();
@@ -197,7 +186,7 @@ const Create = () => {
         const urls: string[] = [];
         for (const [index, item] of media.entries()) {
           if (media.length > 1) setProgress(`Uploading photo ${index + 1} of ${media.length}...`);
-          const photo = item.edited ? item.file : await uploadSize(item.file);
+          const photo = await photoForUpload(item.file, item.edited);
           const fileName = `${user.id}/${crypto.randomUUID()}.${photo.type === "image/gif" ? "gif" : "jpg"}`;
           uploaded.push(fileName);
           const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, photo);

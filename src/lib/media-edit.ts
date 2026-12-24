@@ -3,6 +3,7 @@
  * The editor preview and the exported file both go through drawFrame, so what you see is what is posted.
  * Positions and sizes are fractions of the output frame, so they hold at any resolution.
  */
+import { IS_LITE, shrinkPhoto } from "@/lib/lite";
 
 export type Aspect = "original" | "1:1" | "4:5" | "16:9" | "9:16";
 export const ASPECTS: { key: Aspect; label: string }[] = [
@@ -193,6 +194,23 @@ export async function renderPhoto(file: Blob, e: Edits): Promise<Blob> {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/**
+ * A photo as it goes online: at most 2048px (less in Lite), and without the place and phone details a camera
+ * writes into it. GIFs keep moving. `edited`: it came out of renderPhoto() already.
+ */
+export async function photoForUpload(photo: Blob, edited = false): Promise<Blob> {
+  if (!photo.type.startsWith("image/") || photo.type === "image/gif") return photo;
+  let clean = photo;
+  if (!edited) {
+    try {
+      clean = await renderPhoto(photo, NO_EDITS);
+    } catch (error) {
+      console.error("[media] Could not prepare the photo", error);
+    }
+  }
+  return IS_LITE ? shrinkPhoto(clean) : clean;
 }
 
 const VIDEO_MIMES = [

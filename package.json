@@ -9,6 +9,8 @@
     "build:android": "npm run build && cap sync android",
     "android:apk": "npm run build:android && cd android && gradlew assembleDebug",
     "build:dev": "vite build --mode development",
+    "build:lite": "VITE_LITE=true vite build",
+    "build:android:lite": "VITE_LITE=true PIXEL_LITE=true npm run build && PIXEL_LITE=true cap sync android",
     "lint": "eslint .",
     "preview": "vite preview"
   },

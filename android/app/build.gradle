@@ -3,12 +3,15 @@ apply plugin: 'com.android.application'
 android {
     namespace "com.pixel.social"
     compileSdk rootProject.ext.compileSdkVersion
+    // PIXEL Lite is built from the same project with its own app id, so it installs beside PIXEL
+    // (see .github/workflows/android-lite-apk.yml). Plain builds are full PIXEL.
+    def lite = System.getenv("PIXEL_LITE") == "true"
     defaultConfig {
-        applicationId "com.pixel.social"
+        applicationId lite ? "com.pixel.lite" : "com.pixel.social"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 20
-        versionName "2.5.1"
+        versionCode lite ? 1 : 21
+        versionName lite ? "1.0.0" : "2.6.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -1,3 +1,4 @@
+import { IS_LITE } from "@/lib/lite";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { AuraCard } from "@/components/AuraCard";
 import { PlanReminder } from "@/components/PlanReminder";
@@ -41,7 +42,7 @@ const Home = () => {
     if (!authLoading && !user && !isGuest) navigate("/auth");
   }, [user, authLoading, navigate, isGuest]);
 
-  const PAGE = 30;
+  const PAGE = IS_LITE ? 12 : 30; // Lite loads the feed in smaller steps
   const loadedRef = useRef<{ count: number; oldest: string | null }>({ count: 0, oldest: null });
   const [more, setMore] = useState<"yes" | "loading" | "failed" | "no">("no");
   const endRef = useRef<HTMLDivElement>(null);

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
+import { IS_LITE } from "@/lib/lite";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 
 function Slide({ src, alt, load }: { src: string; alt: string; load: boolean }) {
@@ -30,7 +31,7 @@ export function PhotoCarousel({ photos, alt }: { photos: string[]; alt: string }
   return (
     <div role="group" aria-roledescription="carousel" aria-label={`${photos.length} photos`} className="absolute inset-0">
       <div ref={track} onScroll={onScroll} tabIndex={0} aria-label="Swipe through the photos" className="scrollbar-hide flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain">
-        {photos.map((src, index) => <Slide key={src} src={src} alt={`${alt}, photo ${index + 1} of ${photos.length}`} load={index <= furthest + 1} />)}
+        {photos.map((src, index) => <Slide key={src} src={src} alt={`${alt}, photo ${index + 1} of ${photos.length}`} load={index <= furthest + (IS_LITE ? 0 : 1)} />)}
       </div>
       <span aria-live="polite" className="absolute right-3 top-3 z-10 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">{at + 1}/{photos.length}</span>
       {at > 0 && <button type="button" aria-label="Previous photo" onClick={() => go(at - 1)} className={`${arrow} left-3`}><ChevronLeft className="h-5 w-5" /></button>}

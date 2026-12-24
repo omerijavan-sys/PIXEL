@@ -1,6 +1,18 @@
 import { useEffect, useRef } from "react";
+import { IS_LITE } from "@/lib/lite";
 
-export const LiquidBackground = () => {
+/** Lite: the same colours drawn once by CSS, with no animation running behind every screen. */
+const StillBackground = () => (
+  <div
+    aria-hidden="true"
+    className="fixed inset-0 z-0 pointer-events-none"
+    style={{
+      background: "radial-gradient(circle at 30% 25%, hsla(291,64%,42%,0.22), transparent 45%), radial-gradient(circle at 75% 55%, hsla(340,82%,52%,0.16), transparent 50%), hsl(0,0%,5%)",
+    }}
+  />
+);
+
+const AnimatedBackground = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -70,3 +82,5 @@ export const LiquidBackground = () => {
     />
   );
 };
+
+export const LiquidBackground = IS_LITE ? StillBackground : AnimatedBackground;

@@ -27,3 +27,4 @@
 - Tags and comment reactions change only through `tag_people()`, `remove_my_tag()` and `react_to_comment()`. Only friends and followers can be tagged, and whoever takes their tag off can't be tagged in that post again. Comment reactions don't count towards Aura.
 - Messages are edited only through `edit_message()`: your own text, for 15 minutes.
 - Kinds of notification people turned off (`contact_settings.quiet`) are dropped by a trigger on `notifications`. Give a new notification type its kind in `notification_kind()`; leave it without one only if people must always see it, such as sign-ins and safety.
+- PIXEL Lite is a build of this same app (`VITE_LITE=true`, Android `PIXEL_LITE=true`, app id `com.pixel.lite`), never a copy of the code. Put Lite-only behaviour behind `IS_LITE` or `useAutoLoad()` from `src/lib/lite.ts`, so full PIXEL is unchanged, and keep Lite's signing key out of the repository.

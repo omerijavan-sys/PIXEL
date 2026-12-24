@@ -227,6 +227,10 @@ function Members({ role }: { role: TeamRole }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" disabled={busy} onClick={() => void run("set_verified", { _user_id: chosen.id, _verified: !chosen.verified }, chosen.verified ? "Badge removed" : "Now verified")}>{chosen.verified ? "Remove Verified" : "Make Verified"}</Button>
+                  <select aria-label="Tokens to give" className={SELECT} disabled={busy} value="" onChange={(e) => {
+                    const amount = Number(e.target.value);
+                    if (amount && window.confirm(`Give @${chosen.username} ${amount} Aura Tokens? This can't be taken back.`)) void run("team_give_tokens", { _user_id: chosen.id, _amount: amount }, "Tokens given");
+                  }}><option value="">Give Aura Tokens</option>{[25, 50, 100, 200].map((amount) => <option key={amount} value={amount}>{amount} tokens</option>)}</select>
                   {chosen.plan && <Button variant="destructive" disabled={busy} onClick={() => { if (window.confirm(`End ${planName(chosen.plan)} now? This doesn't refund them.`)) void run("team_end_plan", { _user_id: chosen.id }, "Plan ended"); }}>End plan</Button>}
                 </div>
               </div>
@@ -303,7 +307,7 @@ function Plans() {
 }
 
 // ── Aura ───────────────────────────────────────────────────────────────────
-interface AuraData { month: string; joined: number; gifts: number; tokens: number; top: (PersonRow & { aura: number; people: number; stage: StageId })[]; barred: PersonRow[] }
+interface AuraData { month: string; joined: number; gifts: number; tokens: number; top: (PersonRow & { aura: number; people: number; stage: StageId })[]; barred: PersonRow[]; spent: number; crews: { id: string; name: string; members: number }[] }
 
 function AuraAdmin() {
   const [data, setData] = useState<AuraData | null>();
@@ -320,12 +324,18 @@ function AuraAdmin() {
     if (await change("team_bar_aura", { _user_id: person.id, _barred: barred }, barred ? "Taken out" : "Back in")) await load();
     setBusy(false);
   };
+  const endCrew = async (crew: { id: string; name: string }) => {
+    if (!window.confirm(`End the crew "${crew.name}"? Its members will be told.`)) return;
+    setBusy(true);
+    if (await change("team_end_crew", { _crew: crew.id }, "Crew ended")) await load();
+    setBusy(false);
+  };
   if (data === undefined) return <Loading />;
   if (!data) return <Failed retry={() => void load()} />;
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-3 text-center">
-        {([["Joined", data.joined], ["Aura gifts", data.gifts], ["Tokens given", data.tokens]] as const).map(([label, value]) => <Card key={label} className="p-3"><p className="text-2xl font-bold">{value.toLocaleString()}</p><p className="text-xs text-muted-foreground">{label}</p></Card>)}
+      <div className="grid grid-cols-2 gap-3 text-center">
+        {([["Joined", data.joined], ["Aura gifts", data.gifts], ["Tokens given", data.tokens], ["Tokens spent", data.spent]] as const).map(([label, value]) => <Card key={label} className="p-3"><p className="text-2xl font-bold">{value.toLocaleString()}</p><p className="text-xs text-muted-foreground">{label}</p></Card>)}
       </div>
       <h2 className="font-semibold">Most Aura in {monthName(data.month)}</h2>
       <p className="text-sm text-muted-foreground">A lot of Aura from few people, or from accounts that only like one person, can mean cheating.</p>
@@ -336,6 +346,13 @@ function AuraAdmin() {
       ))}
       {data.barred.length > 0 && <h2 className="font-semibold">Taken out</h2>}
       {data.barred.map((person) => <PersonLine key={person.id} person={person}><Button size="sm" variant="secondary" disabled={busy} onClick={() => void bar(person, false)}>Let back in</Button></PersonLine>)}
+      {data.crews.length > 0 && <h2 className="font-semibold">Crews</h2>}
+      {data.crews.map((crew) => (
+        <Card key={crew.id} className="flex items-center gap-3 p-3">
+          <span className="min-w-0 flex-1 text-sm"><b className="block truncate">{crew.name}</b><span className="text-muted-foreground">{crew.members} {crew.members === 1 ? "member" : "members"}</span></span>
+          <Button size="sm" variant="secondary" aria-label={`End ${crew.name}`} disabled={busy} onClick={() => void endCrew(crew)}>End</Button>
+        </Card>
+      ))}
     </div>
   );
 }

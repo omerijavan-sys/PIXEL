@@ -43,5 +43,6 @@
 - [ ] Confirm Phase 3 with a first real payment
 - [x] Phase 4: Aura Seasons, with leagues, daily Aura gifts, tokens, trophies and an admin page
 - [x] Phase 4 is live: `20261226090000_pixel_aura` applied and `pixel-push` redeployed (done 2026-12-24 with owner confirmation)
-- [ ] Phase 5: token shop, crews and season recap
+- [x] Phase 5: token shop, crews with a shared bonus, and a season recap to share
+- [ ] Go live with Phase 5: `20261227090000_pixel_shop_crews` on the live `pixel` schema, redeploy `pixel-push` (crew links), merge to `main`
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

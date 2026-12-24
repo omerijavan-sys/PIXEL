@@ -112,7 +112,7 @@ const Settings = () => {
       title: "Accounts and subscriptions",
       items: [
         { icon: Link2, label: "Accounts Center", description: "Password, security and connected experiences", to: "/accounts" },
-        { icon: Sparkles, label: "Aura Season", description: "Your Aura, league, tokens and trophies", to: "/aura" },
+        { icon: Sparkles, label: "Aura Season", description: "Your Aura, league, crew, shop and trophies", to: "/aura" },
         { icon: BadgeCheck, label: "Plans and badges", description: "Spark, Nova, Eclipse and Verified", to: "/premium" },
       ],
     },

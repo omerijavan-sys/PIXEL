@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Gem, Loader2, Sparkles } from "lucide-react";
+import { Clapperboard, Gem, Loader2, ShoppingBag, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Trophies } from "@/components/AuraCard";
 import { AuraOrb } from "@/components/AuraOrb";
@@ -29,7 +29,7 @@ const Aura = () => {
   useEffect(() => { if (user) void load(); }, [user, load]);
 
   const join = async (joined: boolean) => {
-    if (!joined && !window.confirm("Hide your Aura and leave the league? You still earn Aura and tokens, and you can come back any time.")) return;
+    if (!joined && !window.confirm("Hide your Aura and leave the league? You still earn Aura and tokens, but stop counting for your crew. You can come back any time.")) return;
     setBusy(true);
     const { error } = await db.rpc("set_aura_joined", { _joined: joined });
     if (error) toast.error(errMessage(error, "That didn't work. Try again."));
@@ -75,9 +75,15 @@ const Aura = () => {
             )}
 
             <div className="grid grid-cols-2 gap-3">
-              <Card className="p-4"><Gem className="mb-1 h-5 w-5 text-cyan-300" /><p className="text-2xl font-bold">{mine.tokens.toLocaleString()}</p><p className="text-xs text-muted-foreground">Aura Tokens. Yours to keep. The token shop is coming.</p></Card>
+              <Card className="p-4"><Gem className="mb-1 h-5 w-5 text-cyan-300" /><p className="text-2xl font-bold">{mine.tokens.toLocaleString()}</p><p className="text-xs text-muted-foreground">Aura Tokens to spend in the shop. They never run out of time.</p></Card>
               <Card className="p-4"><Sparkles className="mb-1 h-5 w-5 text-amber-300" /><p className="text-2xl font-bold">{mine.gifts_left} of 3</p><p className="text-xs text-muted-foreground">{mine.can_give || mine.barred ? "Left to give today. Tap the sparkle on someone's post or profile." : "You can give Aura once your account is a week old."}</p></Card>
             </div>
+
+            <nav aria-label="Aura" className="grid grid-cols-3 gap-3">
+              {([["/aura/shop", ShoppingBag, "Shop"], ["/aura/crew", Users, "Crew"], [`/aura/recap/${mine.month}`, Clapperboard, "Recap"]] as const).map(([to, Icon, label]) => (
+                <Link key={label} to={to} className="flex flex-col items-center gap-1 rounded-xl border border-white/10 bg-white/5 py-3 text-sm font-medium hover:bg-white/10"><Icon className="h-5 w-5 text-primary" />{label}</Link>
+              ))}
+            </nav>
 
             {mine.joined && !mine.barred && (
               <Card className="p-4">
@@ -112,7 +118,7 @@ const Aura = () => {
               <p className="mt-3 text-xs text-muted-foreground">You get your stage's tokens and a trophy when the month ends. Tokens can't be sold, sent or turned into money.</p>
             </Card>
 
-            {mine.trophies.length > 0 && <Card className="p-4"><h2 className="mb-3 font-semibold">Your trophies</h2><Trophies trophies={mine.trophies} /></Card>}
+            {mine.trophies.length > 0 && <Card className="p-4"><h2 className="mb-3 font-semibold">Your trophies</h2><Trophies trophies={mine.trophies} recaps /></Card>}
             {mine.joined && !mine.barred && <div className="text-center"><Button variant="ghost" size="sm" disabled={busy} onClick={() => void join(false)}>Hide my Aura and leave the league</Button></div>}
           </>
         )}

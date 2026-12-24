@@ -36,13 +36,14 @@ export function AuraCard() {
   );
 }
 
-export function Trophies({ trophies }: { trophies: Trophy[] }) {
+export function Trophies({ trophies, recaps = false }: { trophies: Trophy[]; recaps?: boolean }) {
   return (
     <ul className="flex flex-wrap justify-center gap-3">
       {trophies.map((trophy) => (
         <li key={trophy.month} className="flex items-center gap-2 rounded-full bg-white/5 py-1.5 pl-2 pr-3 text-xs">
           <AuraOrb stage={trophy.stage} className="h-5 w-5" />
           <span><b>{stageOf(trophy.stage).name}</b> {monthName(trophy.month, true)}{trophy.place && trophy.place <= 3 ? ` · number ${trophy.place}` : ""}</span>
+          {recaps && <Link to={`/aura/recap/${trophy.month}`} aria-label={`${monthName(trophy.month, true)} recap`} className="font-semibold text-primary">Recap</Link>}
         </li>
       ))}
     </ul>
@@ -51,7 +52,7 @@ export function Trophies({ trophies }: { trophies: Trophy[] }) {
 
 /** On a profile, for people who joined. */
 export function ProfileAura({ userId }: { userId: string }) {
-  const [aura, setAura] = useState<{ aura: number; stage: StageId; trophies: Trophy[] } | null>(null);
+  const [aura, setAura] = useState<{ aura: number; stage: StageId; crew: string | null; trophies: Trophy[] } | null>(null);
   useEffect(() => {
     let active = true;
     setAura(null);
@@ -62,7 +63,7 @@ export function ProfileAura({ userId }: { userId: string }) {
   return (
     <div className="mt-4 space-y-3">
       <Link to="/aura" className="inline-flex items-center gap-3 rounded-full bg-white/5 px-4 py-2 text-sm hover:bg-white/10">
-        <AuraOrb stage={aura.stage} className="h-5 w-5" /><span><b>{stageOf(aura.stage).name}</b> · {aura.aura} Aura this month</span>
+        <AuraOrb stage={aura.stage} className="h-5 w-5" /><span><b>{stageOf(aura.stage).name}</b> · {aura.aura} Aura this month{aura.crew && ` · ${aura.crew}`}</span>
       </Link>
       {aura.trophies.length > 0 && <Trophies trophies={aura.trophies.slice(0, 6)} />}
     </div>

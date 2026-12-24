@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/db";
 import type { Effect, PlanId } from "@/lib/plans";
 
-export interface BadgeInfo { plan: PlanId | null; verified: boolean; accent: string | null; effect: Effect | null }
+export interface BadgeInfo { plan: PlanId | null; verified: boolean; accent: string | null; effect: Effect | null; name_style?: string | null; title?: string | null; sky?: string | null }
 
 const cache = new Map<string, BadgeInfo | null>();
 const waiting = new Map<string, ((badge: BadgeInfo | null) => void)[]>();
@@ -33,7 +33,7 @@ function lookup(id: string) {
   });
 }
 
-/** Call after someone's plan or style changed, so every name on screen catches up. */
+/** Call after someone's plan, style or shop item changed, so every name on screen catches up. */
 export function refreshBadge(id: string) {
   cache.delete(id);
   listeners.forEach((listener) => listener());

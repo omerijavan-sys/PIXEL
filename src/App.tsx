@@ -42,6 +42,9 @@ const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const Live = lazy(() => import("./pages/Live"));
 const SavedPosts = lazy(() => import("./pages/SavedPosts"));
 const Aura = lazy(() => import("./pages/Aura"));
+const AuraShop = lazy(() => import("./pages/AuraShop"));
+const AuraCrew = lazy(() => import("./pages/AuraCrew"));
+const AuraRecap = lazy(() => import("./pages/AuraRecap"));
 const Admin = lazy(() => import("./pages/Admin"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
 const Groups = lazy(() => import("./pages/Groups"));
@@ -151,6 +154,9 @@ const App = () => (
               <Route path="/tag/:tag" element={<Hashtag />} />
               <Route path="/u/:username" element={<UserLookup />} />
               <Route path="/aura" element={<Aura />} />
+              <Route path="/aura/shop" element={<AuraShop />} />
+              <Route path="/aura/crew" element={<AuraCrew />} />
+              <Route path="/aura/recap/:month" element={<AuraRecap />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/admin/:section" element={<Admin />} />
               <Route path="/admin/reports" element={<AdminReports />} />

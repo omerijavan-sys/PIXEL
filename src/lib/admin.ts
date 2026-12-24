@@ -44,6 +44,8 @@ export function describeAction(entry: { action: string; content_type: string | n
     case "decline_verification": return "declined the Verified request of";
     case "bar_aura": return "took out of Aura Seasons";
     case "unbar_aura": return "let back into Aura Seasons";
+    case "end_crew": return "ended the crew led by";
+    case "give_tokens": return "gave Aura Tokens to";
     case "announce": return "posted an announcement";
     case "end_announcement": return "ended an announcement";
     default: return entry.action.replace(/_/g, " ");

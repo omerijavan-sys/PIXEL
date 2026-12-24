@@ -2,6 +2,7 @@ import { deleteMyContent } from "@/lib/delete-content";
 import { ProfileAura } from "@/components/AuraCard";
 import { GiveAura } from "@/components/GiveAura";
 import { PixelBadge } from "@/components/PixelBadge";
+import { StyledName } from "@/components/StyledName";
 import { ProfileRing } from "@/components/ProfileRing";
 import { usePixelBadge } from "@/hooks/usePixelBadge";
 import { useCallback, useEffect, useState } from "react";
@@ -14,6 +15,7 @@ import { AvatarUpload } from "@/components/AvatarUpload";
 import { PhotoCropper } from "@/components/PhotoCropper";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { SHOP_ITEMS } from "@/lib/shop";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -535,6 +537,8 @@ const Profile = () => {
         <div className="relative -mx-4 -mt-8 h-72 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-2xl">
           {profile.cover_url ? (
             <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
+          ) : badge?.sky && SHOP_ITEMS[badge.sky] ? (
+            <div className={`shop-sky ${badge.sky} h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]`} />
           ) : badge?.plan === "eclipse" ? (
             <div className="living-sky h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" style={badge.accent ? { ["--ring-colour" as string]: badge.accent } : undefined} />
           ) : (
@@ -581,10 +585,11 @@ const Profile = () => {
 
         <div className="relative z-10 mb-8 px-1 text-center">
           <h1 className="mt-3 flex items-center justify-center gap-1.5 text-xl font-bold sm:text-2xl">
-            {profile.full_name || profile.username}
+            <StyledName userId={profile.id} name={profile.full_name || profile.username} />
             <PixelBadge userId={profile.id} className="h-5 w-5" />
             {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
           </h1>
+          {badge?.title && SHOP_ITEMS[badge.title] && <p className="text-sm font-medium text-amber-200">{SHOP_ITEMS[badge.title].name}</p>}
           <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? ` · ${mutualFriends} mutual friends` : ""}</p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

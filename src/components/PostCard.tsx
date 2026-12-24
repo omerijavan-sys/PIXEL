@@ -2,6 +2,7 @@ import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { GiveAura } from "@/components/GiveAura";
 import { PixelBadge } from "@/components/PixelBadge";
+import { StyledName } from "@/components/StyledName";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
 import { CalendarClock, Send, Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
@@ -355,7 +356,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </AvatarFallback>
           </Avatar>
           <span className="flex flex-col">
-            <span className="font-semibold text-white">{post.profiles.username}<span className="ml-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> is feeling {post.feeling}</span>}{post.location && <span className="font-normal text-zinc-300"> · at {post.location}</span>}</span>
+            <span className="font-semibold text-white"><StyledName userId={post.profiles.id} name={post.profiles.username} /><span className="ml-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> is feeling {post.feeling}</span>}{post.location && <span className="font-normal text-zinc-300"> · at {post.location}</span>}</span>
             <span className="flex items-center gap-1 text-[11px] text-zinc-400">
               {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label="Pinned" />}
               {scheduled

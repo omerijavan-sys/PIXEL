@@ -48,6 +48,6 @@
 - [x] Calls: Cloudflare relay, notices for phones with PIXEL closed, ringing when the app opens mid-call, no-answer and microphone messages
 - [x] Reply to and unsend messages (chats and group chats); Home loads older posts; voice-note files now go with their message or account
 - [x] Went live: `20261228090000_pixel_messages_calls`, `pixel-push` (calls)
-- [ ] Go live: `20261229090000_pixel_call_privacy` (who can call you), then merge to `main`
+- [x] Went live: `20261229090000_pixel_call_privacy` (who can call you)
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

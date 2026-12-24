@@ -37,5 +37,5 @@
 - [ ] AI assistant connection (`mcp`): needs Supabase's OAuth server switched on, which affects the login shared with Primegram X; then rebuild with the real project id and deploy
 - [ ] Let people delete their own reels (`delete_my_content` already supports it)
 - [x] Phase 2: PIXEL's own team roles, admin overview, members, announcements and action log
-- [ ] Apply `20261224120000_pixel_admin_team` to the live `pixel` schema, first carrying the current Primegram X admin over as owner, before merging the app changes to `main`
+- [x] Apply `20261224120000_pixel_admin_team` to the live `pixel` schema, carrying the Primegram X admin over as owner (done 2026-12-24 with owner confirmation)
 - [ ] Phase 3: PIXEL subscriptions, and a Verified badge that admins give and nobody can buy

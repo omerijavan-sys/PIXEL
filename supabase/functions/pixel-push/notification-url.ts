@@ -12,6 +12,7 @@ export type NotificationTarget = {
 /** In-app path, or null when there is nothing specific to open. */
 export function notificationUrl(n: NotificationTarget): string | null {
   if (["message", "message_request", "call"].includes(n.type)) return n.from_user_id ? `/messages?with=${n.from_user_id}` : "/messages";
+  if (n.type === "group_invite") return "/messages?groups=1";
   if (n.type === "follow_request" || n.type === "sign_in") return "/settings/privacy";
   if (n.type === "membership") return "/premium";
   if (n.type === "crew") return "/aura/crew";

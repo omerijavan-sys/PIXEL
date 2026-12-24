@@ -1,11 +1,15 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Plus, Send, Users, Check } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ArrowLeft, Loader2, Plus, Send, Users } from "lucide-react";
+import { GroupPeople, PeoplePicker } from "@/components/GroupPeople";
+import { db, errMessage } from "@/lib/db";
+import { useGroupInvites, type GroupInvite } from "@/lib/group-invites";
 import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
 import { deleteMyContent } from "@/lib/delete-content";
 import { ReportButton } from "@/components/ReportDialog";
@@ -47,6 +51,10 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [answering, setAnswering] = useState(false);
+  const [showPeople, setShowPeople] = useState(false);
+  const { data: invites = [], refetch: refetchInvites } = useGroupInvites(user?.id);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: profiles } = useQuery({
@@ -67,20 +75,22 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   }, [messages]);
 
   const fetchGroups = async () => {
-    if (!user) return;
-    // Fetch groups where user is creator OR member
-    const { data: memberData } = await supabase.from("chat_group_members").select("group_id").eq("user_id", user.id);
-    const memberGroupIds = (memberData || []).map((d: any) => d.group_id);
+    // The database only shows groups you are in.
+    const { data, error } = await supabase.from("chat_groups").select("*").order("created_at", { ascending: false });
+    if (error) console.error("[groups] Could not load groups", error);
+    setFailed(!!error);
+    if (!error) setGroups(data as Group[]);
+  };
 
-    // Also fetch groups created by user (in case membership insert hasn't propagated)
-    const { data: createdGroups } = await supabase.from("chat_groups").select("*").eq("created_by", user.id);
-    const createdGroupIds = (createdGroups || []).map((g: any) => g.id);
-
-    const allIds = [...new Set([...memberGroupIds, ...createdGroupIds])];
-    if (allIds.length === 0) { setGroups([]); return; }
-
-    const { data: groupsData } = await supabase.from("chat_groups").select("*").in("id", allIds);
-    setGroups((groupsData as Group[]) || []);
+  const answerInvite = async (invite: GroupInvite, accept: boolean) => {
+    setAnswering(true);
+    const { error } = await db.rpc("answer_group_invite", { _group: invite.group_id, _accept: accept });
+    if (error) toast.error(errMessage(error, "That didn't work. Try again."));
+    await Promise.all([refetchInvites(), fetchGroups()]);
+    setAnswering(false);
+    if (error) return;
+    if (accept) setSelectedGroup(invite.group_id);
+    else toast.success("Invite declined");
   };
 
   const dropMessage = (id: string) => {
@@ -110,28 +120,19 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const createGroup = async () => {
     if (!groupName.trim() || !user || creating) return;
     setCreating(true);
-    try {
-      // Step 1: Create the group
-      const { data, error } = await supabase.from("chat_groups").insert({ name: groupName.trim(), created_by: user.id }).select().single();
-      if (error) throw error;
-      const group = data as Group;
-
-      // Step 2: Add creator + selected members
-      const members = [user.id, ...selectedMembers].map(uid => ({ group_id: group.id, user_id: uid }));
-      const { error: memberError } = await supabase.from("chat_group_members").insert(members);
-      if (memberError) console.error("Member insert error:", memberError);
-
-      toast.success("Group created!");
+    const { data, error } = await db.rpc("create_chat_group", { _name: groupName, _people: selectedMembers });
+    if (error) {
+      console.error("[groups] Could not create", error);
+      toast.error(errMessage(error, "Couldn't create the group. Try again."));
+    } else {
+      toast.success(selectedMembers.length ? "Group created and invites sent" : "Group created");
       setShowCreate(false);
       setGroupName("");
       setSelectedMembers([]);
-      // Small delay to allow RLS to see the new membership
-      setTimeout(() => fetchGroups(), 500);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to create group");
-    } finally {
-      setCreating(false);
+      await fetchGroups();
+      setSelectedGroup(data as string);
     }
+    setCreating(false);
   };
 
   const sendMessage = async () => {
@@ -160,10 +161,6 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
-  const toggleMember = (id: string) => {
-    setSelectedMembers(prev => prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]);
-  };
-
   const getSenderName = (senderId: string) => {
     if (senderId === user?.id) return "You";
     return profiles?.find(p => p.id === senderId)?.username || "Unknown";
@@ -174,10 +171,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     return (
       <div className="h-full flex flex-col">
         <div className="p-3 border-b border-border flex items-center gap-3 shrink-0">
-          <Button variant="ghost" size="icon" onClick={() => setSelectedGroup(null)}><ArrowLeft className="h-5 w-5" /></Button>
-          <Users className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold truncate">{group?.name}</h3>
+          <Button variant="ghost" size="icon" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); setMessages([]); }}><ArrowLeft className="h-5 w-5" /></Button>
+          <h3 className="min-w-0 flex-1 truncate font-semibold">{group?.name}</h3>
+          <Button variant="outline" size="sm" onClick={() => setShowPeople(true)}><Users className="mr-1.5 h-4 w-4" />People</Button>
         </div>
+        <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
+          onLeft={() => { setShowPeople(false); setSelectedGroup(null); setMessages([]); void fetchGroups(); }} />
         <div data-thread className="flex-1 overflow-y-auto p-4 space-y-3">
           {messages.map(msg => (
             <div key={msg.id} data-message={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
@@ -214,13 +213,27 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     <div className="h-full flex flex-col">
       <div className="p-3 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          <h3 className="font-semibold">Group Chats</h3>
+          <Button variant="ghost" size="icon" aria-label="Back to messages" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <h3 className="font-semibold">Group chats</h3>
         </div>
         <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> New</Button>
       </div>
       <div className="flex-1 overflow-y-auto">
-        {groups.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">No groups yet. Create one!</p>}
+        {invites.map((invite) => (
+          <div key={invite.group_id} className="m-3 rounded-xl border border-fuchsia-300/20 bg-fuchsia-500/10 p-3">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-10 w-10"><AvatarImage src={invite.from_avatar ?? undefined} alt="" className="object-cover" /><AvatarFallback>{invite.from_username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+              <div className="min-w-0"><p className="break-words text-sm font-medium">{invite.name}</p>
+                <p className="text-xs text-muted-foreground"><Link to={`/profile/${invite.from_id}`} className="underline">@{invite.from_username}</Link> invited you · {invite.members} {invite.members === 1 ? "person" : "people"}</p></div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button size="sm" variant="outline" disabled={answering} onClick={() => void answerInvite(invite, false)}>Decline</Button>
+              <Button size="sm" disabled={answering} onClick={() => void answerInvite(invite, true)}>Join</Button>
+            </div>
+          </div>
+        ))}
+        {failed && <p className="py-12 text-center text-sm text-muted-foreground">Couldn't load your groups. <button type="button" className="underline" onClick={() => void fetchGroups()}>Try again</button></p>}
+        {!failed && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">No groups yet. Create one!</p>}
         {groups.map(group => (
           <div key={group.id} onClick={() => setSelectedGroup(group.id)} className="p-4 cursor-pointer hover:bg-accent/10 transition-colors flex items-center gap-3">
             <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
@@ -233,24 +246,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
 
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="glass max-h-[80vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Create Group</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>New group chat</DialogTitle><DialogDescription>Everyone you pick gets an invite and chooses whether to join.</DialogDescription></DialogHeader>
           <div className="space-y-4">
-            <Input value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="Group name" />
-            <p className="text-sm font-medium">Add Members</p>
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {profiles?.map(profile => (
-                <div key={profile.id} onClick={() => toggleMember(profile.id)} className="flex items-center gap-3 p-2 rounded-lg cursor-pointer hover:bg-accent/10">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={profile.avatar_url || undefined} />
-                    <AvatarFallback className="text-xs">{profile.username[0].toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <span className="text-sm flex-1">{profile.username}</span>
-                  {selectedMembers.includes(profile.id) && <Check className="h-4 w-4 text-primary" />}
-                </div>
-              ))}
-            </div>
+            <Input value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="Group name" aria-label="Group name" maxLength={60} />
+            <PeoplePicker people={profiles ?? []} picked={selectedMembers} onChange={setSelectedMembers} />
             <Button className="w-full" onClick={createGroup} disabled={!groupName.trim() || creating}>
-              {creating ? <span className="animate-spin">⏳</span> : "Create Group"}
+              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create group"}
             </Button>
           </div>
         </DialogContent>

@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Check, Crown, Loader2, Search } from "lucide-react";
+import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/AuthContext";
+import { db, errMessage } from "@/lib/db";
+import type { GroupPerson } from "@/lib/group-invites";
+
+type Person = { id: string; username: string; avatar_url: string | null };
+
+const Face = ({ person }: { person: Person }) => (
+  <Avatar className="h-9 w-9"><AvatarImage src={person.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback className="text-xs">{person.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+);
+
+/** A searchable list to tick people in. */
+export function PeoplePicker({ people, picked, onChange }: { people: Person[]; picked: string[]; onChange: (picked: string[]) => void }) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const shown = people.filter((person) => !query || person.username.toLowerCase().includes(query));
+  return (
+    <div className="space-y-2">
+      <label className="relative block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
+      </label>
+      <ul className="max-h-52 space-y-1 overflow-y-auto">
+        {shown.map((person) => {
+          const on = picked.includes(person.id);
+          return (
+            <li key={person.id}>
+              <button type="button" role="checkbox" aria-checked={on} onClick={() => onChange(on ? picked.filter((id) => id !== person.id) : [...picked, person.id])}
+                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10">
+                <Face person={person} />
+                <span className="min-w-0 flex-1 truncate text-sm">{person.username}</span>
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-white/30"}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
+              </button>
+            </li>
+          );
+        })}
+        {!shown.length && <li className="py-4 text-center text-sm text-muted-foreground">Nobody found.</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** Who is in a group. Its owner can invite and remove people here, and anyone can leave. */
+export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLeft }: {
+  groupId: string; name: string; everyone: Person[]; open: boolean; onOpenChange: (open: boolean) => void; onLeft: () => void;
+}) {
+  const { user } = useAuth();
+  const [people, setPeople] = useState<GroupPerson[] | "failed" | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await db.rpc("chat_group_people", { _group: groupId });
+    if (error) console.error("[groups] Could not load the people", error);
+    setPeople(error ? "failed" : ((data ?? []) as GroupPerson[]));
+  }, [groupId]);
+  useEffect(() => { if (open) { setInviting(false); setPicked([]); void load(); } }, [open, load]);
+
+  const run = async (fn: string, args: Record<string, unknown>, done: string) => {
+    setBusy(true);
+    const { error } = await db.rpc(fn, { _group: groupId, ...args });
+    setBusy(false);
+    if (error) { toast.error(errMessage(error, "That didn't work. Try again.")); return false; }
+    toast.success(done);
+    return true;
+  };
+  const leave = async () => {
+    if (window.confirm(`Leave ${name}? You won't see its messages any more.`) && await run("leave_chat_group", {}, "You left the group")) onLeft();
+  };
+  const remove = async (person: GroupPerson) => {
+    if (!person.invited && !window.confirm(`Remove ${person.username} from ${name}?`)) return;
+    if (await run("leave_chat_group", { _person: person.id }, person.invited ? "Invite taken back" : "Removed")) void load();
+  };
+  const invite = async () => {
+    if (!await run("invite_to_chat_group", { _people: picked }, picked.length === 1 ? "Invite sent" : "Invites sent")) return;
+    setPicked([]);
+    setInviting(false);
+    void load();
+  };
+
+  const list = Array.isArray(people) ? people : [];
+  const owner = list.some((person) => person.owner && person.id === user?.id);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="glass max-h-[85dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="break-words pr-6">{inviting ? "Invite people" : name}</DialogTitle>
+          <DialogDescription>{inviting ? "They choose whether to join." : "People who join can read everything sent in this group."}</DialogDescription>
+        </DialogHeader>
+        {inviting ? (
+          <>
+            <PeoplePicker people={everyone.filter((person) => !list.some((other) => other.id === person.id))} picked={picked} onChange={setPicked} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => setInviting(false)}>Back</Button>
+              <Button disabled={busy || !picked.length} onClick={() => void invite()}>Send {picked.length > 1 ? `${picked.length} invites` : "invite"}</Button>
+            </div>
+          </>
+        ) : people === null ? <Loader2 className="mx-auto my-6 h-6 w-6 animate-spin" aria-label="Loading" />
+          : people === "failed" ? <Button variant="outline" onClick={() => { setPeople(null); void load(); }}>Couldn't load the people. Try again</Button> : (
+          <>
+            <ul className="space-y-1">
+              {list.map((person) => (
+                <li key={person.id} className="flex items-center gap-3 py-1.5">
+                  <Link to={`/profile/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    <Face person={person} />
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{person.id === user?.id ? "You" : person.username}</span>
+                      {(person.owner || person.invited) && <span className="flex items-center gap-1 text-xs text-muted-foreground">{person.owner ? <><Crown className="h-3 w-3" />Owner</> : "Invited"}</span>}</span>
+                  </Link>
+                  {owner && person.id !== user?.id && <Button size="sm" variant="ghost" disabled={busy} aria-label={`${person.invited ? "Take back invite for" : "Remove"} ${person.username}`} onClick={() => void remove(person)}>{person.invited ? "Undo" : "Remove"}</Button>}
+                </li>
+              ))}
+            </ul>
+            <div className={`grid gap-2 ${owner ? "grid-cols-2" : ""}`}>
+              <Button variant="outline" disabled={busy} onClick={() => void leave()}>Leave group</Button>
+              {owner && <Button disabled={busy} onClick={() => setInviting(true)}>Invite people</Button>}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

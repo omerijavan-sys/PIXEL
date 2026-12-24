@@ -1,182 +1,256 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { BarChart3, Check, Crown, Link2, Palette } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { Header } from "@/components/Header";
+import { Check, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
-import { PrimegramBadge, TierTick } from "@/components/PrimegramBadge";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
-import { appUrl } from "@/lib/app-url";
+import { Header } from "@/components/Header";
+import { BadgeIcon, PixelBadge } from "@/components/PixelBadge";
+import { ProfileRing } from "@/components/ProfileRing";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
+import { refreshBadge } from "@/hooks/usePixelBadge";
+import { shareUrl } from "@/lib/app-url";
+import { db, errMessage } from "@/lib/db";
+import { COLOURS, daysLeft, EFFECTS, planLevel, planName, PLANS, type Effect, type PlanId } from "@/lib/plans";
 
-type Plan = { tier: string; price_kes: number };
-type Mine = { badge: string | null; premium_tier: string | null; premium_until: string | null; is_verified: boolean; is_official: boolean };
-type Target = { user_id: string; username: string; is_self: boolean };
+type Mine = { plan: PlanId; expires_at: string };
+type Me = { username: string; avatar_url: string | null; accent_color: string | null; profile_effect: Effect | null; pixel_verified: boolean };
+type Request = { status: "pending" | "approved" | "denied"; review_note: string };
 
-const WEB_HOME = "https://omerijavan-sys.github.io/PIXEL";
-const ORDER = ["standard", "pro", "max", "ultra"];
-const TAGLINE: Record<string, string> = {
-  standard: "Get verified and stand out",
-  pro: "For creators who post every week",
-  max: "For businesses and big creators",
-  ultra: "Every feature, no limits",
-};
-/** What each tier includes on Primegram X itself. */
-const PRIMEGRAM_PERKS: Record<string, string[]> = {
-  standard: ["Blue tick on your profile, posts, reels and in search", "Premium like: your likes glow in your tick colour", "Chat wallpapers and extra premium reactions", "Classic app icons"],
-  pro: ["Grey tick", "Schedule posts up to 30 days ahead", "Links in your stories", "3 free Starter boosts every month", "Everything in Standard"],
-  max: ["Gold tick", "Impersonation protection", "Priority support from the Primegram team", "A song on your profile and a Contact button", "Everything in Pro"],
-  ultra: ["Founder Black tick and the animated Founder ring", "Featured at the top of search on Primegram X", "Unlimited free boosts of every kind", "Every Primegram feature, and new ones first", "Everything in Max"],
-};
-/** What each tier unlocks in PIXEL. */
-const PIXEL_PERKS: Record<string, string[]> = {
-  standard: ["Your tick on every post, reel and profile in PIXEL", "Accent colour ring around your profile photo"],
-  pro: ["Insights: followers, likes, comments and reel views", "HD uploads: 1080p video at a higher bitrate", "Everything in Standard"],
-  max: ["Everything in Pro"],
-  ultra: ["Purple, pink and orange tick", "Everything in Max"],
-};
+const CATEGORIES = [["creator", "Creator"], ["public_figure", "Public figure"], ["business", "Business or organisation"]];
 
 const Premium = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const { hash } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const [prices, setPrices] = useState<Record<string, number> | null>();
   const [mine, setMine] = useState<Mine | null>(null);
-  const [targets, setTargets] = useState<Target[]>([]);
-  const [target, setTarget] = useState<string>("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
+  const [request, setRequest] = useState<Request | null>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState("");
+  const checking = useRef(false);
+  const userId = user?.id;
 
-  const refresh = useCallback(async () => {
-    const [p, m, t] = await Promise.all([
-      supabase.rpc("primegram_plans" as never),
-      supabase.rpc("my_primegram" as never),
-      supabase.rpc("primegram_targets" as never),
+  const load = useCallback(async () => {
+    if (!userId) return;
+    const [plans, membership, profile, requests] = await Promise.all([
+      db.from("plans").select("plan, price_kes"),
+      db.from("memberships").select("plan, expires_at").eq("user_id", userId).maybeSingle(),
+      db.from("profiles").select("username, avatar_url, accent_color, profile_effect, pixel_verified").eq("id", userId).maybeSingle(),
+      db.from("pixel_verification_requests").select("status, review_note").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    setPlans(((p.data as unknown as Plan[]) ?? []).filter((x) => ORDER.includes(x.tier)).sort((a, b) => ORDER.indexOf(a.tier) - ORDER.indexOf(b.tier)));
-    setMine(((m.data as unknown as Mine[]) ?? [])[0] ?? null);
-    const list = (t.data as unknown as Target[]) ?? [];
-    setTargets(list);
-    setTarget((current) => current || list[0]?.user_id || "");
-    return ((m.data as unknown as Mine[]) ?? [])[0] ?? null;
-  }, []);
+    const error = plans.error ?? membership.error ?? profile.error ?? requests.error;
+    if (error) { console.error("[plans] Could not load", error); setPrices(null); return; }
+    setPrices(Object.fromEntries(plans.data!.map((row) => [row.plan, row.price_kes])));
+    setMine(membership.data && daysLeft(membership.data.expires_at) > 0 ? membership.data : null);
+    setMe(profile.data);
+    setRequest(requests.data);
+  }, [userId]);
 
-  useEffect(() => { if (user) void refresh(); }, [user?.id, refresh]);
-
-  // Back from checkout: the payment webhook takes a few seconds to grant the plan.
-  useEffect(() => {
-    if (!user || !(params.get("paid") || params.get("reference") || params.get("trxref"))) return;
-    toast.loading("Confirming your payment…", { id: "paid" });
-    let tries = 0;
-    const timer = setInterval(async () => {
-      tries += 1;
-      const m = await refresh();
-      if ((m?.premium_until && new Date(m.premium_until).getTime() > Date.now()) || tries >= 12) {
-        clearInterval(timer);
-        toast.dismiss("paid");
-        if (tries < 12) toast.success("Premium is active");
-        else toast.info("Still confirming. It will appear here shortly.");
-      }
-    }, 4000);
-    return () => { clearInterval(timer); toast.dismiss("paid"); };
-  }, [user?.id, params, refresh]);
-
-  const active = !!mine?.premium_until && new Date(mine.premium_until).getTime() > Date.now();
-
-  const subscribe = async (tier: string, method: "mpesa" | "card") => {
-    if (!target) return;
-    setBusy(`${tier}:${method}`);
+  /** Looks up unfinished payments. Resolves to whether one was just counted. */
+  const confirmPayments = useCallback(async () => {
+    if (!userId || checking.current) return false;
+    checking.current = true;
     try {
-      const callback = Capacitor.isNativePlatform() ? `${WEB_HOME}/premium?paid=1` : appUrl("/premium?paid=1");
-      const { data, error } = await supabase.functions.invoke("initialize-paystack-payment", {
-        body: { payment_type: "premium", tier, method, for_ids: [target], callback_url: callback },
-      });
-      const message = (data as { error?: string } | null)?.error;
-      if (error || message || !(data as { authorization_url?: string })?.authorization_url) throw new Error(message || "Couldn't start checkout. Please try again.");
-      const url = (data as { authorization_url: string }).authorization_url;
-      if (Capacitor.isNativePlatform()) await Browser.open({ url });
-      else window.location.href = url;
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Couldn't start checkout");
-    } finally {
-      setBusy(null);
-    }
+      const since = new Date(Date.now() - 3 * 86400000).toISOString();
+      const { count } = await db.from("membership_payments").select("reference", { count: "exact", head: true }).eq("user_id", userId).is("paid_at", null).gt("created_at", since);
+      if (!count) return false;
+      const { data } = await db.functions.invoke("pixel-membership", { body: { action: "check" } });
+      if (!data?.paid) return false;
+      refreshBadge(userId);
+      await load();
+      toast.success("Payment received. Your plan is active.", { id: "paid" });
+      return true;
+    } finally { checking.current = false; }
+  }, [load, userId]);
+
+  useEffect(() => { void load(); }, [load]);
+  // Someone who paid in another tab, or closed Paystack's page early, is caught when they look here again.
+  useEffect(() => {
+    void confirmPayments();
+    const look = () => { if (document.visibilityState === "visible") { void load(); void confirmPayments(); } };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [confirmPayments, load]);
+
+  // Back from Paystack. M-Pesa can take a moment, and Paystack may have told the server already.
+  const returned = params.get("reference") ?? params.get("trxref");
+  useEffect(() => {
+    if (!returned || !userId) return;
+    let tries = 0;
+    let timer = 0;
+    let stopped = false;
+    toast.loading("Confirming your payment…", { id: "paid" });
+    const look = async () => {
+      tries += 1;
+      const { data } = await db.from("membership_payments").select("paid_at").eq("reference", returned).maybeSingle();
+      if (stopped) return;
+      if (data?.paid_at) {
+        refreshBadge(userId);
+        await load();
+        toast.success("Payment received. Your plan is active.", { id: "paid" });
+      } else if (tries >= 10) {
+        toast.info("We haven't seen the payment yet. If you paid, your plan starts as soon as it arrives.", { id: "paid" });
+      } else {
+        const confirmed = await confirmPayments();
+        if (stopped) return;
+        if (!confirmed) { timer = window.setTimeout(() => void look(), 3000); return; }
+      }
+      setParams({}, { replace: true });
+    };
+    void look();
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [returned, userId, load, confirmPayments, setParams]);
+
+  useEffect(() => { if (hash && prices) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash, prices]);
+
+  const pay = async (plan: PlanId, method: "mpesa" | "card") => {
+    setBusy(`${plan}:${method}`);
+    try {
+      const { data, error } = await db.functions.invoke("pixel-membership", { body: { action: "start", plan, method, email: email.trim(), return_url: shareUrl("/premium") } });
+      if (error || !data?.url) {
+        const answer = await (error?.context as Response | undefined)?.json?.().catch(() => null);
+        throw new Error(answer?.error ?? "Couldn't start the payment. Try again.");
+      }
+      if (Capacitor.isNativePlatform()) await Browser.open({ url: data.url });
+      else window.location.href = data.url;
+    } catch (error) {
+      toast.error(errMessage(error));
+    } finally { setBusy(""); }
   };
 
+  const saveStyle = async (style: Partial<Pick<Me, "accent_color" | "profile_effect">>) => {
+    if (!userId || !me) return;
+    const { error } = await db.from("profiles").update(style).eq("id", userId);
+    if (error) return toast.error(errMessage(error, "Couldn't change your style"));
+    setMe({ ...me, ...style });
+    refreshBadge(userId);
+  };
+
+  const askVerified = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy("verify");
+    const { error } = await db.from("pixel_verification_requests").insert({ user_id: userId, category: form.get("category"), reason: String(form.get("reason")).trim() });
+    setBusy("");
+    if (error) { console.error("[plans] Could not send the request", error); return toast.error("Couldn't send your request. Try again."); }
+    toast.success("Request sent");
+    await load();
+  };
+
+  const level = planLevel(mine?.plan);
+  const needsEmail = !!user && !user.email;
+
   return (
-    <div className="min-h-screen pb-24">
+    <div className="relative z-10 min-h-screen pb-24">
       <Header />
       <main className="mx-auto max-w-xl space-y-4 p-4">
-        <h1 className="flex items-center gap-2 text-2xl font-bold"><Crown className="h-6 w-6" /> PIXEL Premium</h1>
-        <p className="text-sm text-muted-foreground">Premium is Primegram Premium: one plan, the same badge and perks on Primegram X and in PIXEL.</p>
-
-        <Card className="space-y-1 p-4">
-          <div className="flex items-center gap-2 font-semibold">Your status <PrimegramBadge userId={user?.id} className="h-5 w-5" /></div>
-          <p className="text-sm text-muted-foreground">
-            {active ? `${mine?.premium_tier} plan · active until ${new Date(mine!.premium_until!).toLocaleDateString()}` : mine?.is_verified || mine?.badge ? "Verified on Primegram X" : "No plan yet"}
-          </p>
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button size="sm" variant="outline" onClick={() => navigate("/accounts")}><Link2 className="mr-1 h-4 w-4" /> Accounts Center</Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("/insights")}><BarChart3 className="mr-1 h-4 w-4" /> Insights</Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("/accounts#style")}><Palette className="mr-1 h-4 w-4" /> Profile style</Button>
-          </div>
-        </Card>
-
-        {targets.length === 0 ? (
-          <Card className="space-y-2 p-4">
-            <p className="font-semibold">Link a Primegram account to subscribe</p>
-            <p className="text-sm text-muted-foreground">Plans live on your Primegram X account. Link it once, and your badge and perks show up here.</p>
-            <Button onClick={() => navigate("/accounts")}>Link Primegram account</Button>
-          </Card>
-        ) : targets.length > 1 || !targets[0].is_self ? (
-          <Card className="space-y-2 p-4">
-            <label className="text-sm font-semibold" htmlFor="target">Subscribe for</label>
-            <select id="target" value={target} onChange={(e) => setTarget(e.target.value)} className="w-full rounded-md border bg-background p-2 text-sm">
-              {targets.map((t) => <option key={t.user_id} value={t.user_id}>{t.is_self ? "This account" : "Linked"} · @{t.username}</option>)}
-            </select>
-          </Card>
-        ) : null}
-
-        {plans.map((plan) => {
-          const current = active && mine?.premium_tier === plan.tier;
-          return (
-            <Card key={plan.tier} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="flex items-center gap-2 text-lg font-bold capitalize">
-                    <TierTick tier={plan.tier} className="h-5 w-5" />
-                    {plan.tier}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{TAGLINE[plan.tier]}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold">KES {Number(plan.price_kes).toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">per month</p>
-                </div>
-              </div>
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold"><Sparkles className="h-6 w-6 text-primary" /> Plans and badges</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Made for PIXEL, and only for PIXEL. Primegram Premium is separate.</p>
+        </div>
+        {prices === undefined ? (
+          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Loading" /></div>
+        ) : prices === null ? (
+          <Card className="space-y-3 p-8 text-center"><p>Couldn't load the plans.</p><Button variant="secondary" onClick={() => { setPrices(undefined); void load(); }}>Try again</Button></Card>
+        ) : (
+          <>
+            <Card className="flex items-center gap-3 p-4">
+              {mine ? <BadgeIcon kind={mine.plan} className="h-9 w-9 shrink-0" /> : <Sparkles className="h-8 w-8 shrink-0 text-muted-foreground" />}
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">In PIXEL</p>
-                <ul className="space-y-1 text-sm">{PIXEL_PERKS[plan.tier].map((p) => <li key={p} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{p}</li>)}</ul>
+                <p className="flex items-center gap-1 font-semibold">{mine ? `You're on ${planName(mine.plan)}` : "You don't have a plan yet"}</p>
+                <p className="text-sm text-muted-foreground">{mine ? `Until ${new Date(mine.expires_at).toLocaleDateString()}. It doesn't renew by itself.` : "PIXEL is free. A plan adds some shine."}</p>
               </div>
-              <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">On Primegram X</p>
-                <ul className="space-y-1 text-sm">{PRIMEGRAM_PERKS[plan.tier].map((p) => <li key={p} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{p}</li>)}</ul>
-              </div>
-              {current ? (
-                <p className="text-sm font-medium">Your current plan</p>
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button disabled={!target || !!busy} onClick={() => subscribe(plan.tier, "mpesa")}>{busy === `${plan.tier}:mpesa` ? "Opening…" : "Pay with M-Pesa"}</Button>
-                  <Button variant="outline" disabled={!target || !!busy} onClick={() => subscribe(plan.tier, "card")}>{busy === `${plan.tier}:card` ? "Opening…" : "Pay by card"}</Button>
+            </Card>
+
+            {needsEmail && (
+              <Card className="space-y-1 p-4"><Label htmlFor="receipt">Email for your receipt</Label><Input id="receipt" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Card>
+            )}
+
+            {PLANS.map((plan) => {
+              const current = mine?.plan === plan.id;
+              return (
+                <Card key={plan.id} className={`space-y-4 p-4 ${current ? "border-primary" : ""}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <BadgeIcon kind={plan.id} className="h-10 w-10 shrink-0" />
+                      <div><h2 className="text-lg font-bold">{plan.name}</h2><p className="text-sm text-muted-foreground">{plan.tagline}</p></div>
+                    </div>
+                    <p className="shrink-0 text-right"><b className="text-lg">KES {prices[plan.id]?.toLocaleString()}</b><span className="block text-xs text-muted-foreground">for 30 days</span></p>
+                  </div>
+                  <ul className="space-y-1.5 text-sm">{plan.perks.map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}</ul>
+                  {plan.level < level ? (
+                    <p className="text-sm text-muted-foreground">Included in {planName(mine?.plan)}. You can switch to it when {planName(mine?.plan)} ends.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {current && <p className="text-sm text-muted-foreground">Paying again adds 30 days.</p>}
+                      {mine && plan.level > level && <p className="text-sm text-muted-foreground">The value of your remaining {planName(mine.plan)} days is added as {plan.name} days.</p>}
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button aria-label={`Pay for ${plan.name} with M-Pesa`} disabled={!!busy} onClick={() => void pay(plan.id, "mpesa")}>{busy === `${plan.id}:mpesa` ? "Opening…" : "M-Pesa"}</Button>
+                        <Button aria-label={`Pay for ${plan.name} by card`} variant="outline" disabled={!!busy} onClick={() => void pay(plan.id, "card")}>{busy === `${plan.id}:card` ? "Opening…" : "Card"}</Button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+            <p className="text-center text-xs text-muted-foreground">Paystack handles the payment. By paying you agree to the <Link to="/terms" className="underline">Terms</Link>.</p>
+
+            {me && (
+              <Card id="style" className="space-y-4 p-4">
+                <h2 className="font-semibold">Your style</h2>
+                <div className="flex items-center gap-5 py-2 pl-2">
+                  <ProfileRing accent={level >= 1 ? me.accent_color : null} effect={level >= (EFFECTS.find((e) => e.id === me.profile_effect)?.level ?? 9) ? me.profile_effect : null}>
+                    <Avatar className="h-20 w-20"><AvatarImage src={me.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{me.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
+                  </ProfileRing>
+                  <p className="flex items-center gap-1 font-semibold">@{me.username}<PixelBadge userId={userId} className="h-5 w-5" /></p>
                 </div>
+                {level < 1 ? <p className="text-sm text-muted-foreground">Colours and effects come with a plan.</p> : (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      {COLOURS.map((colour) => (
+                        <button key={colour} type="button" aria-label={`Colour ${colour}`} aria-pressed={me.accent_color === colour} onClick={() => void saveStyle({ accent_color: colour })}
+                          className={`h-9 w-9 rounded-full border-2 ${me.accent_color === colour ? "border-white" : "border-transparent"}`} style={{ background: colour }} />
+                      ))}
+                      {me.accent_color && <Button size="sm" variant="ghost" onClick={() => void saveStyle({ accent_color: null })}>No colour</Button>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant={me.profile_effect ? "secondary" : "default"} aria-pressed={!me.profile_effect} onClick={() => void saveStyle({ profile_effect: null })}>No effect</Button>
+                      {EFFECTS.map((effect) => (
+                        <Button key={effect.id} size="sm" disabled={effect.level > level} aria-pressed={me.profile_effect === effect.id}
+                          variant={me.profile_effect === effect.id ? "default" : "secondary"} onClick={() => void saveStyle({ profile_effect: effect.id })}>
+                          {effect.name}{effect.level > level && ` (${PLANS[effect.level - 1].name})`}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </Card>
+            )}
+
+            <Card id="verified" className="space-y-3 p-4">
+              <div className="flex items-center gap-3"><BadgeIcon kind="verified" className="h-9 w-9 shrink-0" /><div><h2 className="font-semibold">Verified</h2><p className="text-sm text-muted-foreground">Free, and can't be bought. The PIXEL team checks that you are who you say.</p></div></div>
+              {me?.pixel_verified ? <p className="text-sm">You're verified.</p> : request?.status === "pending" ? <p className="text-sm">We have your request and will tell you the answer.</p> : (
+                <form className="space-y-3" onSubmit={(event) => void askVerified(event)}>
+                  {request?.status === "denied" && <p className="text-sm text-muted-foreground">Your last request wasn't approved. {request.review_note}</p>}
+                  <div className="space-y-1"><Label htmlFor="category">You are a</Label>
+                    <select id="category" name="category" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm">{CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+                  <div className="space-y-1"><Label htmlFor="reason">Who are you, and where can we check it?</Label>
+                    <Textarea id="reason" name="reason" required minLength={30} maxLength={1000} placeholder="Your real name or business, and links such as a website or news article" /></div>
+                  <Button type="submit" variant="secondary" disabled={busy === "verify"}>Ask for Verified</Button>
+                </form>
               )}
             </Card>
-          );
-        })}
-        <p className="text-center text-xs text-muted-foreground">M-Pesa buys one month. Card renews monthly on your own account. Payments are handled by Primegram X.</p>
+          </>
+        )}
       </main>
       <BottomNav />
     </div>

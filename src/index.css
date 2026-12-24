@@ -211,3 +211,48 @@ input, textarea, select {
 /* No big grey play button over videos (Android WebView draws one for videos without a poster). */
 video::-webkit-media-controls-start-playback-button,
 video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none; }
+
+/* Profile photo ring. --ring-colour is the member's own colour. */
+.profile-ring {
+  --ring-colour: hsl(var(--background));
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  padding: 3px;
+  background: var(--ring-colour);
+  box-shadow: 0 0 0 4px hsl(var(--background)), 0 10px 25px rgb(0 0 0 / 0.4);
+}
+.profile-ring-pulse, .profile-ring-orbit, .profile-ring-corona { --ring-colour: #a855f7; padding: 4px; }
+.profile-ring-pulse::before, .profile-ring-orbit::before, .profile-ring-corona::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.profile-ring-pulse::before { box-shadow: 0 0 26px 6px var(--ring-colour); animation: ring-pulse 2.8s ease-in-out infinite; }
+.profile-ring-orbit { background: color-mix(in srgb, var(--ring-colour) 25%, black); }
+.profile-ring-orbit::before {
+  background: conic-gradient(transparent 0 35%, var(--ring-colour) 48%, #fff 50%, transparent 51% 85%, var(--ring-colour) 98%, #fff 100%);
+  animation: spin 3.5s linear infinite;
+}
+.profile-ring-corona::before {
+  inset: -3px;
+  background: conic-gradient(#fbbf24, #ec4899, var(--ring-colour), #fb923c, #ec4899, #fbbf24);
+  box-shadow: 0 0 34px 6px rgb(236 72 153 / 0.65);
+  animation: spin 9s linear infinite;
+}
+@keyframes ring-pulse { 50% { opacity: 0.35; } }
+
+/* Behind an Eclipse member's profile when they have no cover photo. */
+.living-sky {
+  background:
+    radial-gradient(circle at 20% 30%, var(--ring-colour, #a855f7), transparent 45%),
+    radial-gradient(circle at 80% 20%, #ec4899, transparent 40%),
+    radial-gradient(circle at 60% 80%, #f59e0b, transparent 45%), #0b0714;
+  background-size: 160% 160%;
+  animation: living-sky 16s ease-in-out infinite alternate;
+}
+@keyframes living-sky { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .profile-ring::before, .living-sky { animation: none; }
+}

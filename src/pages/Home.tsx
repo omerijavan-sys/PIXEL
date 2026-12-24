@@ -1,4 +1,5 @@
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
+import { PlanReminder } from "@/components/PlanReminder";
 import { useState, useEffect, useCallback, memo, ComponentProps } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -217,6 +218,7 @@ const Home = () => {
           <div className="mx-auto w-full max-w-[640px] px-3 py-4 sm:px-4 lg:py-6">
             <StoriesExperience />
             <AnnouncementBanner />
+            <PlanReminder />
             <div className="mt-4 space-y-4 lg:mt-6">
               {posts.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-zinc-400 backdrop-blur-xl">

@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { PrimegramBadge } from "@/components/PrimegramBadge";
+import { PixelBadge } from "@/components/PixelBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
@@ -87,7 +87,7 @@ export function FollowListDialog({ profileId, tab, onClose }: { profileId: strin
               <Link to={`/profile/${p.id}`} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
                 <Avatar className="h-11 w-11"><AvatarImage src={p.avatar_url ?? undefined} /><AvatarFallback>{p.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 <div className="min-w-0">
-                  <p className="flex items-center gap-1 truncate text-sm font-semibold">{p.username}<PrimegramBadge userId={p.id} className="h-4 w-4" /></p>
+                  <p className="flex items-center gap-1 truncate text-sm font-semibold">{p.username}<PixelBadge userId={p.id} className="h-4 w-4" /></p>
                   <p className="truncate text-xs text-muted-foreground">
                     {p.full_name ? `${p.full_name} · ` : ""}{p.id === user?.id ? "You" : followsMe.has(p.id) ? "Follows you" : iFollow.has(p.id) ? "You follow" : ""}
                   </p>

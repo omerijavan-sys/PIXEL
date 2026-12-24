@@ -38,4 +38,7 @@
 - [ ] Let people delete their own reels (`delete_my_content` already supports it)
 - [x] Phase 2: PIXEL's own team roles, admin overview, members, announcements and action log
 - [x] Apply `20261224120000_pixel_admin_team` to the live `pixel` schema, carrying the Primegram X admin over as owner (done 2026-12-24 with owner confirmation)
-- [ ] Phase 3: PIXEL subscriptions, and a Verified badge that admins give and nobody can buy
+- [x] Phase 3: PIXEL subscriptions (Spark, Nova, Eclipse), and a Verified badge that admins give and nobody can buy
+- [ ] Go live with Phase 3, in this order: `20261225090000_pixel_plans` on the live `pixel` schema (carrying current Primegram Premium members over), deploy `pixel-membership` with `verify_jwt` off, pass `px_` payments on from Primegram X's `paystack-webhook`, merge to `main`
+- [ ] Phase 4: Aura Seasons
+- [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

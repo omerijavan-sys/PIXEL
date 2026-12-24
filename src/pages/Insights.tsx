@@ -35,7 +35,7 @@ const Insights = () => {
         <h1 className="flex items-center gap-2 text-2xl font-bold"><BarChart3 className="h-6 w-6" /> Insights</h1>
         {!loading && level < 2 ? (
           <Card className="space-y-2 p-4">
-            <p className="font-semibold">Insights come with Premium Pro</p>
+            <p className="font-semibold">Insights come with Nova</p>
             <p className="text-sm text-muted-foreground">See your followers, likes, comments and reel views at a glance.</p>
             <Button onClick={() => navigate("/premium")}>See plans</Button>
           </Card>

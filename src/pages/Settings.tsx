@@ -112,14 +112,14 @@ const Settings = () => {
       title: "Accounts and subscriptions",
       items: [
         { icon: Link2, label: "Accounts Center", description: "Password, security and connected experiences", to: "/accounts" },
-        { icon: BadgeCheck, label: "PIXEL Premium", description: "Verification and subscriptions", to: "/premium" },
+        { icon: BadgeCheck, label: "Plans and badges", description: "Spark, Nova, Eclipse and Verified", to: "/premium" },
       ],
     },
     ...(isAdmin ? [{
       title: "Admin",
       description: "Tools only the PIXEL team can see.",
       items: [
-        { icon: ShieldAlert, label: "Admin", description: "Members, reports, announcements and the team", to: "/admin" },
+        { icon: ShieldAlert, label: "Admin", description: "Members, reports, plans and the team", to: "/admin" },
       ],
     }] : []),
     {

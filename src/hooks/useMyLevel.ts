@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
-/** Premium level from Primegram X (0 none, 1 Standard, 2 Pro, 3 Max, 4 Ultra), counting linked accounts. */
+/** Level of the member's own PIXEL plan: 0 none, 1 Spark, 2 Nova, 3 Eclipse. */
 export function useMyLevel() {
   const { user } = useAuth();
   const [level, setLevel] = useState(0);

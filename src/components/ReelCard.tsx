@@ -3,7 +3,7 @@ import { BLANK_POSTER } from "@/lib/video-poster";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
 import { ThumbsUp, MessageCircle, Share2, Flag, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
-import { PrimegramBadge } from "@/components/PrimegramBadge";
+import { PixelBadge } from "@/components/PixelBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -240,7 +240,7 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
           </Link>
           <Link to={`/profile/${reel.profiles.id}`} className="flex items-center gap-1 text-[15px] font-semibold drop-shadow">
             {reel.profiles.username}
-            <PrimegramBadge userId={reel.profiles.id} />
+            <PixelBadge userId={reel.profiles.id} />
           </Link>
           {user?.id !== reel.profiles.id && (
             <>

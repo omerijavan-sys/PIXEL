@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Crown, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-/** Badges and premium tiers come from Primegram X (the parent account); PIXEL only reads them. */
+/** A Primegram X account's own badge, for the list of linked accounts. PIXEL's badges are in PixelBadge. */
 export type PrimegramStatus = { badge: string | null; premium_tier: string | null; premium_until: string | null; is_verified: boolean; is_official: boolean };
 
 const cache = new Map<string, PrimegramStatus | null>();
@@ -77,11 +77,6 @@ function Tick({ color = "#0866FF", glow = false, className }: { color?: string; 
     </svg>
   );
 }
-
-/** The tick a plan gives, for showing plans on sale. */
-export const TierTick = ({ tier, className }: { tier: string; className: string }) => (
-  <Tick color={TIERS[tier]?.tick} glow={tier === ULTRA} className={className} />
-);
 
 /** Same rules as Primegram X: official > active premium tier > legacy badge > verified. */
 export function PrimegramBadge({ userId, className = "h-4 w-4" }: { userId: string | null | undefined; className?: string }) {

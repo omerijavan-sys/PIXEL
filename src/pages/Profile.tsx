@@ -1,5 +1,7 @@
 import { deleteMyContent } from "@/lib/delete-content";
-import { PrimegramBadge } from "@/components/PrimegramBadge";
+import { PixelBadge } from "@/components/PixelBadge";
+import { ProfileRing } from "@/components/ProfileRing";
+import { usePixelBadge } from "@/hooks/usePixelBadge";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
@@ -67,7 +69,6 @@ interface ProfileRecord {
   profile_slug: string | null;
   professional_mode: boolean;
   pixel_verified: boolean;
-  accent_color?: string | null;
   cover_url?: string | null;
   hobbies?: string | null;
   show_activity: boolean;
@@ -105,6 +106,7 @@ const Profile = () => {
   const [followRequested, setFollowRequested] = useState(false);
   const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
   const [mutualFriends, setMutualFriends] = useState(0);
+  const badge = usePixelBadge(profileId);
   const [previewMode, setPreviewMode] = useState<ProfilePreview>("owner");
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
@@ -531,8 +533,10 @@ const Profile = () => {
         <div className="relative -mx-4 -mt-8 h-72 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-2xl">
           {profile.cover_url ? (
             <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
+          ) : badge?.plan === "eclipse" ? (
+            <div className="living-sky h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" style={badge.accent ? { ["--ring-colour" as string]: badge.accent } : undefined} />
           ) : (
-            <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${profile.accent_color || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />
+            <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${badge?.accent || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />
           )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background" />
           {isOwnProfile && !isPreviewing && (
@@ -542,7 +546,7 @@ const Profile = () => {
             </label>
           )}
           <div className="absolute inset-x-0 top-8 z-10 flex justify-center sm:top-10">
-            <div className="shrink-0 rounded-full bg-background p-[3px] shadow-xl ring-4 ring-background" style={profile.accent_color ? { background: profile.accent_color } : undefined}>
+            <ProfileRing accent={badge?.accent} effect={badge?.effect}>
             {isOwnProfile ? (
               <AvatarUpload userId={profileId!} currentAvatarUrl={profile.avatar_url} username={profile.username} onUploadComplete={() => {
                 void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
@@ -560,7 +564,7 @@ const Profile = () => {
                 <AvatarFallback className="text-3xl">{profile.username.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
             )}
-            </div>
+            </ProfileRing>
           </div>
           <div className="absolute inset-x-0 bottom-3 z-10 mx-auto grid max-w-sm grid-cols-3 gap-2 px-4 text-center">
             {([["posts", visiblePosts.length, "Posts"], ["followers", followers, "Followers"], ["following", following, "Following"]] as const).map(([key, n, label]) => (
@@ -576,7 +580,7 @@ const Profile = () => {
         <div className="relative z-10 mb-8 px-1 text-center">
           <h1 className="mt-3 flex items-center justify-center gap-1.5 text-xl font-bold sm:text-2xl">
             {profile.full_name || profile.username}
-            <PrimegramBadge userId={profile.id} className="h-5 w-5" />
+            <PixelBadge userId={profile.id} className="h-5 w-5" />
             {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
           </h1>
           <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? ` · ${mutualFriends} mutual friends` : ""}</p>

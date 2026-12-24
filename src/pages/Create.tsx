@@ -308,7 +308,7 @@ const Create = () => {
                 ) : (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <CalendarClock className="h-4 w-4" />
-                    <span>Schedule posts up to 30 days ahead with <Link to="/premium" className="text-primary underline">Premium Pro</Link>.</span>
+                    <span>Schedule posts up to 30 days ahead with <Link to="/premium" className="text-primary underline">Nova</Link>.</span>
                   </p>
                 )}
               </div>

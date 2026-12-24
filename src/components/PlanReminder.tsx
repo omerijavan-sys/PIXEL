@@ -1,0 +1,27 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { BadgeIcon } from "@/components/PixelBadge";
+import { useAuth } from "@/contexts/AuthContext";
+import { db } from "@/lib/db";
+import { daysLeft, planName, type PlanId } from "@/lib/plans";
+
+/** Plans don't renew by themselves, so people hear about it in the last three days. */
+export function PlanReminder() {
+  const { user } = useAuth();
+  const [mine, setMine] = useState<{ plan: PlanId; expires_at: string } | null>(null);
+  useEffect(() => {
+    if (!user) { setMine(null); return; }
+    let active = true;
+    void db.from("memberships").select("plan, expires_at").eq("user_id", user.id).maybeSingle().then(({ data }) => { if (active) setMine(data); });
+    return () => { active = false; };
+  }, [user]);
+  const days = mine ? daysLeft(mine.expires_at) : 0;
+  if (!mine || days < 1 || days > 3) return null;
+  return (
+    <Link to="/premium" className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm hover:bg-white/10">
+      <BadgeIcon kind={mine.plan} className="h-6 w-6 shrink-0" />
+      <span className="flex-1">Your {planName(mine.plan)} plan ends in {days} {days === 1 ? "day" : "days"}.</span>
+      <span className="font-semibold text-primary">Add a month</span>
+    </Link>
+  );
+}

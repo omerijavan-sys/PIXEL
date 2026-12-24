@@ -13,7 +13,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { compareWeeks, describeAction, describeNote, roleLabel, SUSPENSIONS, TEAM_ROLES, type TeamRole } from "@/lib/admin";
+import { BadgeIcon } from "@/components/PixelBadge";
 import { db, errMessage } from "@/lib/db";
+import { planName, PLANS, type PlanId } from "@/lib/plans";
+import { refreshBadge } from "@/hooks/usePixelBadge";
 import { REPORT_REASONS, reasonLabel } from "@/lib/reports";
 
 const SELECT = "h-10 rounded-md border border-input bg-background px-2 text-sm";
@@ -109,8 +112,9 @@ function Overview() {
 interface Member extends PersonRow {
   created_at: string; role: TeamRole | null; is_deactivated: boolean; is_suspended: boolean;
   suspended_until: string | null; suspension_reason: string | null; posts: number; reports: number;
+  verified: boolean; plan: PlanId | null; plan_until: string | null;
 }
-const FILTERS = [{ id: "all", label: "Everyone" }, { id: "reported", label: "Reported" }, { id: "suspended", label: "Suspended" }];
+const FILTERS = [{ id: "all", label: "Everyone" }, { id: "reported", label: "Reported" }, { id: "suspended", label: "Suspended" }, { id: "plan", label: "With a plan" }, { id: "verified", label: "Verified" }];
 
 function Members({ role }: { role: TeamRole }) {
   const [query, setQuery] = useState("");
@@ -121,6 +125,7 @@ function Members({ role }: { role: TeamRole }) {
   const [reason, setReason] = useState("");
   const [length, setLength] = useState("1");
   const [busy, setBusy] = useState(false);
+  const [gift, setGift] = useState({ plan: "spark", days: "30" });
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
 
@@ -148,7 +153,7 @@ function Members({ role }: { role: TeamRole }) {
     setBusy(true);
     const worked = await change(name, args, done);
     setBusy(false);
-    if (worked) { setChosen(null); reload(); }
+    if (worked) { if (chosen) refreshBadge(chosen.id); setChosen(null); reload(); }
   };
   const open = (member: Member) => { setReason(""); setLength("1"); setChosen(member); };
 
@@ -158,7 +163,7 @@ function Members({ role }: { role: TeamRole }) {
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
         <Input className="pl-9" placeholder="Search by name or username" aria-label="Search members" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => <Button key={f.id} size="sm" variant={filter === f.id ? "default" : "secondary"} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</Button>)}
       </div>
       {members === undefined ? <Loading /> : members === null ? <Failed retry={reload} /> : members.length === 0 ? <Empty>Nobody found.</Empty> : members.map((member) => (
@@ -166,6 +171,8 @@ function Members({ role }: { role: TeamRole }) {
           Joined {new Date(member.created_at).toLocaleDateString()} · {member.posts} {member.posts === 1 ? "post" : "posts"}
           {member.reports > 0 && ` · ${member.reports} ${member.reports === 1 ? "report" : "reports"}`}
           {member.role && <b className="text-primary"> · {roleLabel(member.role)}</b>}
+          {member.verified && " · Verified"}
+          {member.plan && ` · ${planName(member.plan)}`}
           {member.is_deactivated && " · deactivated"}
           {member.is_suspended && <b className="text-destructive"> · suspended {member.suspended_until ? `until ${new Date(member.suspended_until).toLocaleDateString()}` : "until lifted"}</b>}
         </>}>
@@ -208,6 +215,21 @@ function Members({ role }: { role: TeamRole }) {
                 <Button type="submit" variant="destructive" disabled={busy || !reason}>Suspend @{chosen.username}</Button>
               </form>
             )}
+            {role !== "moderator" && (
+              <div className="space-y-2 border-t pt-4">
+                <h3 className="font-semibold">Plan and badge</h3>
+                <p className="text-sm text-muted-foreground">{chosen.plan ? `${planName(chosen.plan)} until ${new Date(chosen.plan_until!).toLocaleDateString()}.` : "No plan."} {chosen.verified ? "Verified." : "Not verified."}</p>
+                <div className="flex flex-wrap gap-2">
+                  <select aria-label="Plan to give" className={SELECT} value={gift.plan} onChange={(e) => setGift({ ...gift, plan: e.target.value })}>{PLANS.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select>
+                  <select aria-label="Days to give" className={SELECT} value={gift.days} onChange={(e) => setGift({ ...gift, days: e.target.value })}><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select>
+                  <Button variant="secondary" disabled={busy} onClick={() => void run("team_give_plan", { _user_id: chosen.id, _plan: gift.plan, _days: Number(gift.days) }, "Plan given")}>Give free</Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" disabled={busy} onClick={() => void run("set_verified", { _user_id: chosen.id, _verified: !chosen.verified }, chosen.verified ? "Badge removed" : "Now verified")}>{chosen.verified ? "Remove Verified" : "Make Verified"}</Button>
+                  {chosen.plan && <Button variant="destructive" disabled={busy} onClick={() => { if (window.confirm(`End ${planName(chosen.plan)} now? This doesn't refund them.`)) void run("team_end_plan", { _user_id: chosen.id }, "Plan ended"); }}>End plan</Button>}
+                </div>
+              </div>
+            )}
             {role === "owner" && !chosen.is_suspended && !chosen.is_deactivated && (
               <div className="space-y-2 border-t pt-4">
                 <h3 className="font-semibold">Role on the PIXEL team</h3>
@@ -231,6 +253,88 @@ function RoleSelect({ person, role, busy, onChange }: { person: PersonRow; role:
       <option value="">Not on the team</option>
       {TEAM_ROLES.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}
     </select>
+  );
+}
+
+// ── Plans ──────────────────────────────────────────────────────────────────
+interface PlansData {
+  income_30: number; income_before: number; plans: { plan: PlanId; price_kes: number; members: number }[];
+  payments: { reference: string; plan: PlanId; amount_kes: number; channel: string | null; paid_at: string; user_id: string; username: string | null }[];
+}
+const CHANNELS: Record<string, string> = { mobile_money: "M-Pesa", card: "card" };
+
+function Plans() {
+  const [data, setData] = useState<PlansData | null>();
+  const load = useCallback(async () => {
+    setData(undefined);
+    const { data: result, error } = await db.rpc("team_plans");
+    if (error) console.error("[admin] Could not load plans", error);
+    setData(error ? null : (result as PlansData));
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (data === undefined) return <Loading />;
+  if (!data) return <Failed retry={() => void load()} />;
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <p className="text-sm text-muted-foreground">Paid in the last 30 days</p>
+        <p className="text-3xl font-bold">KES {data.income_30.toLocaleString()}</p>
+        <p className="text-xs text-muted-foreground">KES {data.income_before.toLocaleString()} in the 30 days before. Paystack's fees and any refunds aren't taken off.</p>
+      </Card>
+      <div className="grid grid-cols-3 gap-3">
+        {data.plans.map((plan) => (
+          <Card key={plan.plan} className="p-3 text-center"><BadgeIcon kind={plan.plan} className="mx-auto h-7 w-7" /><p className="mt-1 text-2xl font-bold">{plan.members}</p><p className="text-xs text-muted-foreground">{planName(plan.plan)}, KES {plan.price_kes.toLocaleString()}</p></Card>
+        ))}
+      </div>
+      <h2 className="font-semibold">Latest payments</h2>
+      {data.payments.length === 0 ? <Empty>No payments yet.</Empty> : (
+        <Card className="divide-y divide-border">
+          {data.payments.map((payment) => (
+            <div key={payment.reference} className="px-4 py-3 text-sm">
+              <p className="flex justify-between gap-3"><span><Name id={payment.user_id} username={payment.username} /> · {planName(payment.plan)}</span><b className="shrink-0">KES {payment.amount_kes.toLocaleString()}</b></p>
+              <p className="break-all text-xs text-muted-foreground">{new Date(payment.paid_at).toLocaleString()}{payment.channel && ` · ${CHANNELS[payment.channel] ?? payment.channel}`} · {payment.reference}</p>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ── Verification ───────────────────────────────────────────────────────────
+interface VerifyRequest extends Omit<PersonRow, "id"> { id: string; user_id: string; created_at: string; category: string; reason: string }
+
+function Verification() {
+  const [requests, setRequests] = useState<VerifyRequest[] | null>();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data, error } = await db.rpc("team_verification_requests");
+    if (error) console.error("[admin] Could not load verification requests", error);
+    setRequests(error ? null : (data as VerifyRequest[]));
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const review = async (request: VerifyRequest, status: "approved" | "denied") => {
+    setBusy(true);
+    if (await change("review_pixel_verification", { p_request_id: request.id, p_status: status, p_review_note: notes[request.id] ?? "" }, status === "approved" ? "Now verified" : "Request declined")) { refreshBadge(request.user_id); await load(); }
+    setBusy(false);
+  };
+  if (requests === undefined) return <Loading />;
+  if (!requests) return <Failed retry={() => void load()} />;
+  if (!requests.length) return <Empty>No requests waiting.</Empty>;
+  return (
+    <div className="space-y-3">
+      {requests.map((request) => (
+        <div key={request.id} className="space-y-2">
+          <PersonLine person={{ ...request, id: request.user_id }} detail={`${request.category.replace("_", " ")} · asked ${new Date(request.created_at).toLocaleDateString()}`} />
+          <Card className="space-y-3 p-4">
+            <p className="whitespace-pre-wrap break-words text-sm">{request.reason}</p>
+            <Input aria-label={`Note for ${request.username}`} maxLength={500} placeholder="Why not (they will see this if you decline)" value={notes[request.id] ?? ""} onChange={(e) => setNotes({ ...notes, [request.id]: e.target.value })} />
+            <div className="flex gap-2"><Button size="sm" disabled={busy} onClick={() => void review(request, "approved")}>Verify</Button><Button size="sm" variant="secondary" disabled={busy} onClick={() => void review(request, "denied")}>Decline</Button></div>
+          </Card>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -371,7 +475,9 @@ const Admin = () => {
   const { section } = useParams();
   switch (section) {
     case undefined: return <AdminLayout title="Admin" subtitle="How PIXEL is doing, and what needs you.">{() => <Overview />}</AdminLayout>;
-    case "members": return <AdminLayout title="Members" subtitle="Find someone, suspend them or give them a role.">{(role) => <Members role={role} />}</AdminLayout>;
+    case "members": return <AdminLayout title="Members" subtitle="Find someone, suspend them, give them a plan or a role.">{(role) => <Members role={role} />}</AdminLayout>;
+    case "plans": return <AdminLayout title="Plans" subtitle="Who has a plan, and what came in." needs="admin">{() => <Plans />}</AdminLayout>;
+    case "verification": return <AdminLayout title="Verification" subtitle="Check that people are who they say before you verify them." needs="admin">{() => <Verification />}</AdminLayout>;
     case "announcements": return <AdminLayout title="Announcements" subtitle="Tell everyone on PIXEL something." needs="admin">{() => <Announcements />}</AdminLayout>;
     case "team": return <AdminLayout title="Team" subtitle="Who helps run PIXEL." needs="admin">{(role) => <Team role={role} />}</AdminLayout>;
     case "log": return <AdminLayout title="Log" subtitle="Everything the team has done, newest first." needs="admin">{() => <Log />}</AdminLayout>;

@@ -2,8 +2,8 @@
 export const SUPPORT_EMAIL = "support@primegramx.co.ke";
 export const MINIMUM_AGE = 13;
 /** Change this when the terms, privacy policy or rules change in a way people must agree to again. */
-export const TERMS_VERSION = "2026-12-24";
-const UPDATED = "Last updated 24 December 2026.";
+export const TERMS_VERSION = "2026-12-25";
+const UPDATED = "Last updated 25 December 2026.";
 
 export interface LegalPageContent {
   title: string;
@@ -40,7 +40,11 @@ export const legalPages = {
         "Marketplace listings, jobs, events and fundraisers are posted by members, not by PIXEL. We don't check them, handle the payments or guarantee them. Meet in safe places and don't pay for something you can't verify.",
       ] },
       { title: "Paid features", text: [
-        "Premium features show their price before you pay, and payments are handled by a payment company. Your rights to a refund under the law are not affected by these terms.",
+        "PIXEL is free to use. Spark, Nova and Eclipse are optional plans that add a badge, profile style and tools. The price is shown before you pay, and Paystack handles the payment.",
+        "Each payment gives you 30 days. Plans don't renew by themselves and we never charge you again without you paying again. If you move to a bigger plan, the value of your remaining days is added to it. When a plan ends, its badge and features stop, and your posts stay.",
+        "If you paid by mistake or a plan didn't work, email us. Your rights to a refund under the law are not affected by these terms.",
+        "PIXEL plans and Primegram Premium are separate. Paying for one doesn't give you the other.",
+        "The Verified badge can't be bought. We give it when we have checked who someone is, and can remove it if that changes or they break the rules.",
       ] },
       { title: "Prime AI and other services", text: [
         "Prime AI can be wrong. Don't rely on it for medical, legal or financial decisions.",
@@ -70,6 +74,8 @@ export const legalPages = {
         "Messages and calls: the messages, photos and voice notes you send, and who you called and when. We don't record calls. Messages are not end-to-end encrypted.",
         "Connections and activity: friends, followers, people you block, stories and reels you viewed, and when you were last active if you leave Activity status on.",
         "Reports and appeals you send us, including a copy of the reported content.",
+        "Plans: which plan you have, what you paid, when, and whether it was by M-Pesa or card.",
+        "Verified requests: what you tell us about who you are, if you ask for the badge.",
         "Device details: if you turn on push notifications, the address needed to reach your device and its browser type. We also keep a list of where your login is signed in, with the browser type and IP address, so you can check it and we can tell you about new sign-ins. Our hosting companies also see your IP address.",
         "Location: only what you type into a post or listing. The Android app may ask for permission, but PIXEL doesn't collect your phone's location.",
       ] },
@@ -90,7 +96,7 @@ export const legalPages = {
         "Google: Google sign-in, push notifications on Android and in Chrome, and YouTube playback and song lookup.",
         "Google Gemini and Groq: automatic safety checks on the photo and words of a post before it is published, and what you type or send to Prime AI. If both are busy, Prime AI may use Pollinations.",
         "Spotify, GIPHY and TheSportsDB: music search, GIF search and sports information.",
-        "Paystack: payments for paid features. We don't see your full card number.",
+        "Paystack: payments for paid features. It gets your email address and what you are paying for. We don't see your full card number.",
         "GitHub: hosting the website and the Android download.",
       ], text: ["Some of these companies store data outside your country, including outside Kenya."] },
       { title: "How long we keep it", text: [

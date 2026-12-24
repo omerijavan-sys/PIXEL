@@ -14,6 +14,8 @@ export const ADMIN_SECTIONS: { to: string; label: string; needs: TeamRole }[] = 
   { to: "/admin", label: "Overview", needs: "moderator" },
   { to: "/admin/members", label: "Members", needs: "moderator" },
   { to: "/admin/reports", label: "Moderation", needs: "moderator" },
+  { to: "/admin/plans", label: "Plans", needs: "admin" },
+  { to: "/admin/verification", label: "Verification", needs: "admin" },
   { to: "/admin/announcements", label: "Announcements", needs: "admin" },
   { to: "/admin/team", label: "Team", needs: "admin" },
   { to: "/admin/log", label: "Log", needs: "admin" },
@@ -34,6 +36,11 @@ export function describeAction(entry: { action: string; content_type: string | n
     case "accept_appeal": return "accepted the appeal of";
     case "decline_appeal": return "declined the appeal of";
     case "set_role": return "changed the role of";
+    case "give_plan": return "gave a plan to";
+    case "end_plan": return "ended the plan of";
+    case "verify": return "verified";
+    case "unverify": return "removed the Verified badge of";
+    case "decline_verification": return "declined the Verified request of";
     case "announce": return "posted an announcement";
     case "end_announcement": return "ended an announcement";
     default: return entry.action.replace(/_/g, " ");

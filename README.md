@@ -81,7 +81,7 @@ PIXEL Lite is the same app built for low-end phones and small data plans (`VITE_
 
 **Web:** `https://omerijavan-sys.github.io/PIXEL/lite/`, built by the Pages workflow (`npm run build:lite` locally).
 
-**Android:** app id `com.pixel.lite`, installs beside PIXEL, LITE icons from `android/lite/res`. The `Build PIXEL Lite APK` workflow publishes an **unsigned** APK to the [`pixel-lite-android-latest` release](https://github.com/omerijavan-sys/PIXEL/releases/tag/pixel-lite-android-latest). PIXEL Lite has its own signing key, kept outside GitHub; sign each build with it (`zipalign -p 4`, then `apksigner sign`) and raise `versionCode`/`versionName` in `android/app/build.gradle` (the `lite` branch) for each release. The signed APK is published in the Prime Store. Lite has no phone push yet: Firebase must first get an Android app for `com.pixel.lite`.
+**Android:** app id `com.pixel.lite`, installs beside PIXEL, LITE icons from `android/lite/res`. The `Build PIXEL Lite APK` workflow publishes an **unsigned** APK to the [`pixel-lite-android-latest` release](https://github.com/omerijavan-sys/PIXEL/releases/tag/pixel-lite-android-latest). PIXEL Lite has its own signing key, kept outside GitHub; sign each build with it (`zipalign -p 4`, then `apksigner sign`) and raise `versionCode`/`versionName` in `android/app/build.gradle` (the `lite ?` values) for each release. The signed APK is published in the Prime Store. Lite has no phone push yet: Firebase must first get an Android app for `com.pixel.lite`.
 
 ## Push notifications
 

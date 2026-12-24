@@ -17,6 +17,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { PushSettings } from "@/components/PushSettings";
 import { disablePush } from "@/lib/push";
 import { legalLinks } from "@/lib/legal";
+import { IS_LITE } from "@/lib/lite";
+import { DataSaverSettings } from "@/components/DataSaverSettings";
 
 type SettingsItem = {
   icon: LucideIcon;
@@ -28,7 +30,10 @@ type SettingsItem = {
 };
 type SettingsSection = { title: string; description?: string; items: SettingsItem[] };
 
-const APK_URL = "https://github.com/omerijavan-sys/PIXEL/releases/download/pixel-android-latest/PIXEL.apk";
+// Lite's signed APK lives in the Prime Store, beside full PIXEL.
+const APK_URL = IS_LITE
+  ? "https://auroraprime.co.ke/downloads/pixel-lite.apk"
+  : "https://github.com/omerijavan-sys/PIXEL/releases/download/pixel-android-latest/PIXEL.apk";
 
 const Settings = () => {
   const { user } = useAuth();
@@ -126,7 +131,7 @@ const Settings = () => {
     {
       title: "Tools and resources",
       items: [
-        { icon: Download, label: "Download the Android app", href: APK_URL },
+        { icon: Download, label: IS_LITE ? "Download PIXEL Lite for Android" : "Download the Android app", href: APK_URL },
         { icon: Info, label: "About PIXEL", to: "/about" },
         ...legalLinks.map(({ path, label }) => ({ icon: path === "/delete-account" ? Trash2 : FileText, label, to: path })),
       ],
@@ -193,6 +198,8 @@ const Settings = () => {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         )}
+
+        {IS_LITE && (!needle || "data saver videos photos".includes(needle) || needle.includes("data")) && <DataSaverSettings />}
 
         {(!needle || "push notifications".includes(needle) || needle.includes("push")) && <PushSettings />}
 

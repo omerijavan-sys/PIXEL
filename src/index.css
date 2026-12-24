@@ -298,3 +298,28 @@ video::-webkit-media-controls-overlay-play-button { display: none !important; -w
 .sky-dusk { background-image: radial-gradient(circle at 25% 80%, #fb923c, transparent 50%), radial-gradient(circle at 75% 60%, #db2777, transparent 50%), linear-gradient(#312e81, #4c1d95); }
 .sky-deep { background-image: radial-gradient(circle at 30% 20%, #2dd4bf, transparent 45%), radial-gradient(circle at 80% 70%, #2563eb, transparent 50%), linear-gradient(#0c4a6e, #020617); }
 .sky-galaxy { background-image: radial-gradient(circle at 18% 25%, #fff 0 1px, transparent 2px), radial-gradient(circle at 62% 18%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 82% 55%, #fff 0 1px, transparent 2px), radial-gradient(circle at 38% 68%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 70% 30%, #7c3aed, transparent 45%), radial-gradient(circle at 25% 65%, #0891b2, transparent 45%), linear-gradient(#0f0a24, #020617); }
+
+/* PIXEL Lite (html.lite, set by src/lib/lite.ts): no frosted-glass blur, which low-end phones
+   redraw on every scroll, and no decorative animation. Spinners and story progress still move. */
+html.lite *,
+html.lite *::before,
+html.lite *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.lite *:not(.animate-spin):not(.animate-story-progress):not(.animate-story-burst):not(.lite-keep-motion),
+html.lite *:not(.animate-spin):not(.animate-story-progress)::before,
+html.lite *:not(.animate-spin):not(.animate-story-progress)::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+/* Without blur, see-through panels need a solid backing to stay readable. */
+html.lite {
+  --background: 0 0% 5%;
+  --card: 0 0% 9%;
+  --popover: 0 0% 11%;
+  --secondary: 0 0% 16%;
+  --muted: 0 0% 15%;
+}

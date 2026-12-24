@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Maximize2, Volume2, VolumeX, X } from "lucide-react";
+import { Maximize2, Play, Volume2, VolumeX, X } from "lucide-react";
+import { useAutoLoad } from "@/lib/lite";
 import { PageLayout, Empty } from "@/components/PageLayout";
 import { ProtectedVideo } from "@/components/ProtectedMedia";
 import { Card } from "@/components/ui/card";
@@ -38,13 +39,16 @@ function useAutoplay(ref: React.RefObject<HTMLVideoElement>, enabled: boolean) {
 function ClipCard({ clip, paused, onOpen }: { clip: Clip; paused: boolean; onOpen: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useGlobalMute();
-  useAutoplay(ref, !paused);
+  // Lite with autoplay off: nothing downloads until the clip is opened.
+  const auto = useAutoLoad("videos");
+  useAutoplay(ref, !paused && auto);
   return (
     <Card className="overflow-hidden">
       <div className="relative">
         <button type="button" onClick={onOpen} className="block w-full" aria-label="View full screen">
           <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} muted={muted} loop playsInline
-            preload="metadata" className="max-h-[70vh] w-full bg-black object-contain" />
+            preload={auto ? "metadata" : "none"} className={`max-h-[70vh] w-full bg-black object-contain ${auto ? "" : "aspect-video"}`} />
+          {!auto && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-white/15 p-4 text-white"><Play className="h-8 w-8" /></span></span>}
           <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white"><Maximize2 className="h-4 w-4" /></span>
         </button>
         <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? "Unmute" : "Mute"}

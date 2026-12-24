@@ -6,6 +6,7 @@ import { MediaEditor, type EditorResult } from "@/components/MediaEditor";
 import type { Edits } from "@/lib/media-edit";
 import type { PostMusic } from "@/lib/music";
 import { compressVideo } from "@/lib/compress-video";
+import { IS_LITE, shrinkPhoto } from "@/lib/lite";
 import { Link, useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -163,7 +164,8 @@ const Create = () => {
         });
         if (insertError) throw insertError;
       } else {
-        const blob = file;
+        // Lite uploads photos at phone size (at most 1280 px), much smaller than camera originals.
+        const blob = IS_LITE ? await shrinkPhoto(file) : file;
         const fileName = `${user.id}/${crypto.randomUUID()}.jpg`;
         const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, blob);
         if (uploadError) throw uploadError;

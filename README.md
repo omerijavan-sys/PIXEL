@@ -69,6 +69,20 @@ npm run android:apk
 
 The generated APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## PIXEL Lite
+
+PIXEL Lite is the same app built for low-end phones and small data plans (`VITE_LITE=true`, see `src/lib/lite.ts`). It uses the same accounts, posts and messages as PIXEL.
+
+- **Data saver** (Settings): videos and Reels wait for a tap by default (or play by themselves on Wi-Fi or always); photos load by themselves, or on Wi-Fi only, or on a tap.
+- Photos you post, add to stories or send in messages are made at most 1280 px (JPEG); videos are re-encoded at 480p / 1.2 Mbps.
+- No moving background, no frosted-glass blur, no decorative animation; Reels scrolled past let go of their video.
+- Pages download only when opened, the feed loads 12 posts at a time, and loaded data is reused for 2 minutes instead of reloading whenever the app comes back.
+- Built for Chrome 69 and newer WebViews, so it runs on old Android 6+ phones that never updated their WebView.
+
+**Web:** `https://omerijavan-sys.github.io/PIXEL/lite/`, built by the Pages workflow (`npm run build:lite` locally).
+
+**Android:** app id `com.pixel.lite`, installs beside PIXEL, LITE icons from `android/lite/res`. The `Build PIXEL Lite APK` workflow publishes an **unsigned** APK to the [`pixel-lite-android-latest` release](https://github.com/omerijavan-sys/PIXEL/releases/tag/pixel-lite-android-latest). PIXEL Lite has its own signing key, kept outside GitHub; sign each build with it (`zipalign -p 4`, then `apksigner sign`) and raise `versionCode`/`versionName` in `android/app/build.gradle` (the `lite` branch) for each release. The signed APK is published in the Prime Store. Lite has no phone push yet: Firebase must first get an Android app for `com.pixel.lite`.
+
 ## Push notifications
 
 Every row added to the `notifications` table is also sent as a push to the recipient's devices by the `pixel-push` edge function (migration `20261217130000_pixel_push_notifications.sql` adds the device table and the trigger). People turn pushes on for each device in **Settings → Push notifications**.

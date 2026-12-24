@@ -1,9 +1,12 @@
+import { IS_LITE } from "@/lib/lite";
+
 export interface CompressedVideo { file: File | Blob; ext: string; contentType: string; compressed: boolean }
 
-const MIN_SIZE = 6 * 1024 * 1024; // smaller clips are already cheap to stream
+// PIXEL Lite uploads at 480p / 1.2 Mbps: about half the data, and still clear on a phone screen.
+const MIN_SIZE = (IS_LITE ? 3 : 6) * 1024 * 1024; // smaller clips are already cheap to stream
 const MAX_SECONDS = 300;          // re-encoding runs at playback speed, so cap how long we'll wait
-const MAX_SHORT_SIDE = 720;
-const VIDEO_BPS = 2_500_000;
+const MAX_SHORT_SIDE = IS_LITE ? 480 : 720;
+const VIDEO_BPS = IS_LITE ? 1_200_000 : 2_500_000;
 const HD_SHORT_SIDE = 1080; // Nova and up
 const HD_VIDEO_BPS = 6_000_000;
 const AUDIO_BPS = 96_000;

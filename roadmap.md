@@ -47,6 +47,6 @@
 - [x] Phase 5 is live: `20261227090000_pixel_shop_crews` applied and `pixel-push` redeployed (done 2026-12-24 with owner confirmation)
 - [x] Calls: Cloudflare relay, notices for phones with PIXEL closed, ringing when the app opens mid-call, no-answer and microphone messages
 - [x] Reply to and unsend messages (chats and group chats); Home loads older posts; voice-note files now go with their message or account
-- [ ] Go live: `20261228090000_pixel_messages_calls` on the live `pixel` schema, redeploy `pixel-push` (calls), merge to `main`
+- [x] Went live: `20261228090000_pixel_messages_calls`, `pixel-push` (calls)
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

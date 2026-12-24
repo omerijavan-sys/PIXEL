@@ -139,6 +139,11 @@ All colors MUST be HSL.
     0 8px 24px -8px hsla(291, 64%, 40%, 0.25);
 }
 
+/* Pop-ups stay centred on the screen: the position above would push them off its bottom edge. */
+.glass[role="dialog"] {
+  position: fixed;
+}
+
 /* Liquid-glass Card primitive */
 .liquid-glass {
   position: relative;

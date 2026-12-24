@@ -19,7 +19,8 @@ export type NotificationRow = {
   event_id?: string | null;
 };
 
-export type PushMessage = { title: string; body: string; url: string; tag: string };
+/** `ttl`: how many seconds a phone that is off or offline may still get it, a day unless given. */
+export type PushMessage = { title: string; body: string; url: string; tag: string; ttl?: number };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,6 +62,9 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
   switch (n.type) {
     case "message":
       return { title: actor, body: text || "Sent you a message", url, tag: `dm-${n.from_user_id ?? n.id}` };
+    // Useless once the ringing stops; the call stays in Notifications.
+    case "call":
+      return { title: actor, body: `${text || "Call"}: tap to answer`, url, tag: `call-${n.from_user_id ?? n.id}`, ttl: 40 };
     case "mention":
       return { title: "PIXEL", body: withText(`${actor} mentioned you`), url, tag: `mention-${n.id}` };
     case "story_reply":

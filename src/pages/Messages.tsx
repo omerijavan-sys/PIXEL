@@ -1,5 +1,8 @@
 import { mediaStorage } from "@/lib/media-storage";
-import { useState, useEffect, useRef } from "react";
+import { deleteMyContent } from "@/lib/delete-content";
+import { messagePreview } from "@/lib/messages";
+import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -34,6 +37,7 @@ interface Message {
   content: string;
   created_at: string;
   read_at: string | null;
+  reply_to?: string | null;
 }
 
 interface MessageReaction {
@@ -65,18 +69,35 @@ const formatDuration = (seconds: number) => {
 };
 
 const CallOverlay = ({
-  user, remoteUserId, callType, selectedProfile, isCaller, onEnd,
+  user, remoteUserId, callType, selectedProfile, isCaller, onEnd, onConnected,
 }: {
   user: { id: string }; remoteUserId: string; callType: "audio" | "video";
-  selectedProfile: Profile | undefined; isCaller: boolean; onEnd: () => void;
+  selectedProfile: Profile | undefined; isCaller: boolean; onEnd: () => void; onConnected: () => void;
 }) => {
   const { localVideoRef, remoteVideoRef, isConnected, isMuted, isVideoOff, callDuration, startCall, answerCall, hangup, toggleMute, toggleVideo } = useWebRTC({
     userId: user.id, remoteUserId, callType, onCallEnded: onEnd,
   });
 
   useEffect(() => {
-    if (isCaller) startCall(); else answerCall();
+    let closed = false;
+    (isCaller ? startCall() : answerCall()).catch((error: unknown) => {
+      if (closed) return;
+      console.error("[calls] Could not start", error);
+      const refused = error instanceof DOMException && error.name === "NotAllowedError";
+      toast({ title: refused ? "Allow the microphone to make calls" : "The call couldn't start", description: refused ? (callType === "video" ? "PIXEL also needs the camera for video calls." : "You can change this in your browser or phone settings.") : "Check your microphone and camera, then try again.", variant: "destructive" });
+      hangup();
+    });
+    return () => { closed = true; };
   }, []);
+  useEffect(() => { if (isConnected) onConnected(); }, [isConnected, onConnected]);
+  // Answered, but the two phones never reached each other. The caller has a timer of its own.
+  const hangupRef = useRef(hangup);
+  useEffect(() => { hangupRef.current = hangup; }, [hangup]);
+  useEffect(() => {
+    if (isCaller || isConnected) return;
+    const timer = setTimeout(() => { toast({ title: "Couldn't connect the call" }); hangupRef.current(); }, 30000);
+    return () => clearTimeout(timer);
+  }, [isCaller, isConnected]);
 
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
@@ -226,6 +247,10 @@ const Messages = () => {
     void typingChannel.current?.send({ type: "broadcast", event: "typing", payload: { from: user.id } });
   };
   const [messages, setMessages] = useState<Message[]>([]);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [listVersion, setListVersion] = useState(0);
+  const sending = useRef(false);
+  useEffect(() => setReplyTo(null), [selectedChat]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -239,6 +264,8 @@ const Messages = () => {
   const [showGroups, setShowGroups] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
+  const lastMessagesRef = useRef(lastMessages);
+  useEffect(() => { lastMessagesRef.current = lastMessages; }, [lastMessages]);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
   const [searchText, setSearchText] = useState("");
@@ -302,7 +329,7 @@ const Messages = () => {
       setUnreadCounts(counts);
     };
     void fetchLastMessages().catch((error: unknown) => console.error("[messages] Could not load conversations", error));
-  }, [user, profiles]);
+  }, [user, profiles, listVersion]);
 
   const { data: showActivity } = useQuery({
     queryKey: ["show-activity", user?.id],
@@ -340,12 +367,27 @@ const Messages = () => {
 
   // While our call rings, watch for the other person declining it.
   const currentCallId = useRef<string | null>(null);
+  const callConnected = useRef(false);
   const [placedCallId, setPlacedCallId] = useState<string | null>(null);
   const ringingCallId = activeCall && placedCallId === activeCall.sessionId ? placedCallId : null;
   useEffect(() => {
     if (!ringingCallId) return;
     let handled = false;
+    const giveUp = (title: string) => {
+      if (handled || callConnected.current) return;
+      handled = true;
+      void markCallEnded(ringingCallId);
+      setActiveCall((call) => (call?.sessionId === ringingCallId ? null : call));
+      toast({ title });
+    };
+    let timer = setTimeout(() => giveUp("No answer"), 45000);
+    let answered = false;
     const onStatus = (status?: string) => {
+      if (status === "active" && !answered) {
+        answered = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => giveUp("Couldn't connect the call"), 30000);
+      }
       if (status !== "rejected" || handled) return;
       handled = true;
       setActiveCall((call) => (call?.sessionId === ringingCallId ? null : call));
@@ -359,7 +401,7 @@ const Messages = () => {
         // They may have declined before this subscription was ready.
         if (state === "SUBSCRIBED") void supabase.from("call_sessions").select("status").eq("id", ringingCallId).maybeSingle().then(({ data }) => onStatus(data?.status));
       });
-    return () => { void supabase.removeChannel(channel); };
+    return () => { clearTimeout(timer); void supabase.removeChannel(channel); };
   }, [ringingCallId]);
 
   useEffect(() => {
@@ -372,7 +414,7 @@ const Messages = () => {
         if (msg.sender_id !== selectedChat) {
           setUnreadCounts((prev) => ({ ...prev, [msg.sender_id]: (prev[msg.sender_id] ?? 0) + 1 }));
           const sender = profiles?.find(p => p.id === msg.sender_id);
-          toast({ title: `New message from ${sender?.username || "someone"}`, description: msg.content.substring(0, 80) });
+          toast({ title: `New message from ${sender?.username || "someone"}`, description: messagePreview(msg.content).substring(0, 80) });
         }
         // AI auto-reply on the user's behalf when enabled for this chat
         if (aiChats.has(msg.sender_id) && !msg.content.startsWith("[")) {
@@ -482,22 +524,50 @@ const Messages = () => {
     }
   };
 
-  const sendMessage = async () => {
-    if (!messageText.trim() || !selectedChat || !user) return;
-    const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content: messageText }).select().single();
-    if (error) { toast({ title: "Error", description: "Failed to send message", variant: "destructive" }); return; }
+  const insertMessage = async (content: string) => {
+    if (!selectedChat || !user) return false;
+    const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content, reply_to: replyTo?.id ?? null }).select().single();
+    if (error) { console.error("[messages] Could not send", error); toast({ title: "Couldn't send your message", description: "Try again.", variant: "destructive" }); return false; }
+    setReplyTo(null);
     setMessages((prev) => [...prev, sent]);
-    await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: messageText.substring(0, 100) });
-    setMessageText("");
+    setLastMessages((prev) => ({ ...prev, [selectedChat]: sent }));
+    await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: messagePreview(content).substring(0, 100) });
+    return true;
   };
 
-  const insertMessage = async (content: string) => {
-    if (!selectedChat || !user) return;
-    const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content }).select().single();
-    if (error) { toast({ title: "Error", description: "Failed to send", variant: "destructive" }); return; }
-    setMessages((prev) => [...prev, sent]);
-    await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: content.substring(0, 100) });
+  const sendMessage = async () => {
+    const text = messageText;
+    if (!text.trim() || sending.current) return;
+    sending.current = true;
+    if (await insertMessage(text)) setMessageText((current) => (current === text ? "" : current));
+    sending.current = false;
   };
+
+  /** Takes a message off the screen and refreshes the chat list. Also used when the other person unsends one. */
+  const dropMessage = useCallback((id: string) => {
+    setMessages((prev) => prev.filter((message) => message.id !== id));
+    setReplyTo((current) => (current?.id === id ? null : current));
+    if (Object.values(lastMessagesRef.current).some((message) => message.id === id)) setListVersion((version) => version + 1);
+  }, []);
+
+  const unsend = async (id: string) => {
+    if (!window.confirm("Unsend this message? It disappears for both of you, but they may have already read it.")) return;
+    try {
+      await deleteMyContent("message", id);
+      dropMessage(id);
+    } catch (error) {
+      console.error("[messages] Could not unsend", error);
+      toast({ title: "Couldn't unsend that message", description: "Try again.", variant: "destructive" });
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase.channel(`unsent-${user.id}`)
+      .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "messages" }, ({ old }) => dropMessage((old as { id: string }).id))
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user, dropMessage]);
 
   const uploadToStorage = async (blob: Blob, ext: string) => {
     if (!user) return null;
@@ -577,6 +647,7 @@ const Messages = () => {
     if (!selectedChat || !user) return;
     const sessionId = crypto.randomUUID();
     currentCallId.current = sessionId;
+    callConnected.current = false;
     setActiveCall({ type, isCaller: true, sessionId });
     const { error } = await supabase.from("call_sessions").insert({ id: sessionId, caller_id: user.id, receiver_id: selectedChat, call_type: type, status: "ringing" });
     if (error) {
@@ -663,10 +734,7 @@ const Messages = () => {
           const unread = unreadCounts[profile.id] ?? 0;
           const online = onlineIds.has(profile.id);
           const preview = last
-            ? last.content.startsWith("[gif]") ? "GIF" : last.content.startsWith("[image]") ? "Photo"
-              : last.content.startsWith("[video]") ? "Video"
-                : last.content.startsWith("[voice]") ? "Voice message"
-                  : last.content
+            ? messagePreview(last.content)
             : `@${profile.username}`;
           return (
             <button
@@ -758,11 +826,12 @@ const Messages = () => {
             </div>
           )}
 
-          <div className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
+          <div data-thread className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
             {messages.map((message) => {
               const own = message.sender_id === user?.id;
+              const answered = message.reply_to ? messages.find((other) => other.id === message.reply_to) : undefined;
               return (
-                <div key={message.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"}`}>
+                <div key={message.id} data-message={message.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"}`}>
                   {!own && (
                     <Avatar className="mb-5 h-7 w-7 shrink-0">
                       <AvatarImage src={selectedProfile.avatar_url || undefined} alt="" />
@@ -802,6 +871,7 @@ const Messages = () => {
                         ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
                         : "rounded-bl-md border-white/10 bg-white/[0.07] text-zinc-100 backdrop-blur-xl"
                     } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") || message.content.startsWith("[gif]") ? "p-1.5" : ""}`}>
+                      {message.reply_to && <ReplyQuote id={message.reply_to} name={answered && (answered.sender_id === user?.id ? "You" : selectedProfile.username)} content={answered?.content} />}
                       <MessageContent content={message.content} own={own} />
                     </div>
                     {(messageReactions[message.id]?.length ?? 0) > 0 && (
@@ -815,9 +885,11 @@ const Messages = () => {
                         {messageReactions[message.id].length > 1 && <span className="pl-0.5 text-[10px] text-zinc-400">{messageReactions[message.id].length}</span>}
                       </button>
                     )}
-                    <span className="mt-1 flex items-center gap-1 px-1 text-[10px] text-zinc-500">
+                    <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-zinc-400">
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}
+                      <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setReplyTo(message)}>Reply</button>
+                      {own && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void unsend(message.id)}>Unsend</button>}
                       <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">Report</ReportButton>
                     </span>
                   </div>
@@ -839,6 +911,7 @@ const Messages = () => {
               </div>
             ) : (
               <>
+              {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : selectedProfile.username} content={replyTo.content} onCancel={() => setReplyTo(null)} />}
               {peerTyping && <p className="px-3 pb-1 text-xs italic text-fuchsia-200" aria-live="polite">typing…</p>}
               <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
                 <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
@@ -898,7 +971,7 @@ const Messages = () => {
             {filteredProfiles.map((profile) => {
               const last = lastMessages[profile.id];
               const unread = unreadCounts[profile.id] ?? 0;
-              const preview = last ? last.content.startsWith("[gif]") ? "GIF" : last.content.startsWith("[image]") ? "Photo" : last.content.startsWith("[video]") ? "Video" : last.content.startsWith("[voice]") ? "Voice message" : last.content : `@${profile.username}`;
+              const preview = last ? messagePreview(last.content) : `@${profile.username}`;
               return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:bg-white/[0.07]">
                 <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.full_name || profile.username}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>
@@ -918,7 +991,7 @@ const Messages = () => {
       {!selectedChat && <BottomNav />}
 
       {activeCall && user && selectedChat && (
-        <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={endCall} />
+        <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={endCall} onConnected={() => { callConnected.current = true; }} />
       )}
     </div>
   );

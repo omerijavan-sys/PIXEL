@@ -125,7 +125,7 @@ const Reels = () => {
         ) : (
           shown.map((reel, index) => (
             <div key={reel.id} className="h-full w-full snap-start snap-always">
-              <ReelCard reel={reel} isActive={index === currentIndex} />
+              <ReelCard reel={reel} isActive={index === currentIndex} onDeleted={() => { setReels((current) => current.filter((r) => r.id !== reel.id)); setCurrentIndex((i) => Math.max(0, Math.min(i, shown.length - 2))); }} />
             </div>
           ))
         )}

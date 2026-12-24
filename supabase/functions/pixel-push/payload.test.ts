@@ -37,6 +37,11 @@ describe("pixel-push secret check", () => {
 });
 
 describe("pixel-push message text", () => {
+  test("calls ring once and don't arrive late", () => {
+    expect(buildPush(row({ type: "call", title: "@amina called you", body: "Voice call" }), "Amina"))
+      .toEqual({ title: "Amina", body: "Voice call: tap to answer", url: "/messages?with=u2", tag: "call-u2", ttl: 40 });
+  });
+
   test("messages show the sender and text, and open the chat", () => {
     expect(buildPush(row({ type: "message", body: "See you at 6" }), "Amina")).toEqual({
       title: "Amina", body: "See you at 6", url: "/messages?with=u2", tag: "dm-u2",

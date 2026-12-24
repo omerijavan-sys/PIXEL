@@ -26,6 +26,20 @@ export const RealtimeNotifications = () => {
     if (!userId) return;
     listenForTaps();
 
+    const RING_MS = 45000;
+    const ring = async (call: { id: string; caller_id: string; call_type: string; status: string }, left = RING_MS) => {
+      if (call.status !== "ringing") return;
+      const { data: caller } = await supabase.from("profiles").select("username, full_name, avatar_url").eq("id", call.caller_id).single();
+      setIncomingCall({
+        sessionId: call.id,
+        callerId: call.caller_id,
+        type: call.call_type,
+        callerName: caller?.full_name || caller?.username || "Unknown",
+        callerAvatar: caller?.avatar_url || null,
+      });
+      setTimeout(() => setIncomingCall((current) => (current?.sessionId === call.id ? null : current)), left);
+    };
+
     // Listen for incoming calls
     const callChannel = supabase
       .channel("incoming-calls")
@@ -37,28 +51,7 @@ export const RealtimeNotifications = () => {
           table: "call_sessions",
           filter: `receiver_id=eq.${userId}`,
         },
-        async (payload) => {
-          const call = payload.new as any;
-          if (call.status === "ringing") {
-            // Fetch caller profile
-            const { data: caller } = await supabase
-              .from("profiles")
-              .select("username, full_name, avatar_url")
-              .eq("id", call.caller_id)
-              .single();
-
-            setIncomingCall({
-              sessionId: call.id,
-              callerId: call.caller_id,
-              type: call.call_type,
-              callerName: caller?.full_name || caller?.username || "Unknown",
-              callerAvatar: caller?.avatar_url || null,
-            });
-
-            // Auto-dismiss after 30s
-            setTimeout(() => setIncomingCall((current) => (current?.sessionId === call.id ? null : current)), 30000);
-          }
-        }
+        (payload) => void ring(payload.new as Parameters<typeof ring>[0])
       )
       // The caller hung up, or the call was picked up or declined on another device.
       .on(
@@ -69,7 +62,13 @@ export const RealtimeNotifications = () => {
           if (call.status !== "ringing") setIncomingCall((current) => (current?.sessionId === call.id ? null : current));
         }
       )
-      .subscribe();
+      .subscribe((state) => {
+        if (state !== "SUBSCRIBED") return;
+        // PIXEL may have been opened from the call's notification, while it was already ringing.
+        void supabase.from("call_sessions").select("id, caller_id, call_type, status, created_at").eq("receiver_id", userId).eq("status", "ringing")
+          .gt("created_at", new Date(Date.now() - RING_MS).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+          .then(({ data }) => { if (data) void ring(data, Math.min(RING_MS, Math.max(5000, RING_MS - (Date.now() - new Date(data.created_at).getTime())))); });
+      });
 
     // Listen for incoming messages
     const msgChannel = supabase

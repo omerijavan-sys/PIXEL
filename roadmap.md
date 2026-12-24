@@ -35,7 +35,7 @@
 - [x] Apply `20261224090000_pixel_delete_own_files` to the live `pixel` schema and deploy `post-safety-check` (done 2026-12-24 with owner confirmation)
 - [ ] Confirm the safety check with a real post by a signed-in person, then read its server logs
 - [ ] AI assistant connection (`mcp`): needs Supabase's OAuth server switched on, which affects the login shared with Primegram X; then rebuild with the real project id and deploy
-- [ ] Let people delete their own reels (`delete_my_content` already supports it)
+- [x] Let people delete their own reels
 - [x] Phase 2: PIXEL's own team roles, admin overview, members, announcements and action log
 - [x] Apply `20261224120000_pixel_admin_team` to the live `pixel` schema, carrying the Primegram X admin over as owner (done 2026-12-24 with owner confirmation)
 - [x] Phase 3: PIXEL subscriptions (Spark, Nova, Eclipse), and a Verified badge that admins give and nobody can buy
@@ -45,4 +45,8 @@
 - [x] Phase 4 is live: `20261226090000_pixel_aura` applied and `pixel-push` redeployed (done 2026-12-24 with owner confirmation)
 - [x] Phase 5: token shop, crews with a shared bonus, and a season recap to share
 - [x] Phase 5 is live: `20261227090000_pixel_shop_crews` applied and `pixel-push` redeployed (done 2026-12-24 with owner confirmation)
+- [x] Calls: Cloudflare relay, notices for phones with PIXEL closed, ringing when the app opens mid-call, no-answer and microphone messages
+- [x] Reply to and unsend messages (chats and group chats); Home loads older posts; voice-note files now go with their message or account
+- [ ] Go live: `20261228090000_pixel_messages_calls` on the live `pixel` schema, redeploy `pixel-push` (calls), merge to `main`
+- [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

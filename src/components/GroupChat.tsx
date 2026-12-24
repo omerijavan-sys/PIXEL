@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeft, Plus, Send, Users, Check } from "lucide-react";
+import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { deleteMyContent } from "@/lib/delete-content";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +18,7 @@ interface GroupMessage {
   sender_id: string;
   content: string;
   created_at: string;
+  reply_to?: string | null;
 }
 
 interface Group {
@@ -38,6 +41,8 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [messageText, setMessageText] = useState("");
+  const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
+  useEffect(() => setReplyTo(null), [selectedGroup]);
   const [showCreate, setShowCreate] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -78,6 +83,11 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     setGroups((groupsData as Group[]) || []);
   };
 
+  const dropMessage = (id: string) => {
+    setMessages(prev => prev.filter(m => m.id !== id));
+    setReplyTo(current => current?.id === id ? null : current);
+  };
+
   const fetchMessages = async (groupId: string) => {
     const { data } = await supabase.from("group_messages").select("*").eq("group_id", groupId).order("created_at", { ascending: true });
     setMessages((data as GroupMessage[]) || []);
@@ -89,8 +99,10 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     const channel = supabase
       .channel("group-" + selectedGroup)
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "group_messages", filter: `group_id=eq.${selectedGroup}` }, (payload) => {
-        setMessages(prev => [...prev, payload.new as GroupMessage]);
+        const incoming = payload.new as GroupMessage;
+        setMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev, incoming]);
       })
+      .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_messages" }, ({ old }) => dropMessage((old as { id: string }).id))
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [selectedGroup]);
@@ -124,8 +136,28 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
 
   const sendMessage = async () => {
     if (!messageText.trim() || !selectedGroup || !user) return;
-    await supabase.from("group_messages").insert({ group_id: selectedGroup, sender_id: user.id, content: messageText });
+    const text = messageText;
     setMessageText("");
+    const { data: sent, error } = await supabase.from("group_messages").insert({ group_id: selectedGroup, sender_id: user.id, content: text, reply_to: replyTo?.id ?? null }).select().single();
+    if (error) {
+      console.error("[groups] Could not send", error);
+      setMessageText(text);
+      toast.error("Couldn't send your message. Try again.");
+      return;
+    }
+    setReplyTo(null);
+    setMessages(prev => prev.some(m => m.id === sent.id) ? prev : [...prev, sent]);
+  };
+
+  const unsend = async (id: string) => {
+    if (!window.confirm("Unsend this message? It disappears for everyone, but some may have already read it.")) return;
+    try {
+      await deleteMyContent("group_message", id);
+      dropMessage(id);
+    } catch (error) {
+      console.error("[groups] Could not unsend", error);
+      toast.error("Couldn't unsend that message. Try again.");
+    }
   };
 
   const toggleMember = (id: string) => {
@@ -146,14 +178,20 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
           <Users className="h-5 w-5 text-primary" />
           <h3 className="font-semibold truncate">{group?.name}</h3>
         </div>
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div data-thread className="flex-1 overflow-y-auto p-4 space-y-3">
           {messages.map(msg => (
-            <div key={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
+            <div key={msg.id} data-message={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] rounded-2xl px-4 py-2 ${msg.sender_id === user?.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                 {msg.sender_id !== user?.id && <p className="text-[10px] font-semibold text-accent mb-0.5">{getSenderName(msg.sender_id)}</p>}
-                <p className="text-sm">{msg.content}</p>
+                {msg.reply_to && (() => {
+                  const answered = messages.find(m => m.id === msg.reply_to);
+                  return <ReplyQuote id={msg.reply_to} name={answered && getSenderName(answered.sender_id)} content={answered?.content} />;
+                })()}
+                <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                 <p className="text-[10px] opacity-60 mt-1 flex items-center gap-2">
                   {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  <button type="button" className="py-1 hover:underline" onClick={() => setReplyTo(msg)}>Reply</button>
+                  {msg.sender_id === user?.id && <button type="button" className="py-1 hover:underline" onClick={() => void unsend(msg.id)}>Unsend</button>}
                   <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">Report</ReportButton>
                 </p>
               </div>
@@ -161,9 +199,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
           ))}
           <div ref={messagesEndRef} />
         </div>
-        <div className="p-3 border-t border-border shrink-0 flex gap-2">
+        <div className="p-3 border-t border-border shrink-0">
+          {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : getSenderName(replyTo.sender_id)} content={replyTo.content} onCancel={() => setReplyTo(null)} />}
+          <div className="flex gap-2">
           <Input value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => e.key === "Enter" && sendMessage()} placeholder="Type a message..." className="flex-1" />
-          <Button onClick={sendMessage} size="icon"><Send className="h-5 w-5" /></Button>
+          <Button onClick={sendMessage} size="icon" aria-label="Send message"><Send className="h-5 w-5" /></Button>
+          </div>
         </div>
       </div>
     );

@@ -1,7 +1,7 @@
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { AuraCard } from "@/components/AuraCard";
 import { PlanReminder } from "@/components/PlanReminder";
-import { useState, useEffect, useCallback, memo, ComponentProps } from "react";
+import { useState, useEffect, useCallback, useRef, memo, ComponentProps } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Bot, Grid2X2, HelpCircle, Home as HomeIcon, MessageCircle, Plus, Radio,
@@ -41,19 +41,31 @@ const Home = () => {
     if (!authLoading && !user && !isGuest) navigate("/auth");
   }, [user, authLoading, navigate, isGuest]);
 
-  const fetchPosts = useCallback(async () => {
+  const PAGE = 30;
+  const loadedRef = useRef<{ count: number; oldest: string | null }>({ count: 0, oldest: null });
+  const [more, setMore] = useState<"yes" | "loading" | "failed" | "no">("no");
+  const endRef = useRef<HTMLDivElement>(null);
+
+  /** Refreshes everything already on screen, or adds the next page of older posts. */
+  const loadPosts = useCallback(async (older: boolean) => {
+    const { count, oldest } = loadedRef.current;
+    const size = older ? PAGE : Math.max(PAGE, count);
+    if (older) setMore("loading");
     try {
       type Row = Omit<ComponentProps<typeof PostCard>["post"], "image_url" | "video_url" | "caption" | "profiles"> & {
         image_url: string | null; video_url: string | null; caption: string | null;
         profiles: { id: string; username: string; avatar_url: string | null } | null;
       };
-      const { data, error } = await db
+      let query = db
         .from("posts")
         .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, music, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
         .order("created_at", { ascending: false })
-        .limit(30);
+        .limit(size);
+      if (older && oldest) query = query.lte("created_at", oldest);
+      const { data, error } = await query;
       if (error) throw error;
-      setPosts(((data ?? []) as unknown as Row[]).flatMap((post) => {
+      const rows = (data ?? []) as unknown as (Row & { created_at: string })[];
+      const next = rows.flatMap((post) => {
         if (!post.profiles) return [];
         return [{
           ...post,
@@ -65,13 +77,27 @@ const Home = () => {
             avatar_url: post.profiles.avatar_url ?? "",
           },
         }];
-      }));
+      });
+      loadedRef.current = { count: older ? count + rows.length : rows.length, oldest: rows[rows.length - 1]?.created_at ?? oldest };
+      setPosts((current) => older ? [...current, ...next.filter((post) => !current.some((shown) => shown.id === post.id))] : next);
+      setMore(rows.length === size ? "yes" : "no");
     } catch (error) {
       console.error("Error fetching posts:", error);
+      if (older) setMore("failed");
     } finally {
       setLoading(false);
     }
   }, []);
+  const fetchPosts = useCallback(() => loadPosts(false), [loadPosts]);
+
+  // Older posts load just before you reach the end.
+  useEffect(() => {
+    const end = endRef.current;
+    if (more !== "yes" || !end) return;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { observer.disconnect(); void loadPosts(true); } }, { rootMargin: "800px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [more, loading, authLoading, loadPosts]);
 
   useEffect(() => {
     fetchPosts();
@@ -231,6 +257,11 @@ const Home = () => {
                   <MemoizedPostCard key={post.id} post={post} onLikeChange={fetchPosts} isGuest={isGuest} />
                 ))
               )}
+              <div ref={endRef} className="flex min-h-px justify-center text-sm text-zinc-400">
+                {more === "loading" && <Loader2 className="my-4 h-6 w-6 animate-spin text-primary" aria-label="Loading more posts" />}
+                {more === "failed" && <Button variant="outline" className="my-4" onClick={() => void loadPosts(true)}>Couldn't load more. Try again</Button>}
+                {more === "no" && posts.length > PAGE && <p className="py-6">You're all caught up.</p>}
+              </div>
             </div>
           </div>
         </main>

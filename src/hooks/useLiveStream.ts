@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { WEBRTC_ICE_CONFIGURATION } from "@/hooks/useWebRTC";
+import { iceConfiguration, prepareIce } from "@/lib/ice";
 
 type LiveStream = Tables<"live_streams">;
 type Signal = Tables<"live_stream_signals">;
@@ -123,7 +123,7 @@ export function useLiveStream(userId: string) {
   }, [userId]);
 
   const createPeer = useCallback((remoteUserId: string, media?: MediaStream) => {
-    const peer = new RTCPeerConnection(WEBRTC_ICE_CONFIGURATION);
+    const peer = new RTCPeerConnection(iceConfiguration());
     media?.getTracks().forEach((track) => peer.addTrack(track, media));
     peer.onicecandidate = (event) => {
       if (event.candidate) {
@@ -223,7 +223,7 @@ export function useLiveStream(userId: string) {
 
   const startBroadcast = useCallback(async (title: string) => {
     setError(null);
-    const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    const [media] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: true, video: true }), prepareIce()]);
     let createdStreamId: string | null = null;
     try {
       const { data: stream, error: createError } = await supabase
@@ -269,6 +269,7 @@ export function useLiveStream(userId: string) {
 
   const joinBroadcast = useCallback(async (stream: LiveStream) => {
     setError(null);
+    await prepareIce();
     const { error: joinError } = await supabase.rpc("join_live_stream", { p_stream_id: stream.id });
     if (joinError) throw joinError;
     streamIdRef.current = stream.id;

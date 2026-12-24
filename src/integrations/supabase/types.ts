@@ -369,6 +369,7 @@ export type Database = {
           created_at: string
           group_id: string
           id: string
+          reply_to: string | null
           sender_id: string
         }
         ComputedFields: never
@@ -377,6 +378,7 @@ export type Database = {
           created_at?: string
           group_id: string
           id?: string
+          reply_to?: string | null
           sender_id: string
         }
         Update: {
@@ -384,6 +386,7 @@ export type Database = {
           created_at?: string
           group_id?: string
           id?: string
+          reply_to?: string | null
           sender_id?: string
         }
         Relationships: [
@@ -473,6 +476,7 @@ export type Database = {
           id: string
           read_at: string | null
           receiver_id: string
+          reply_to: string | null
           sender_id: string
         }
         ComputedFields: never
@@ -482,6 +486,7 @@ export type Database = {
           id?: string
           read_at?: string | null
           receiver_id: string
+          reply_to?: string | null
           sender_id: string
         }
         Update: {
@@ -490,6 +495,7 @@ export type Database = {
           id?: string
           read_at?: string | null
           receiver_id?: string
+          reply_to?: string | null
           sender_id?: string
         }
         Relationships: []

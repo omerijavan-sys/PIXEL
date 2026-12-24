@@ -1,8 +1,9 @@
-import { db } from "@/lib/db";
+import { db, errMessage } from "@/lib/db";
+import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
-import { ThumbsUp, MessageCircle, Share2, Flag, Volume2, VolumeX, Loader2, Music2 } from "lucide-react";
+import { ThumbsUp, MessageCircle, Share2, Flag, Volume2, VolumeX, Loader2, Music2, Trash2 } from "lucide-react";
 import { PixelBadge } from "@/components/PixelBadge";
 import { StyledName } from "@/components/StyledName";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -35,9 +36,10 @@ export interface ReelCardReel {
 interface ReelCardProps {
   reel: ReelCardReel;
   isActive?: boolean;
+  onDeleted?: () => void;
 }
 
-export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
+export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
   const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [liked, setLiked] = useState(false);
@@ -55,6 +57,20 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
   const lastTap = useRef(0);
   const { url: securedVideoUrl } = useStorageObjectUrl(reel.video_url, "reels");
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
+
+  const [deleting, setDeleting] = useState(false);
+  const remove = async () => {
+    if (!window.confirm("Delete this reel? This can't be undone.")) return;
+    setDeleting(true);
+    try {
+      await deleteMyContent("reel", reel.id);
+      toast.success("Reel deleted");
+      onDeleted?.();
+    } catch (error) {
+      toast.error(errMessage(error, "Couldn't delete the reel. Try again."));
+      setDeleting(false);
+    }
+  };
 
   const handleShare = async () => {
     const url = shareUrl(`/reels/${reel.id}`);
@@ -229,6 +245,12 @@ export const ReelCard = ({ reel, isActive }: ReelCardProps) => {
           <Flag className="h-6 w-6 text-white drop-shadow" />
           <span className="text-xs font-semibold text-white drop-shadow">Report</span>
         </ReportButton>
+        {user?.id === reel.profiles.id && (
+          <button className="flex flex-col items-center gap-1" disabled={deleting} onClick={() => void remove()} aria-label="Delete reel">
+            {deleting ? <Loader2 className="h-6 w-6 animate-spin text-white" /> : <Trash2 className="h-6 w-6 text-white drop-shadow" />}
+            <span className="text-xs font-semibold text-white drop-shadow">Delete</span>
+          </button>
+        )}
       </div>
 
       <div className="absolute bottom-5 left-4 right-20 z-10 text-white">

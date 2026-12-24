@@ -1,27 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-
-// WebRTC ICE configuration — uses Cloudflare STUN + OpenRelay TURN (UDP/TCP/TLS)
-// so calls connect reliably across symmetric NATs, mobile carriers, and firewalls.
-export const WEBRTC_ICE_CONFIGURATION: RTCConfiguration = {
-  iceServers: [
-    { urls: "stun:stun.cloudflare.com:3478" },
-    { urls: "stun:stun.l.google.com:19302" },
-    {
-      urls: [
-        "turn:openrelay.metered.ca:80",
-        "turn:openrelay.metered.ca:443",
-        "turn:openrelay.metered.ca:80?transport=tcp",
-        "turns:openrelay.metered.ca:443?transport=tcp",
-      ],
-      username: "openrelayproject",
-      credential: "openrelayproject",
-    },
-  ],
-  iceCandidatePoolSize: 10,
-  bundlePolicy: "max-bundle",
-  rtcpMuxPolicy: "require",
-};
+import { iceConfiguration, prepareIce } from "@/lib/ice";
 
 interface UseWebRTCOptions {
   userId: string;
@@ -40,6 +19,7 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
   const disconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isCallerRef = useRef(false);
+  const closedRef = useRef(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
@@ -47,6 +27,7 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
   const durationInterval = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const cleanup = useCallback(() => {
+    closedRef.current = true;
     if (durationInterval.current) { clearInterval(durationInterval.current); durationInterval.current = null; }
     if (disconnectTimer.current) { clearTimeout(disconnectTimer.current); disconnectTimer.current = null; }
     pendingCandidates.current = [];
@@ -68,7 +49,12 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
       audio: true,
       video: callType === "video",
     };
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    const [stream] = await Promise.all([navigator.mediaDevices.getUserMedia(constraints), prepareIce()]);
+    if (closedRef.current) {
+      // They hung up while the phone was still asking for the microphone.
+      stream.getTracks().forEach((track) => track.stop());
+      return null;
+    }
     localStream.current = stream;
     if (localVideoRef.current) {
       localVideoRef.current.srcObject = stream;
@@ -78,7 +64,7 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
 
   const createPeerConnection = useCallback(
     (stream: MediaStream) => {
-      const pc = new RTCPeerConnection(WEBRTC_ICE_CONFIGURATION);
+      const pc = new RTCPeerConnection(iceConfiguration());
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
       const remote = new MediaStream();
@@ -190,7 +176,9 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
 
   const startCall = useCallback(async () => {
     isCallerRef.current = true;
+    closedRef.current = false;
     const stream = await setupMediaStream();
+    if (!stream) return;
     const channel = setupSignaling();
     const pc = createPeerConnection(stream);
     const offer = await pc.createOffer();
@@ -204,7 +192,9 @@ export function useWebRTC({ userId, remoteUserId, callType, onCallEnded }: UseWe
 
   const answerCall = useCallback(async () => {
     isCallerRef.current = false;
+    closedRef.current = false;
     const stream = await setupMediaStream();
+    if (!stream) return;
     createPeerConnection(stream);
     // Tell the caller we are listening, so it (re)sends the offer we may have missed while the phone rang.
     setupSignaling(() => {

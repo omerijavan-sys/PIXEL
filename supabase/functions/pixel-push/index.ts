@@ -98,7 +98,7 @@ async function deliver(db: SupabaseClient, userId: string, push: PushMessage) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh!, auth: s.auth! } },
           payload,
-          { TTL: 86400, topic: push.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined },
+          { TTL: push.ttl ?? 86400, urgency: "high", topic: push.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined },
         );
         sent++;
       } catch (e) {
@@ -122,7 +122,7 @@ async function deliver(db: SupabaseClient, userId: string, push: PushMessage) {
             token: s.endpoint,
             notification: { title: push.title, body: push.body },
             data: { url: push.url, tag: push.tag },
-            android: { priority: "HIGH", notification: { tag: push.tag } },
+            android: { priority: "HIGH", ...(push.ttl ? { ttl: `${push.ttl}s` } : {}), notification: { tag: push.tag } },
           },
         }),
       });

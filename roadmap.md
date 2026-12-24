@@ -50,6 +50,5 @@
 - [x] Went live: `20261228090000_pixel_messages_calls`, `pixel-push` (calls)
 - [x] Went live: `20261229090000_pixel_call_privacy` (who can call you)
 - [x] Went live: `20261230090000_pixel_message_requests`, `pixel-push` (request links)
-- [ ] Go live: `20270101090000_pixel_group_notifications`, redeploy `pixel-push`, then merge to `main`
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

@@ -52,3 +52,4 @@
 - [x] Went live: `20261230090000_pixel_message_requests`, `pixel-push` (request links)
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing
+- [x] Several photos per post, tagging people, reactions on comments, hiding posts, editing messages, photos/voice notes/GIFs in groups, choosing notifications, deactivated people out of the Messages list

@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { AccountData } from "@/components/AccountData";
+import { HiddenPosts } from "@/components/HiddenPosts";
 import { CallPrivacy } from "@/components/CallPrivacy";
 import { Devices } from "@/components/Devices";
 import { useAuth } from "@/contexts/AuthContext";
@@ -241,6 +242,7 @@ const PrivacySecurity = () => {
               <Switch checked={settings.show_activity} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("show_activity", value)} />
             </div>
             <CallPrivacy />
+            <HiddenPosts />
           </CardContent></Card>
 
           {settings.is_private && (

@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Send, Trash2, Loader2, X } from "lucide-react";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
+import { CommentReaction, type Reaction } from "@/components/CommentReaction";
+import { db } from "@/lib/db";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
 
@@ -16,6 +18,7 @@ interface Comment {
   user_id: string;
   parent_id: string | null;
   created_at: string;
+  reactions: Reaction[];
   profiles: {
     id: string;
     username: string;
@@ -54,18 +57,18 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
     try {
       const { data, error } =
         targetType === "reel"
-          ? await supabase
+          ? await db
               .from("reel_comments")
-              .select(COMMENT_COLUMNS)
+              .select(`${COMMENT_COLUMNS}, reactions:reel_comment_reactions(user_id, reaction)`)
               .eq("reel_id", targetId)
               .order("created_at", { ascending: true })
-          : await supabase
+          : await db
               .from("comments")
-              .select(COMMENT_COLUMNS)
+              .select(`${COMMENT_COLUMNS}, reactions:comment_reactions(user_id, reaction)`)
               .eq("post_id", targetId)
               .order("created_at", { ascending: true });
       if (error) throw error;
-      const list = (data ?? []) as Comment[];
+      const list = ((data ?? []) as unknown as Comment[]).map((comment) => ({ ...comment, reactions: comment.reactions ?? [] }));
       setComments(list);
       onCountChangeRef.current?.(list.length);
     } catch {
@@ -160,8 +163,9 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
             )}
             <p className="text-sm whitespace-pre-wrap break-words">{comment.text}</p>
           </div>
-          <div className="mt-0.5 flex items-center gap-3 px-2 text-[11px] text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 whitespace-nowrap px-2 text-[11px] text-muted-foreground">
             <span>{formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}</span>
+            <CommentReaction type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} userId={user?.id} initial={comment.reactions} />
             {user && (
               <button type="button" onClick={() => startReply(comment)} className="font-semibold hover:text-foreground">
                 Reply

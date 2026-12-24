@@ -87,6 +87,13 @@ describe("pixel-push message text", () => {
     });
   });
 
+  test("tags and comment reactions quote what they are about", () => {
+    const tag = buildPush(row({ type: "tag", title: "Ben tagged you in a post", body: "Beach day", post_id: "p1" }), "Ben");
+    expect(tag.body).toBe('Ben tagged you in a post: "Beach day"');
+    expect(tag.tag).toBe("tag-p1");
+    expect(buildPush(row({ type: "comment_reaction", title: "Ben loved your comment", body: "Nice", post_id: "p1" }), "Ben").body).toBe('Ben loved your comment: "Nice"');
+  });
+
   test("unknown types fall back to the stored title", () => {
     expect(buildPush(row({ type: "something_new", title: "Hello", from_user_id: null }), null)).toEqual({
       title: "Hello", body: "You have a new notification", url: "/notifications", tag: `n-${id}`,

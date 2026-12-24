@@ -11,7 +11,7 @@ import { PrimeAI } from "@/components/PrimeAI";
 import { PostCard } from "@/components/PostCard";
 import { StoriesExperience } from "@/components/StoriesExperience";
 import { BottomNav } from "@/components/BottomNav";
-import { db } from "@/lib/db";
+import { normalizePosts, queryFeed } from "@/lib/posts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -52,32 +52,14 @@ const Home = () => {
     const size = older ? PAGE : Math.max(PAGE, count);
     if (older) setMore("loading");
     try {
-      type Row = Omit<ComponentProps<typeof PostCard>["post"], "image_url" | "video_url" | "caption" | "profiles"> & {
-        image_url: string | null; video_url: string | null; caption: string | null;
-        profiles: { id: string; username: string; avatar_url: string | null } | null;
-      };
-      let query = db
-        .from("posts")
-        .select(`id, image_url, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, music, profiles:user_id (id, username, avatar_url), likes (user_id, reaction)`)
+      let query = queryFeed()
         .order("created_at", { ascending: false })
         .limit(size);
       if (older && oldest) query = query.lte("created_at", oldest);
       const { data, error } = await query;
       if (error) throw error;
-      const rows = (data ?? []) as unknown as (Row & { created_at: string })[];
-      const next = rows.flatMap((post) => {
-        if (!post.profiles) return [];
-        return [{
-          ...post,
-          image_url: post.image_url ?? "",
-          video_url: post.video_url ?? undefined,
-          caption: post.caption ?? "",
-          profiles: {
-            ...post.profiles,
-            avatar_url: post.profiles.avatar_url ?? "",
-          },
-        }];
-      });
+      const rows = (data ?? []) as unknown as { created_at: string }[];
+      const next = normalizePosts(rows);
       loadedRef.current = { count: older ? count + rows.length : rows.length, oldest: rows[rows.length - 1]?.created_at ?? oldest };
       setPosts((current) => older ? [...current, ...next.filter((post) => !current.some((shown) => shown.id === post.id))] : next);
       setMore(rows.length === size ? "yes" : "no");

@@ -7,24 +7,12 @@ import { Header } from "@/components/Header";
 import { PostCard } from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { normalizePosts, queryPosts, type FeedPost } from "@/lib/posts";
 import { supabase } from "@/integrations/supabase/client";
-
-type SavedPost = {
-  id: string;
-  image_url: string | null;
-  video_url: string | null;
-  media_type: string;
-  caption: string | null;
-  created_at: string;
-  user_id: string;
-  audience: string;
-  profiles: { id: string; username: string; avatar_url: string | null };
-  likes: { user_id: string; reaction: string }[];
-};
 
 const SavedPosts = () => {
   const { user, loading: authLoading } = useAuth();
-  const [posts, setPosts] = useState<SavedPost[]>([]);
+  const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -47,12 +35,9 @@ const SavedPosts = () => {
           if (active) setPosts([]);
           return;
         }
-        const { data, error: postsError } = await supabase
-          .from("posts")
-          .select("id, image_url, video_url, media_type, caption, created_at, user_id, audience, profiles:user_id(id, username, avatar_url), likes(user_id, reaction)")
-          .in("id", postIds);
+        const { data, error: postsError } = await queryPosts().in("id", postIds);
         if (postsError) throw postsError;
-        const postById = new Map((data ?? []).map((post) => [post.id, post as SavedPost]));
+        const postById = new Map(normalizePosts(data).map((post) => [post.id, post]));
         if (active) setPosts(postIds.flatMap((id) => {
           const post = postById.get(id);
           return post ? [post] : [];
@@ -89,12 +74,7 @@ const SavedPosts = () => {
             {posts.map((post) => (
               <PostCard
                 key={post.id}
-                post={{
-                  ...post,
-                  image_url: post.image_url ?? "",
-                  video_url: post.video_url ?? undefined,
-                  caption: post.caption ?? "",
-                }}
+                post={post}
               />
             ))}
           </div>

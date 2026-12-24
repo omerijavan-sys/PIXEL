@@ -26,6 +26,7 @@ export function useWatchChatGroups(userId?: string) {
     const refresh = () => void queryClient.invalidateQueries({ queryKey: ["chat-groups"] });
     const channel = supabase.channel(`chat-groups-${userId}`)
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "group_messages" }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "group_messages" }, refresh)
       .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_messages" }, refresh)
       .subscribe();
     return () => { void supabase.removeChannel(channel); };

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ProtectedImage } from "@/components/ProtectedMedia";
+import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { RichText } from "@/components/RichText";
 import { formatDistanceToNow } from "date-fns";
 
@@ -47,7 +48,7 @@ export function PollBlock({ postId, options }: { postId: string; options: string
 }
 
 interface OriginalPost {
-  id: string; caption: string | null; image_url: string | null; created_at: string;
+  id: string; caption: string | null; image_url: string | null; photos: string[] | null; created_at: string;
   profiles: { id: string; username: string } | null;
 }
 
@@ -55,7 +56,7 @@ interface OriginalPost {
 export function RepostEmbed({ postId }: { postId: string }) {
   const [original, setOriginal] = useState<OriginalPost | null | undefined>(undefined);
   useEffect(() => {
-    void db.from("posts").select("id, caption, image_url, created_at, profiles:user_id (id, username)").eq("id", postId).maybeSingle()
+    void db.from("posts").select("id, caption, image_url, photos, created_at, profiles:user_id (id, username)").eq("id", postId).maybeSingle()
       .then(({ data }) => setOriginal((data as unknown as OriginalPost | null) ?? null));
   }, [postId]);
 
@@ -64,7 +65,8 @@ export function RepostEmbed({ postId }: { postId: string }) {
     <div className="mx-3 mb-3 overflow-hidden rounded-xl border border-white/15 bg-black/30 sm:mx-4">
       {original ? (
         <>
-          {original.image_url && <ProtectedImage src={original.image_url} bucket="posts" alt="Original post" className="max-h-80 w-full object-cover" />}
+          {original.photos && original.photos.length > 1 ? <div className="relative aspect-[4/5] w-full"><PhotoCarousel photos={original.photos} alt="Original post" /></div>
+            : original.image_url && <ProtectedImage src={original.image_url} bucket="posts" alt="Original post" className="max-h-80 w-full object-cover" />}
           <div className="p-3 text-sm">
             <p className="flex items-center gap-1 text-xs text-zinc-400"><Repeat2 className="h-3 w-3" />
               <Link to={`/profile/${original.profiles?.id}`} className="font-semibold text-zinc-200">{original.profiles?.username}</Link>

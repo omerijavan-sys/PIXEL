@@ -6,13 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Bell, BellOff, Loader2, Plus, Send, Users } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Loader2, Mic, Paperclip, Plus, Send, Users, X } from "lucide-react";
 import { GroupPeople, PeoplePicker } from "@/components/GroupPeople";
 import { db, errMessage } from "@/lib/db";
 import { useChatGroups, type ChatGroup } from "@/lib/chat-groups";
-import { messagePreview } from "@/lib/messages";
+import { canEdit, messagePreview } from "@/lib/messages";
 import { useGroupInvites, type GroupInvite } from "@/lib/group-invites";
-import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { useChatMedia } from "@/hooks/useChatMedia";
+import { GifPicker } from "@/components/GifPicker";
+import { MessageContent, keepAtEnd } from "@/components/MessageContent";
+import { EditBar, ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
 import { deleteMyContent } from "@/lib/delete-content";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
@@ -25,6 +28,7 @@ interface GroupMessage {
   content: string;
   created_at: string;
   reply_to?: string | null;
+  edited_at?: string | null;
 }
 
 interface Profile {
@@ -40,10 +44,23 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedGroup = searchParams.get("group");
   const setSelectedGroup = useCallback((id: string | null) => setSearchParams(id ? { group: id } : { groups: "1" }, { replace: !id }), [setSearchParams]);
+  const openGroup = useRef(selectedGroup);
+  openGroup.current = selectedGroup;
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
-  useEffect(() => setReplyTo(null), [selectedGroup]);
+  const [editing, setEditing] = useState<GroupMessage | null>(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  /** Forgets the edit in progress, of any message or of one that has gone. */
+  const stopEditing = useCallback((id?: string) => {
+    if (!editingRef.current || (id && editingRef.current.id !== id)) return;
+    setEditing(null);
+    setMessageText("");
+  }, []);
+  useEffect(() => { setReplyTo(null); stopEditing(); }, [selectedGroup, stopEditing]);
   const [showCreate, setShowCreate] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
@@ -106,7 +123,10 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const dropMessage = (id: string) => {
     setMessages(prev => prev.filter(m => m.id !== id));
     setReplyTo(current => current?.id === id ? null : current);
+    stopEditing(id);
   };
+
+  const applyUpdate = (next: Partial<GroupMessage> & { id: string }) => setMessages(prev => prev.map(m => m.id === next.id ? { ...m, ...next } : m));
 
   const fetchMessages = async (groupId: string) => {
     const { data } = await supabase.from("group_messages").select("*").eq("group_id", groupId).order("created_at", { ascending: true });
@@ -127,6 +147,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
         setMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev, incoming]);
         if (incoming.sender_id !== user?.id) seen();
       })
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "group_messages", filter: `group_id=eq.${selectedGroup}` }, ({ new: next }) => applyUpdate(next as GroupMessage))
       .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_messages" }, ({ old }) => dropMessage((old as { id: string }).id))
       .subscribe();
     return () => { document.removeEventListener("visibilitychange", seen); supabase.removeChannel(channel); };
@@ -150,19 +171,41 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     setCreating(false);
   };
 
-  const sendMessage = async () => {
-    if (!messageText.trim() || !selectedGroup || !user) return;
-    const text = messageText;
-    setMessageText("");
-    const { data: sent, error } = await supabase.from("group_messages").insert({ group_id: selectedGroup, sender_id: user.id, content: text, reply_to: replyTo?.id ?? null }).select().single();
+  const sending = useRef(false);
+  const insertMessage = async (content: string) => {
+    if (!selectedGroup || !user) return false;
+    const { data: sent, error } = await supabase.from("group_messages").insert({ group_id: selectedGroup, sender_id: user.id, content, reply_to: replyTo?.id ?? null }).select().single();
     if (error) {
       console.error("[groups] Could not send", error);
-      setMessageText(text);
       toast.error("Couldn't send your message. Try again.");
-      return;
+      return false;
     }
     setReplyTo(null);
-    setMessages(prev => prev.some(m => m.id === sent.id) ? prev : [...prev, sent]);
+    // A voice note or photo can finish sending after you have opened another group.
+    if (openGroup.current === sent.group_id) setMessages(prev => prev.some(m => m.id === sent.id) ? prev : [...prev, sent]);
+    return true;
+  };
+  const { uploading, isRecording, recordingTime, handleFileSelect, startRecording, stopRecording, cancelRecording } = useChatMedia(user?.id, insertMessage);
+  const startEditing = (message: GroupMessage) => { setReplyTo(null); setEditing(message); setMessageText(message.content); };
+
+  const sendMessage = async () => {
+    const text = messageText;
+    if (!text.trim() || sending.current) return;
+    sending.current = true;
+    if (editing) {
+      const { data, error } = await db.rpc("edit_message", { _type: "group_message", _id: editing.id, _text: text });
+      if (error) {
+        console.error("[groups] Could not edit", error);
+        toast.error(errMessage(error, "Couldn't change your message. Try again."));
+      } else {
+        applyUpdate({ id: editing.id, content: text, edited_at: data as string });
+        stopEditing();
+      }
+    } else {
+      setMessageText("");
+      if (!await insertMessage(text)) setMessageText(text);
+    }
+    sending.current = false;
   };
 
   const unsend = async (id: string) => {
@@ -195,7 +238,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
         </div>
         <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
           onLeft={() => { setShowPeople(false); setSelectedGroup(null); void refetchGroups(); }} />
-        <div data-thread className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div data-thread onLoadCapture={keepAtEnd} className="flex-1 overflow-y-auto p-4 space-y-3">
           {messages.map(msg => (
             <div key={msg.id} data-message={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] rounded-2xl px-4 py-2 ${msg.sender_id === user?.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
@@ -204,10 +247,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
                   const answered = messages.find(m => m.id === msg.reply_to);
                   return <ReplyQuote id={msg.reply_to} name={answered && getSenderName(answered.sender_id)} content={answered?.content} />;
                 })()}
-                <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
-                <p className="text-[10px] opacity-60 mt-1 flex items-center gap-2">
+                <MessageContent content={msg.content} own={msg.sender_id === user?.id} />
+                <p className="text-[10px] opacity-60 mt-1 flex flex-wrap items-center gap-x-2">
                   {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  <button type="button" className="py-1 hover:underline" onClick={() => setReplyTo(msg)}>Reply</button>
+                  {msg.edited_at && <span>Edited</span>}
+                  <button type="button" className="py-1 hover:underline" onClick={() => { if (editing) stopEditing(); setReplyTo(msg); }}>Reply</button>
+                  {msg.sender_id === user?.id && canEdit(msg) && <button type="button" className="py-1 hover:underline" onClick={() => startEditing(msg)}>Edit</button>}
                   {msg.sender_id === user?.id && <button type="button" className="py-1 hover:underline" onClick={() => void unsend(msg.id)}>Unsend</button>}
                   <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">Report</ReportButton>
                 </p>
@@ -218,10 +263,26 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
         </div>
         <div className="p-3 border-t border-border shrink-0">
           {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : getSenderName(replyTo.sender_id)} content={replyTo.content} onCancel={() => setReplyTo(null)} />}
-          <div className="flex gap-2">
-          <Input value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => e.key === "Enter" && sendMessage()} placeholder="Type a message..." className="flex-1" />
-          <Button onClick={sendMessage} size="icon" aria-label="Send message"><Send className="h-5 w-5" /></Button>
-          </div>
+          {editing && <EditBar content={editing.content} onCancel={() => stopEditing()} />}
+          {isRecording ? (
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="icon" aria-label="Cancel recording" onClick={cancelRecording}><X className="h-5 w-5" /></Button>
+              <span className="flex flex-1 items-center gap-2 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-rose-500" />Recording... {recordingTime}s</span>
+              <Button size="icon" aria-label="Send voice message" onClick={stopRecording}><Send className="h-5 w-5" /></Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1">
+              {!editing && <>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label="Attach photo or video" onClick={() => fileInput.current?.click()}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-[10px] font-semibold" aria-label="GIF" onClick={() => setGifOpen(true)}>GIF</Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label="Record voice message" onClick={() => void startRecording()}><Mic className="h-4 w-4" /></Button>
+              </>}
+              <Input value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void sendMessage(); }} placeholder="Type a message..." aria-label="Type a message" className="min-w-0 flex-1" />
+              <Button onClick={() => void sendMessage()} size="icon" className="shrink-0" disabled={!messageText.trim()} aria-label={editing ? "Save changes" : "Send message"}><Send className="h-5 w-5" /></Button>
+            </div>
+          )}
+          <input ref={fileInput} type="file" accept="image/*,video/*" className="hidden" onChange={e => void handleFileSelect(e)} />
+          <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={url => void insertMessage(`[gif]${url}`)} />
         </div>
       </div>
     );

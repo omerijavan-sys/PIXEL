@@ -6,8 +6,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SearchExtras } from "@/components/SearchExtras";
+import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
+import { Images, Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 
@@ -50,9 +51,10 @@ const Explore = () => {
 
   const fetchPosts = async (tag: string): Promise<any[]> => {
     try {
-      let request = supabase
+      let request = db
         .from("posts")
-        .select("id, image_url, video_url, media_type, caption, user_id, profiles:user_id(username, avatar_url), likes(count)");
+        .select("id, image_url, photos, video_url, media_type, caption, user_id, profiles:user_id(username, avatar_url), likes(count), hidden_posts ()")
+        .is("hidden_posts", null);
       if (TOPICS[tag]) request = request.filter("caption", "imatch", `\\m(${TOPICS[tag]})\\M`);
       const { data, error } = await request.order("created_at", { ascending: false }).limit(48);
       if (error) throw error;
@@ -202,13 +204,16 @@ const Explore = () => {
                         <span className="line-clamp-4">{post.caption || "Post"}</span>
                       </span>
                     ) : (
-                      <ProtectedImage
-                        src={post.image_url}
-                        bucket="posts"
-                        alt={post.caption || "Post"}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                      />
+                      <>
+                        <ProtectedImage
+                          src={post.image_url}
+                          bucket="posts"
+                          alt={post.caption || "Post"}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                        />
+                        {post.photos?.length > 1 && <Images aria-label={`${post.photos.length} photos`} className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />}
+                      </>
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <p className="text-[10px] text-white truncate">

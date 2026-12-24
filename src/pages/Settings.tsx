@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { NotificationChoices } from "@/components/NotificationChoices";
 import { PushSettings } from "@/components/PushSettings";
 import { disablePush } from "@/lib/push";
 import { legalLinks } from "@/lib/legal";
@@ -195,6 +196,7 @@ const Settings = () => {
         )}
 
         {(!needle || "push notifications".includes(needle) || needle.includes("push")) && <PushSettings />}
+        {user && (!needle || "choose your notifications reactions comments mentions".includes(needle) || needle.includes("notif")) && <NotificationChoices />}
 
         {visibleShortcuts.length > 0 && (
           <section className="mb-6">

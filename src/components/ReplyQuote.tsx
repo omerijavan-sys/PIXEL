@@ -11,12 +11,16 @@ export function ReplyQuote({ id, name, content }: { id: string; name?: string; c
   );
 }
 
-/** Above the text box while you are answering a message. */
-export function ReplyBar({ name, content, onCancel }: { name: string; content: string; onCancel: () => void }) {
+function Bar({ title, cancel, content, onCancel }: { title: string; cancel: string; content: string; onCancel: () => void }) {
   return (
     <div className="mb-2 flex items-center gap-2 rounded-xl border-l-2 border-primary bg-white/5 py-1.5 pl-3 pr-1 text-xs">
-      <span className="min-w-0 flex-1"><b className="block truncate">Replying to {name}</b><span className="block truncate opacity-70">{messagePreview(content)}</span></span>
-      <button type="button" aria-label="Cancel reply" onClick={onCancel} className="rounded-full p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
+      <span className="min-w-0 flex-1"><b className="block truncate">{title}</b><span className="block truncate opacity-70">{messagePreview(content)}</span></span>
+      <button type="button" aria-label={cancel} onClick={onCancel} className="rounded-full p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
     </div>
   );
 }
+
+/** Above the text box while you are answering a message. */
+export const ReplyBar = ({ name, ...rest }: { name: string; content: string; onCancel: () => void }) => <Bar title={`Replying to ${name}`} cancel="Cancel reply" {...rest} />;
+/** Above the text box while you are changing one. */
+export const EditBar = (props: { content: string; onCancel: () => void }) => <Bar title="Editing your message" cancel="Cancel editing" {...props} />;

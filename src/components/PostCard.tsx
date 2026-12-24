@@ -5,7 +5,7 @@ import { PixelBadge } from "@/components/PixelBadge";
 import { StyledName } from "@/components/StyledName";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
-import { CalendarClock, Send, Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff } from "lucide-react";
+import { CalendarClock, Send, Pencil, Pin, PinOff, Repeat2, Globe, Lock, Users, MessageCircle, Bookmark, MoreHorizontal, Volume2, VolumeX, BookmarkCheck, Share2, Flag, Trash2, Copy, Loader2, Ban, ImageOff, EyeOff, UserRoundPlus, UserRoundX } from "lucide-react";
 import { CommentsSection } from "@/components/CommentsSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -23,6 +23,9 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { Textarea } from "@/components/ui/textarea";
 import { RichText } from "@/components/RichText";
 import { PollBlock, RepostEmbed } from "@/components/PostExtras";
+import { PhotoCarousel } from "@/components/PhotoCarousel";
+import { TagPeopleDialog, TaggedLine } from "@/components/TagPeople";
+import type { TaggedPerson } from "@/lib/posts";
 import { db, errMessage } from "@/lib/db";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { POST_AUDIENCES, POST_REACTIONS, getPostReaction, topReactions, type PostAudience, type PostReaction } from "@/lib/reactions";
@@ -31,6 +34,9 @@ interface PostCardProps {
   post: {
     id: string;
     image_url: string;
+    /** All the photos when there are several; image_url is the first. */
+    photos?: string[] | null;
+    post_tags?: { user_id: string; profiles: TaggedPerson | null }[];
     video_url?: string;
     media_type?: string;
     caption: string;
@@ -109,6 +115,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const [showComments, setShowComments] = useState(false);
   const [savingPost, setSavingPost] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [tagged, setTagged] = useState(() => (post.post_tags ?? []).flatMap((tag) => tag.profiles ?? []));
+  const [tagOpen, setTagOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const queryClient = useQueryClient();
   const { data: savedPostIds = [] } = useQuery({
@@ -239,7 +248,48 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
   const isVideo = post.media_type === "video" && securedVideoUrl && !videoFailed;
   const isOwnPost = user?.id === post.profiles.id;
+  const photos = !post.video_url && post.photos && post.photos.length > 1 ? post.photos : null;
   if (blocked) return null;
+
+  const handleHide = async (hide: boolean) => {
+    setShowMenu(false);
+    if (!user || isGuest) return void toast.info("Sign in to hide posts");
+    setHidden(hide);
+    const { error } = hide
+      ? await db.from("hidden_posts").upsert({ user_id: user.id, post_id: post.id }, { ignoreDuplicates: true })
+      : await db.from("hidden_posts").delete().eq("user_id", user.id).eq("post_id", post.id);
+    if (!error) return;
+    console.error("[post-card] Could not change whether the post is hidden", error);
+    setHidden(!hide);
+    toast.error(hide ? "Couldn't hide this post. Try again." : "Couldn't bring it back. Try again.");
+  };
+  if (hidden) {
+    return (
+      <Card className="flex items-center justify-between gap-3 border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">
+        <span className="flex items-center gap-2"><EyeOff className="h-4 w-4 shrink-0" />Post hidden. You won't see it in your feed.</span>
+        <Button size="sm" variant="outline" onClick={() => void handleHide(false)}>Undo</Button>
+      </Card>
+    );
+  }
+
+  const saveTags = async (people: TaggedPerson[]) => {
+    const { error } = await db.rpc("tag_people", { _post: post.id, _people: people.map((person) => person.id) });
+    if (error) return void toast.error(errMessage(error, "Couldn't save the tags"));
+    // Someone who took their tag off before can't be tagged here again, so show what was really saved.
+    const { data } = await db.from("post_tags").select("profiles:user_id (id, username)").eq("post_id", post.id);
+    const saved = ((data ?? []) as unknown as { profiles: TaggedPerson | null }[]).flatMap((tag) => tag.profiles ?? []);
+    setTagged(saved);
+    setTagOpen(false);
+    if (people.some((person) => !saved.some((other) => other.id === person.id))) toast.info("Some people can't be tagged in this post");
+    else toast.success("Tags saved");
+  };
+  const removeMyTag = async () => {
+    setShowMenu(false);
+    const { error } = await db.rpc("remove_my_tag", { _post: post.id });
+    if (error) return void toast.error(errMessage(error, "Couldn't remove your tag"));
+    setTagged((current) => current.filter((person) => person.id !== user?.id));
+    toast.success("Your tag is gone from this post");
+  };
 
   const handleDelete = async () => {
     if (!user || !isOwnPost) return;
@@ -381,8 +431,16 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               <button onClick={handleCopyLink} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                 <Copy className="h-4 w-4" /> Copy Link
               </button>
+              {tagged.some((person) => person.id === user?.id) && (
+                <button onClick={() => void removeMyTag()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                  <UserRoundX className="h-4 w-4" /> Remove my tag
+                </button>
+              )}
               {!isOwnPost && (
                 <>
+                  {user && !isGuest && <button onClick={() => void handleHide(true)} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                    <EyeOff className="h-4 w-4" /> Hide post
+                  </button>}
                   <button onClick={() => { setReportOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
                     <Flag className="h-4 w-4" /> Report
                   </button>
@@ -412,6 +470,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                   <button onClick={() => { setEditText(caption); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                     <Pencil className="h-4 w-4" /> Edit post
                   </button>
+                  {!post.repost_of && <button onClick={() => { setTagOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                    <UserRoundPlus className="h-4 w-4" /> Tag people
+                  </button>}
                   <button onClick={() => void handleTogglePin()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                     {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} {pinned ? "Unpin from profile" : "Pin to profile"}
                   </button>
@@ -427,6 +488,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
+      <TaggedLine people={tagged} />
       {post.music && <PostMusicChip music={post.music} />}
       {post.repost_of && <RepostEmbed postId={post.repost_of} />}
       {!post.repost_of && post.poll_options && post.poll_options.length > 1 && (
@@ -476,7 +538,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
         </div>
-      ) : securedImageUrl && !imageFailed ? (
+      ) : photos ? <PhotoCarousel photos={photos} alt={`Post by ${post.profiles.username}`} /> : securedImageUrl && !imageFailed ? (
         <div className="absolute inset-0">
           {imageLoading && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-900/80">
@@ -575,6 +637,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           <Button onClick={() => void handleEditSave()}>Save changes</Button>
         </DialogContent>
       </Dialog>
+      {isOwnPost && <TagPeopleDialog open={tagOpen} onOpenChange={setTagOpen} tagged={tagged} onSave={saveTags} />}
       <ReportDialog type="post" id={post.id} open={reportOpen} onOpenChange={setReportOpen} />
     </Card>
   );

@@ -1,17 +1,16 @@
-import { mediaStorage } from "@/lib/media-storage";
 import { deleteMyContent } from "@/lib/delete-content";
 import { getChatState, type ChatState } from "@/lib/chat-state";
-import { messagePreview } from "@/lib/messages";
+import { canEdit, messagePreview } from "@/lib/messages";
 import { RequestBar, WaitingNote, type RequestAnswer } from "@/components/MessageRequest";
 import { db, errMessage } from "@/lib/db";
-import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { EditBar, ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Play, Pause, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal } from "lucide-react";
+import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +21,8 @@ import { GroupChat } from "@/components/GroupChat";
 import { useGroupInvites } from "@/lib/group-invites";
 import { useChatGroups, useWatchChatGroups } from "@/lib/chat-groups";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
-import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { useChatMedia } from "@/hooks/useChatMedia";
+import { MessageContent, keepAtEnd } from "@/components/MessageContent";
 import { Logo } from "@/components/Logo";
 import { MESSAGE_REACTIONS } from "@/lib/reactions";
 import { BottomNav } from "@/components/BottomNav";
@@ -43,6 +43,7 @@ interface Message {
   created_at: string;
   read_at: string | null;
   reply_to?: string | null;
+  edited_at?: string | null;
 }
 
 interface MessageReaction {
@@ -56,6 +57,7 @@ interface Profile {
   username: string;
   avatar_url: string | null;
   full_name: string | null;
+  is_deactivated?: boolean;
 }
 
 const CHAT_BACKGROUNDS = [
@@ -155,56 +157,6 @@ const CallOverlay = ({
   );
 };
 
-const MessageContent = ({ content, own }: { content: string; own: boolean }) => {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const mediaUrl = content.startsWith("[image]") || content.startsWith("[video]")
-    ? content.slice(7)
-    : content.startsWith("[voice]")
-      ? content.slice(7).split("|")[0]
-      : null;
-  const { url: securedMediaUrl } = useStorageObjectUrl(mediaUrl, "posts");
-
-  if (content.startsWith("[gif]")) {
-    return <img src={content.slice(5)} alt="GIF" className="rounded-xl max-w-full max-h-72 object-cover" loading="lazy" />;
-  }
-  if (content.startsWith("[image]")) {
-    return <img src={securedMediaUrl ?? undefined} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;
-  }
-  if (content.startsWith("[video]")) {
-    return (
-      <video src={securedMediaUrl ?? undefined} controls playsInline preload="metadata" className="rounded-xl max-w-full max-h-80" />
-    );
-  }
-  if (content.startsWith("[voice]")) {
-    const rest = content.slice(7);
-    const [, durStr] = rest.split("|");
-    const duration = parseInt(durStr || "0", 10);
-    const toggle = () => {
-      const a = audioRef.current;
-      if (!a) return;
-      if (a.paused) { a.play(); setPlaying(true); } else { a.pause(); setPlaying(false); }
-    };
-    return (
-      <div className="flex items-center gap-2 min-w-[160px]">
-        <button
-          onClick={toggle}
-          className={`h-9 w-9 rounded-full flex items-center justify-center ${own ? "bg-primary-foreground/20" : "bg-foreground/10"}`}
-          aria-label={playing ? "Pause voice note" : "Play voice note"}
-        >
-          {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-        </button>
-        <div className="flex-1">
-          <div className="h-1 rounded-full bg-current opacity-30" />
-          <p className="text-[11px] opacity-70 mt-1">Voice • {duration}s</p>
-        </div>
-        <audio ref={audioRef} src={securedMediaUrl ?? undefined} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="metadata" />
-      </div>
-    );
-  }
-  return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
-};
-
 const Messages = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -258,15 +210,17 @@ const Messages = () => {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [listVersion, setListVersion] = useState(0);
   const sending = useRef(false);
-  useEffect(() => setReplyTo(null), [selectedChat]);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const recordingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-  const recordStartRef = useRef<number>(0);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  /** Forgets the edit in progress, of any message or of one that has gone. */
+  const stopEditing = useCallback((id?: string) => {
+    if (!editingRef.current || (id && editingRef.current.id !== id)) return;
+    setEditing(null);
+    setMessageText("");
+  }, []);
+  useEffect(() => { setReplyTo(null); stopEditing(); }, [selectedChat, stopEditing]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
   const [chatBg, setChatBg] = useState("");
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGroups, setShowGroups] = useState(false);
@@ -289,6 +243,15 @@ const Messages = () => {
     try { return new Set(JSON.parse(localStorage.getItem("ai_chats") || "[]")); } catch { return new Set(); }
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  /** Shows a message's new words, or that it was read. */
+  const applyUpdate = useCallback((next: Partial<Message> & { id: string }) => {
+    setMessages((prev) => prev.map((message) => (message.id === next.id ? { ...message, ...next } : message)));
+    setLastMessages((prev) => {
+      const found = Object.entries(prev).find(([, message]) => message.id === next.id);
+      return found ? { ...prev, [found[0]]: { ...found[1], ...next } } : prev;
+    });
+  }, []);
+
   const [messageReactions, setMessageReactions] = useState<Record<string, MessageReaction[]>>({});
   const [reactingTo, setReactingTo] = useState<string | null>(null);
 
@@ -307,7 +270,7 @@ const Messages = () => {
   const { data: profiles } = useQuery({
     queryKey: ["profiles"],
     queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("id, username, avatar_url, full_name").neq("id", user?.id || "");
+      const { data } = await supabase.from("profiles").select("id, username, avatar_url, full_name, is_deactivated").neq("id", user?.id || "");
       return (data || []) as Profile[];
     },
     enabled: !!user,
@@ -557,9 +520,12 @@ const Messages = () => {
           void supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("id", incoming.id);
         }
       })
+      // They edited a message, or read one of yours.
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `sender_id=eq.${selectedChat}` }, ({ new: next }) => applyUpdate(next as Message))
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `receiver_id=eq.${selectedChat}` }, ({ new: next }) => applyUpdate(next as Message))
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, selectedChat, loadChatInfo, markRead]);
+  }, [user, selectedChat, loadChatInfo, markRead, applyUpdate]);
 
   useEffect(() => {
     if (!user) return;
@@ -601,7 +567,8 @@ const Messages = () => {
     const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content, reply_to: replyTo?.id ?? null }).select().single();
     if (error) { console.error("[messages] Could not send", error); toast({ title: "Couldn't send your message", description: error.code === "P0001" ? errMessage(error) : "Try again.", variant: "destructive" }); void loadChatInfo(selectedChat); return false; }
     setReplyTo(null);
-    setMessages((prev) => [...prev, sent]);
+    // A photo or voice note can finish sending after you have opened another chat.
+    if (selectedChatRef.current === selectedChat) setMessages((prev) => [...prev, sent]);
     setLastMessages((prev) => ({ ...prev, [selectedChat]: sent }));
     // Someone who hasn't accepted you yet hears about it once, from the database.
     if (chatState?.waiting) { await loadChatInfo(selectedChat); return true; }
@@ -609,10 +576,21 @@ const Messages = () => {
     return true;
   };
 
+  const { uploading, isRecording, recordingTime, handleFileSelect, startRecording, stopRecording, cancelRecording } = useChatMedia(user?.id, insertMessage);
+
+  const startEditing = (message: Message) => { setReplyTo(null); setEditing(message); setMessageText(message.content); };
   const sendMessage = async () => {
     const text = messageText;
     if (!text.trim() || sending.current) return;
     sending.current = true;
+    if (editing) {
+      const { data, error } = await db.rpc("edit_message", { _type: "message", _id: editing.id, _text: text });
+      sending.current = false;
+      if (error) { console.error("[messages] Could not edit", error); toast({ title: "Couldn't change your message", description: error.code === "P0001" ? errMessage(error) : "Try again.", variant: "destructive" }); return; }
+      applyUpdate({ id: editing.id, content: text, edited_at: data as string });
+      stopEditing();
+      return;
+    }
     if (await insertMessage(text)) setMessageText((current) => (current === text ? "" : current));
     sending.current = false;
   };
@@ -621,8 +599,9 @@ const Messages = () => {
   const dropMessage = useCallback((id: string) => {
     setMessages((prev) => prev.filter((message) => message.id !== id));
     setReplyTo((current) => (current?.id === id ? null : current));
+    stopEditing(id);
     if (Object.values(lastMessagesRef.current).some((message) => message.id === id)) setListVersion((version) => version + 1);
-  }, []);
+  }, [stopEditing]);
 
   const unsend = async (id: string) => {
     if (!window.confirm("Unsend this message? It disappears for both of you, but they may have already read it.")) return;
@@ -642,80 +621,6 @@ const Messages = () => {
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user, dropMessage]);
-
-  const uploadToStorage = async (blob: Blob, ext: string) => {
-    if (!user) return null;
-    const path = `${user.id}/messages/${crypto.randomUUID()}.${ext}`;
-    const { error } = await mediaStorage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
-    if (error) { toast({ title: "Upload failed", description: error.message, variant: "destructive" }); return null; }
-    const { data } = mediaStorage.from("posts").getPublicUrl(path);
-    return data.publicUrl;
-  };
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !user || !selectedChat) return;
-    if (file.size > 25 * 1024 * 1024) { toast({ title: "File too large", description: "Max 25MB", variant: "destructive" }); return; }
-    setUploading(true);
-    const ext = file.name.split(".").pop() || (file.type.startsWith("video") ? "mp4" : "jpg");
-    const url = await uploadToStorage(file, ext);
-    setUploading(false);
-    if (!url) return;
-    const prefix = file.type.startsWith("video") ? "[video]" : "[image]";
-    await insertMessage(`${prefix}${url}`);
-  };
-
-  const startRecording = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      toast({ title: "Mic unavailable", variant: "destructive" }); return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(t));
-      const mr = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream);
-      mediaRecorderRef.current = mr;
-      recordedChunksRef.current = [];
-      recordStartRef.current = Date.now();
-      mr.ondataavailable = (ev) => { if (ev.data.size > 0) recordedChunksRef.current.push(ev.data); };
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const duration = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
-        const mime = (mr.mimeType || "audio/webm").split(";")[0];
-        const blob = new Blob(recordedChunksRef.current, { type: mime });
-        setUploading(true);
-        const url = await uploadToStorage(blob, mime.includes("mp4") ? "m4a" : "webm");
-        setUploading(false);
-        if (url) await insertMessage(`[voice]${url}|${duration}`);
-      };
-      mr.start();
-      setIsRecording(true); setRecordingTime(0);
-      recordingInterval.current = setInterval(() => setRecordingTime((t) => t + 1), 1000);
-    } catch {
-      toast({ title: "Microphone permission denied", variant: "destructive" });
-    }
-  };
-
-  const stopRecording = () => {
-    setIsRecording(false);
-    if (recordingInterval.current) clearInterval(recordingInterval.current);
-    mediaRecorderRef.current?.stop();
-    mediaRecorderRef.current = null;
-    setRecordingTime(0);
-  };
-
-  const cancelRecording = () => {
-    setIsRecording(false);
-    if (recordingInterval.current) clearInterval(recordingInterval.current);
-    const mr = mediaRecorderRef.current;
-    if (mr) {
-      mr.onstop = () => mr.stream.getTracks().forEach((t) => t.stop());
-      mr.stop();
-    }
-    mediaRecorderRef.current = null;
-    recordedChunksRef.current = [];
-    setRecordingTime(0);
-  };
 
   const startCall = async (type: "audio" | "video") => {
     if (!selectedChat || !user) return;
@@ -771,6 +676,7 @@ const Messages = () => {
   });
 
   const filteredProfiles = sortedProfiles.filter((profile) => {
+    if (profile.is_deactivated) return false;
     if (showRequests && !pendingIds.includes(profile.id)) return false;
     const query = searchText.trim().toLowerCase();
     return !query || `${profile.full_name || ""} ${profile.username}`.toLowerCase().includes(query);
@@ -914,7 +820,7 @@ const Messages = () => {
             </div>
           )}
 
-          <div data-thread className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
+          <div data-thread onLoadCapture={keepAtEnd} className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
             {messages.map((message) => {
               const own = message.sender_id === user?.id;
               const answered = message.reply_to ? messages.find((other) => other.id === message.reply_to) : undefined;
@@ -975,8 +881,10 @@ const Messages = () => {
                     )}
                     <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-zinc-400">
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {message.edited_at && <span>Edited</span>}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}
-                      {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setReplyTo(message)}>Reply</button>}
+                      {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => { if (editing) stopEditing(); setReplyTo(message); }}>Reply</button>}
+                      {own && canEdit(message) && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => startEditing(message)}>Edit</button>}
                       {own && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void unsend(message.id)}>Unsend</button>}
                       <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">Report</ReportButton>
                     </span>
@@ -1001,16 +909,17 @@ const Messages = () => {
               <>
               {chatState.waiting && <WaitingNote name={selectedProfile.username} left={chatState.left} />}
               {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : selectedProfile.username} content={replyTo.content} onCancel={() => setReplyTo(null)} />}
+              {editing && <EditBar content={editing.content} onCancel={() => stopEditing()} />}
               {peerTyping && <p className="px-3 pb-1 text-xs italic text-fuchsia-200" aria-live="polite">typing…</p>}
               <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
                 {!chatState.waiting && <><Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
                 <Button variant="ghost" size="icon" onClick={() => setGifOpen(true)} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button></>}
-                <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} disabled={chatState.waiting && chatState.left === 0} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
+                <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} disabled={chatState.waiting && chatState.left === 0 && !editing} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
                 <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label="Add emoji" className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
-                <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
-                  <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
+                <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label={editing ? "Save changes" : "Send message"} className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
+                  <span className="hidden sm:inline">{editing ? "Save" : "Send"}</span><Send className="h-4 w-4 sm:ml-2" />
                 </Button>
                 {!chatState.waiting && <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"><Mic className="h-4 w-4" /></Button>}
               </div>

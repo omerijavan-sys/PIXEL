@@ -33,18 +33,21 @@ interface Appeal { id: string; user_id: string; username: string | null; message
 /** The copy kept with a report: its text, plus the photo or video hidden until the admin asks for it. */
 function Snapshot({ text }: { text: string }) {
   const [shown, setShown] = useState(false);
-  const url = text.match(/https?:\/\/\S+\/(?:posts|reels)\/\S+$/)?.[0];
-  const words = (url ? text.slice(0, -url.length) : text).replace(/\[(image|video|voice|gif)\]$/, "").trim();
-  const bucket = url?.includes("/reels/") ? "reels" : "posts";
+  // The links come last, one on each line when a post has several photos.
+  const media = text.match(/(?:https?:\/\/\S+\/(?:posts|reels)\/\S+\s*)+$/)?.[0] ?? "";
+  const urls = media.split(/\s+/).filter(Boolean);
+  const words = (media ? text.slice(0, -media.length) : text).replace(/\[(image|video|voice|gif)\]$/, "").trim();
   return (
     <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
       {words && <p className="whitespace-pre-wrap break-words">{words}</p>}
-      {url && (!shown
-        ? <Button size="sm" variant="outline" onClick={() => setShown(true)}>Show photo or video</Button>
-        : /\.(mp4|webm|mov|m4v|ogg|mp3|m4a)$/i.test(url)
-          ? <ProtectedVideo src={url} bucket={bucket} controls className="max-h-80 rounded" />
-          : <ProtectedImage src={url} bucket={bucket} alt="Reported" className="max-h-80 rounded" />)}
-      {!words && !url && <p className="text-muted-foreground">No text</p>}
+      {urls.length > 0 && !shown && <Button size="sm" variant="outline" onClick={() => setShown(true)}>{urls.length > 1 ? `Show ${urls.length} photos` : "Show photo or video"}</Button>}
+      {shown && urls.map((url) => {
+        const bucket = url.includes("/reels/") ? "reels" : "posts";
+        return /\.(mp4|webm|mov|m4v|ogg|mp3|m4a)(\|\d+)?$/i.test(url)
+          ? <ProtectedVideo key={url} src={url.replace(/\|\d+$/, "")} bucket={bucket} controls className="max-h-80 rounded" />
+          : <ProtectedImage key={url} src={url} bucket={bucket} alt="Reported" className="max-h-80 rounded" />;
+      })}
+      {!words && !urls.length && <p className="text-muted-foreground">No text</p>}
     </div>
   );
 }

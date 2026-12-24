@@ -19,7 +19,7 @@ import { SHOP_ITEMS } from "@/lib/shop";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Ban, Flag, Cake, Heart, Home, Link2, MapPin, Sparkles, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
+import { Images, Ban, Flag, Cake, Heart, Home, Link2, MapPin, Sparkles, Camera, Image as ImageIcon, MessageCircle, Share2, Loader2, Grid, Settings, Trash2, Play, BriefcaseBusiness, GraduationCap } from "lucide-react";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,7 @@ interface ProfileRecord {
 interface ProfilePost {
   id: string;
   image_url: string | null;
+  photos?: string[] | null;
   video_url: string | null;
   media_type: string;
   caption: string | null;
@@ -213,7 +214,7 @@ const Profile = () => {
     try {
       const { data, error } = await db
         .from("posts")
-        .select("id, image_url, video_url, media_type, caption, created_at, user_id, is_pinned, repost_of, poll_options")
+        .select("id, image_url, photos, video_url, media_type, caption, created_at, user_id, is_pinned, repost_of, poll_options")
         .eq("user_id", targetId)
         .order("is_pinned", { ascending: false })
         .order("created_at", { ascending: false });
@@ -758,7 +759,10 @@ const Profile = () => {
                     <Play className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />
                   </div>
                 ) : post.image_url ? (
-                  <ProtectedImage src={post.image_url} bucket="posts" alt="Post" className="w-full h-full object-cover" />
+                  <>
+                    <ProtectedImage src={post.image_url} bucket="posts" alt="Post" className="w-full h-full object-cover" />
+                    {post.photos && post.photos.length > 1 && <Images aria-label={`${post.photos.length} photos`} className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />}
+                  </>
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
                     <span className="line-clamp-5">{post.repost_of ? "🔁 Reposted" : post.poll_options ? "📊 " : ""}{post.caption}</span>

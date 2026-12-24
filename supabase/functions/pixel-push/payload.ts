@@ -17,6 +17,7 @@ export type NotificationRow = {
   post_id?: string | null;
   reel_id?: string | null;
   event_id?: string | null;
+  chat_group_id?: string | null;
 };
 
 /** `ttl`: how many seconds a phone that is off or offline may still get it, a day unless given. */
@@ -62,6 +63,9 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
   switch (n.type) {
     case "message":
       return { title: actor, body: text || "Sent you a message", url, tag: `dm-${n.from_user_id ?? n.id}` };
+    // The group's name, then "@name: text". One per group on the phone, showing the newest.
+    case "group_message":
+      return { title: clip(n.title, 60), body: text, url, tag: `group-${n.chat_group_id ?? n.id}` };
     // Useless once the ringing stops; the call stays in Notifications.
     case "call":
       return { title: actor, body: `${text || "Call"}: tap to answer`, url, tag: `call-${n.from_user_id ?? n.id}`, ttl: 40 };

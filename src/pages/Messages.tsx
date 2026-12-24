@@ -20,6 +20,7 @@ import { useWebRTC } from "@/hooks/useWebRTC";
 import { ReportButton } from "@/components/ReportDialog";
 import { GroupChat } from "@/components/GroupChat";
 import { useGroupInvites } from "@/lib/group-invites";
+import { useChatGroups, useWatchChatGroups } from "@/lib/chat-groups";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { Logo } from "@/components/Logo";
@@ -221,7 +222,7 @@ const Messages = () => {
   useEffect(() => {
     const target = searchParams.get("with");
     if (target) { setSelectedChat(target); setShowGroups(false); }
-    else if (searchParams.get("groups")) setShowGroups(true);
+    else if (searchParams.get("groups") || searchParams.get("group")) setShowGroups(true);
     // Picked up from the incoming-call screen, which can appear on any page.
     const answer = searchParams.get("answer");
     if (target && (answer === "audio" || answer === "video")) {
@@ -270,7 +271,13 @@ const Messages = () => {
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGroups, setShowGroups] = useState(false);
   const { data: groupInvites = [], refetch: refetchGroupInvites } = useGroupInvites(user?.id);
-  const groupInviteCount = groupInvites.length > 0 && <span aria-label={`${groupInvites.length} group ${groupInvites.length === 1 ? "invite" : "invites"}`} className="ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-bold text-white">{groupInvites.length}</span>;
+  const { data: chatGroups = [], refetch: refetchChatGroups } = useChatGroups(user?.id);
+  useWatchChatGroups(user?.id);
+  // Muted groups keep their own count in the list but don't call for attention here.
+  const groupUnread = chatGroups.reduce((sum, group) => sum + (group.muted ? 0 : group.unread), 0);
+  const groupNewsCount = groupInvites.length + groupUnread;
+  const groupNews = [groupInvites.length && `${groupInvites.length} group ${groupInvites.length === 1 ? "invite" : "invites"}`, groupUnread && `${groupUnread} unread in groups`].filter(Boolean);
+  const groupBadge = groupNewsCount > 0 && <span aria-label={groupNews.join(", ")} className="ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-bold text-white">{groupNewsCount > 99 ? "99+" : groupNewsCount}</span>;
   const [gifOpen, setGifOpen] = useState(false);
   const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
   const lastMessagesRef = useRef(lastMessages);
@@ -747,7 +754,7 @@ const Messages = () => {
   if (showGroups) {
     return (
       <div className="relative z-10 flex h-[100dvh] flex-col bg-[#050505] text-white">
-        <GroupChat onBack={() => { setShowGroups(false); setSearchParams({}, { replace: true }); void refetchGroupInvites(); }} />
+        <GroupChat onBack={() => { setShowGroups(false); setSearchParams({}, { replace: true }); void refetchGroupInvites(); void refetchChatGroups(); }} />
       </div>
     );
   }
@@ -796,7 +803,7 @@ const Messages = () => {
           <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="h-9 gap-1.5 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/10">
-              <Users className="h-4 w-4" /><span>Groups</span>{groupInviteCount}
+              <Users className="h-4 w-4" /><span>Groups</span>{groupBadge}
             </Button>
             <Button variant="ghost" size="icon" onClick={() => navigate("/people")} aria-label="Start a new conversation" className="text-zinc-300 hover:bg-fuchsia-400/10 hover:text-white">
               <UserPlus className="h-5 w-5" />
@@ -1046,7 +1053,7 @@ const Messages = () => {
         <div className={`flex min-h-0 w-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden ${selectedChat ? "hidden" : "flex"}`}>
           <header className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#0b0a0e]/85 px-4 py-3 backdrop-blur-xl">
             <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label="Back home" onClick={() => navigate("/home")} className="text-zinc-300"><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-xl font-semibold">Messages</h1></div>
-            <div className="flex items-center gap-1"><Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="border-white/10 bg-white/[0.04] text-zinc-200"><Users className="mr-1.5 h-4 w-4" />Groups{groupInviteCount}</Button><Button variant="ghost" size="icon" aria-label="New message" onClick={() => navigate("/people")} className="text-zinc-300"><UserPlus className="h-5 w-5" /></Button></div>
+            <div className="flex items-center gap-1"><Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="border-white/10 bg-white/[0.04] text-zinc-200"><Users className="mr-1.5 h-4 w-4" />Groups{groupBadge}</Button><Button variant="ghost" size="icon" aria-label="New message" onClick={() => navigate("/people")} className="text-zinc-300"><UserPlus className="h-5 w-5" /></Button></div>
           </header>
           <div className="border-b border-white/10 px-4 py-3"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search messages..." className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white placeholder:text-zinc-500" /></label></div>
           <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">

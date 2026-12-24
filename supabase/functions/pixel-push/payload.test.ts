@@ -48,6 +48,12 @@ describe("pixel-push message text", () => {
     });
   });
 
+  test("group messages show the group, open it and replace the last one", () => {
+    expect(buildPush(row({ type: "group_message", title: "Picnic", body: "@amina: who brings cake?", chat_group_id: "g1" }), "Amina")).toEqual({
+      title: "Picnic", body: "@amina: who brings cake?", url: "/messages?group=g1", tag: "group-g1",
+    });
+  });
+
   test("mentions and story activity name the person", () => {
     expect(buildPush(row({ type: "mention", body: "look @[Amina]" }), "Ben").body).toBe("Ben mentioned you: look @[Amina]");
     expect(buildPush(row({ type: "story_reaction", body: "🔥" }), "Ben").body).toBe("Ben reacted to your story 🔥");

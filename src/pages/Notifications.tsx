@@ -24,6 +24,7 @@ interface Notification {
   post_id?: string | null;
   reel_id?: string | null;
   event_id?: string | null;
+  chat_group_id?: string | null;
 }
 
 const Notifications = () => {
@@ -49,7 +50,9 @@ const Notifications = () => {
     const channel = supabase
       .channel("notifications-realtime")
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "notifications", filter: `user_id=eq.${user.id}` }, (payload) => {
-        setNotifications((prev) => [payload.new as Notification, ...prev]);
+        const added = payload.new as Notification;
+        // A group has one notice, for its newest message.
+        setNotifications((prev) => [added, ...prev.filter((n) => added.type !== "group_message" || n.type !== "group_message" || n.chat_group_id !== added.chat_group_id)]);
       })
       .subscribe();
 

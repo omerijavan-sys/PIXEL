@@ -1,14 +1,16 @@
-import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Loader2, Plus, Send, Users } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Loader2, Plus, Send, Users } from "lucide-react";
 import { GroupPeople, PeoplePicker } from "@/components/GroupPeople";
 import { db, errMessage } from "@/lib/db";
+import { useChatGroups, type ChatGroup } from "@/lib/chat-groups";
+import { messagePreview } from "@/lib/messages";
 import { useGroupInvites, type GroupInvite } from "@/lib/group-invites";
 import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
 import { deleteMyContent } from "@/lib/delete-content";
@@ -25,14 +27,6 @@ interface GroupMessage {
   reply_to?: string | null;
 }
 
-interface Group {
-  id: string;
-  name: string;
-  description: string | null;
-  avatar_url: string | null;
-  created_by: string;
-}
-
 interface Profile {
   id: string;
   username: string;
@@ -41,8 +35,11 @@ interface Profile {
 
 export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
-  const [groups, setGroups] = useState<Group[]>([]);
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
+  const { data: groups = [], isError: failed, isPending, isFetching, isFetchedAfterMount, refetch: refetchGroups } = useChatGroups(user?.id);
+  // The open group is in the address, so notifications can link to it and the phone's back button leaves it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedGroup = searchParams.get("group");
+  const setSelectedGroup = useCallback((id: string | null) => setSearchParams(id ? { group: id } : { groups: "1" }, { replace: !id }), [setSearchParams]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [messageText, setMessageText] = useState("");
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
@@ -51,7 +48,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [muting, setMuting] = useState(false);
   const [answering, setAnswering] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const { data: invites = [], refetch: refetchInvites } = useGroupInvites(user?.id);
@@ -67,26 +64,39 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   });
 
   useEffect(() => {
-    if (user) fetchGroups();
-  }, [user]);
-
-  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const fetchGroups = async () => {
-    // The database only shows groups you are in.
-    const { data, error } = await supabase.from("chat_groups").select("*").order("created_at", { ascending: false });
-    if (error) console.error("[groups] Could not load groups", error);
-    setFailed(!!error);
-    if (!error) setGroups(data as Group[]);
+  // A link to a group you have left, or were never in.
+  const missing = !!selectedGroup && isFetchedAfterMount && !isFetching && !failed && !groups.some((group) => group.id === selectedGroup);
+  useEffect(() => {
+    if (!missing) return;
+    toast.error("You're not in that group any more");
+    setSelectedGroup(null);
+  }, [missing, setSelectedGroup]);
+
+  // Open and on screen counts as read.
+  const markRead = useCallback(async (groupId: string) => {
+    if (document.visibilityState !== "visible") return;
+    const { error } = await db.rpc("read_chat_group", { _group: groupId });
+    if (error) console.error("[groups] Could not mark as read", error);
+    void refetchGroups();
+  }, [refetchGroups]);
+
+  const toggleMute = async (group: ChatGroup) => {
+    setMuting(true);
+    const { error } = await db.rpc("mute_chat_group", { _group: group.id, _muted: !group.muted });
+    if (error) toast.error(errMessage(error, "That didn't work. Try again."));
+    else toast.success(group.muted ? "You'll get notifications from this group" : "Muted. You won't get notifications from this group");
+    await refetchGroups();
+    setMuting(false);
   };
 
   const answerInvite = async (invite: GroupInvite, accept: boolean) => {
     setAnswering(true);
     const { error } = await db.rpc("answer_group_invite", { _group: invite.group_id, _accept: accept });
     if (error) toast.error(errMessage(error, "That didn't work. Try again."));
-    await Promise.all([refetchInvites(), fetchGroups()]);
+    await Promise.all([refetchInvites(), refetchGroups()]);
     setAnswering(false);
     if (error) return;
     if (accept) setSelectedGroup(invite.group_id);
@@ -104,18 +114,23 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   };
 
   useEffect(() => {
+    setMessages([]);
     if (!selectedGroup) return;
     fetchMessages(selectedGroup);
+    void markRead(selectedGroup);
+    const seen = () => void markRead(selectedGroup);
+    document.addEventListener("visibilitychange", seen);
     const channel = supabase
       .channel("group-" + selectedGroup)
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "group_messages", filter: `group_id=eq.${selectedGroup}` }, (payload) => {
         const incoming = payload.new as GroupMessage;
         setMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev, incoming]);
+        if (incoming.sender_id !== user?.id) seen();
       })
       .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_messages" }, ({ old }) => dropMessage((old as { id: string }).id))
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedGroup]);
+    return () => { document.removeEventListener("visibilitychange", seen); supabase.removeChannel(channel); };
+  }, [selectedGroup, markRead, user?.id]);
 
   const createGroup = async () => {
     if (!groupName.trim() || !user || creating) return;
@@ -129,7 +144,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
       setShowCreate(false);
       setGroupName("");
       setSelectedMembers([]);
-      await fetchGroups();
+      await refetchGroups();
       setSelectedGroup(data as string);
     }
     setCreating(false);
@@ -171,12 +186,15 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     return (
       <div className="h-full flex flex-col">
         <div className="p-3 border-b border-border flex items-center gap-3 shrink-0">
-          <Button variant="ghost" size="icon" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); setMessages([]); }}><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
           <h3 className="min-w-0 flex-1 truncate font-semibold">{group?.name}</h3>
+          {group && <Button variant="ghost" size="icon" disabled={muting} aria-label={group.muted ? "Turn on notifications" : "Mute notifications"} title={group.muted ? "Turn on notifications" : "Mute notifications"} onClick={() => void toggleMute(group)}>
+            {group.muted ? <BellOff className="h-5 w-5 text-muted-foreground" /> : <Bell className="h-5 w-5" />}
+          </Button>}
           <Button variant="outline" size="sm" onClick={() => setShowPeople(true)}><Users className="mr-1.5 h-4 w-4" />People</Button>
         </div>
         <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
-          onLeft={() => { setShowPeople(false); setSelectedGroup(null); setMessages([]); void fetchGroups(); }} />
+          onLeft={() => { setShowPeople(false); setSelectedGroup(null); void refetchGroups(); }} />
         <div data-thread className="flex-1 overflow-y-auto p-4 space-y-3">
           {messages.map(msg => (
             <div key={msg.id} data-message={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
@@ -232,15 +250,21 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             </div>
           </div>
         ))}
-        {failed && <p className="py-12 text-center text-sm text-muted-foreground">Couldn't load your groups. <button type="button" className="underline" onClick={() => void fetchGroups()}>Try again</button></p>}
-        {!failed && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">No groups yet. Create one!</p>}
+        {failed && <p className="py-12 text-center text-sm text-muted-foreground">Couldn't load your groups. <button type="button" className="underline" onClick={() => void refetchGroups()}>Try again</button></p>}
+        {isPending && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin" aria-label="Loading" />}
+        {!failed && !isPending && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">No groups yet. Create one!</p>}
         {groups.map(group => (
-          <div key={group.id} onClick={() => setSelectedGroup(group.id)} className="p-4 cursor-pointer hover:bg-accent/10 transition-colors flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+          <button type="button" key={group.id} onClick={() => setSelectedGroup(group.id)} className="w-full p-4 text-left hover:bg-accent/10 transition-colors flex items-center gap-3">
+            <div className="h-10 w-10 shrink-0 rounded-full bg-primary/20 flex items-center justify-center">
               <Users className="h-5 w-5 text-primary" />
             </div>
-            <div><p className="font-medium text-sm">{group.name}</p><p className="text-xs text-muted-foreground">{group.description || "Tap to chat"}</p></div>
-          </div>
+            <div className="min-w-0 flex-1">
+              <p className={`truncate text-sm ${group.unread ? "font-bold" : "font-medium"}`}>{group.name}</p>
+              <p className={`truncate text-xs ${group.unread ? "text-foreground" : "text-muted-foreground"}`}>{group.last_message ? `${group.last_from ?? "Someone"}: ${messagePreview(group.last_message)}` : "No messages yet"}</p>
+            </div>
+            {group.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
+            {group.unread > 0 && <span aria-label={`${group.unread} unread`} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${group.muted ? "bg-zinc-600" : "bg-fuchsia-500"}`}>{group.unread > 99 ? "99+" : group.unread}</span>}
+          </button>
         ))}
       </div>
 

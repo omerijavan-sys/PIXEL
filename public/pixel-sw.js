@@ -14,14 +14,19 @@ self.addEventListener("push", (event) => {
     data = { body: event.data ? event.data.text() : "" };
   }
   const icon = new URL("favicon.png", self.registration.scope).href;
+  const url = appUrl(data.url);
   event.waitUntil(
-    self.registration.showNotification(data.title || "PIXEL", {
-      body: data.body || "",
-      icon,
-      badge: icon,
-      tag: data.tag || undefined,
-      renotify: Boolean(data.tag),
-      data: { url: appUrl(data.url) },
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      // Someone already looking at this chat sees the message arrive there.
+      if (url.includes("/messages?") && windows.some((client) => client.focused && client.visibilityState === "visible" && client.url === url)) return undefined;
+      return self.registration.showNotification(data.title || "PIXEL", {
+        body: data.body || "",
+        icon,
+        badge: icon,
+        tag: data.tag || undefined,
+        renotify: Boolean(data.tag),
+        data: { url },
+      });
     }),
   );
 });

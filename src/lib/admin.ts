@@ -15,6 +15,7 @@ export const ADMIN_SECTIONS: { to: string; label: string; needs: TeamRole }[] = 
   { to: "/admin/members", label: "Members", needs: "moderator" },
   { to: "/admin/reports", label: "Moderation", needs: "moderator" },
   { to: "/admin/plans", label: "Plans", needs: "admin" },
+  { to: "/admin/aura", label: "Aura", needs: "admin" },
   { to: "/admin/verification", label: "Verification", needs: "admin" },
   { to: "/admin/announcements", label: "Announcements", needs: "admin" },
   { to: "/admin/team", label: "Team", needs: "admin" },
@@ -41,6 +42,8 @@ export function describeAction(entry: { action: string; content_type: string | n
     case "verify": return "verified";
     case "unverify": return "removed the Verified badge of";
     case "decline_verification": return "declined the Verified request of";
+    case "bar_aura": return "took out of Aura Seasons";
+    case "unbar_aura": return "let back into Aura Seasons";
     case "announce": return "posted an announcement";
     case "end_announcement": return "ended an announcement";
     default: return entry.action.replace(/_/g, " ");

@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { compareWeeks, describeAction, describeNote, roleLabel, SUSPENSIONS, TEAM_ROLES, type TeamRole } from "@/lib/admin";
 import { BadgeIcon } from "@/components/PixelBadge";
+import { monthName, stageOf, type StageId } from "@/lib/aura";
 import { db, errMessage } from "@/lib/db";
 import { planName, PLANS, type PlanId } from "@/lib/plans";
 import { refreshBadge } from "@/hooks/usePixelBadge";
@@ -301,6 +302,44 @@ function Plans() {
   );
 }
 
+// ── Aura ───────────────────────────────────────────────────────────────────
+interface AuraData { month: string; joined: number; gifts: number; tokens: number; top: (PersonRow & { aura: number; people: number; stage: StageId })[]; barred: PersonRow[] }
+
+function AuraAdmin() {
+  const [data, setData] = useState<AuraData | null>();
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data: result, error } = await db.rpc("team_aura");
+    if (error) console.error("[admin] Could not load Aura", error);
+    setData(error ? null : (result as AuraData));
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const bar = async (person: PersonRow, barred: boolean) => {
+    if (barred && !window.confirm(`Take @${person.username} out of Aura Seasons? Their Aura, and any they gave others, stops counting. They'll be told.`)) return;
+    setBusy(true);
+    if (await change("team_bar_aura", { _user_id: person.id, _barred: barred }, barred ? "Taken out" : "Back in")) await load();
+    setBusy(false);
+  };
+  if (data === undefined) return <Loading />;
+  if (!data) return <Failed retry={() => void load()} />;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-3 text-center">
+        {([["Joined", data.joined], ["Aura gifts", data.gifts], ["Tokens given", data.tokens]] as const).map(([label, value]) => <Card key={label} className="p-3"><p className="text-2xl font-bold">{value.toLocaleString()}</p><p className="text-xs text-muted-foreground">{label}</p></Card>)}
+      </div>
+      <h2 className="font-semibold">Most Aura in {monthName(data.month)}</h2>
+      <p className="text-sm text-muted-foreground">A lot of Aura from few people, or from accounts that only like one person, can mean cheating.</p>
+      {data.top.length === 0 ? <Empty>Nobody has Aura yet this month.</Empty> : data.top.map((person) => (
+        <PersonLine key={person.id} person={person} detail={`${person.aura} Aura from ${person.people} ${person.people === 1 ? "person" : "people"} · ${stageOf(person.stage).name}`}>
+          <Button size="sm" variant="secondary" aria-label={`Take ${person.username} out`} disabled={busy} onClick={() => void bar(person, true)}>Take out</Button>
+        </PersonLine>
+      ))}
+      {data.barred.length > 0 && <h2 className="font-semibold">Taken out</h2>}
+      {data.barred.map((person) => <PersonLine key={person.id} person={person}><Button size="sm" variant="secondary" disabled={busy} onClick={() => void bar(person, false)}>Let back in</Button></PersonLine>)}
+    </div>
+  );
+}
+
 // ── Verification ───────────────────────────────────────────────────────────
 interface VerifyRequest extends Omit<PersonRow, "id"> { id: string; user_id: string; created_at: string; category: string; reason: string }
 
@@ -477,6 +516,7 @@ const Admin = () => {
     case undefined: return <AdminLayout title="Admin" subtitle="How PIXEL is doing, and what needs you.">{() => <Overview />}</AdminLayout>;
     case "members": return <AdminLayout title="Members" subtitle="Find someone, suspend them, give them a plan or a role.">{(role) => <Members role={role} />}</AdminLayout>;
     case "plans": return <AdminLayout title="Plans" subtitle="Who has a plan, and what came in." needs="admin">{() => <Plans />}</AdminLayout>;
+    case "aura": return <AdminLayout title="Aura" subtitle="This month's season, and keeping it fair." needs="admin">{() => <AuraAdmin />}</AdminLayout>;
     case "verification": return <AdminLayout title="Verification" subtitle="Check that people are who they say before you verify them." needs="admin">{() => <Verification />}</AdminLayout>;
     case "announcements": return <AdminLayout title="Announcements" subtitle="Tell everyone on PIXEL something." needs="admin">{() => <Announcements />}</AdminLayout>;
     case "team": return <AdminLayout title="Team" subtitle="Who helps run PIXEL." needs="admin">{(role) => <Team role={role} />}</AdminLayout>;

@@ -256,3 +256,27 @@ video::-webkit-media-controls-overlay-play-button { display: none !important; -w
 @media (prefers-reduced-motion: reduce) {
   .profile-ring::before, .living-sky { animation: none; }
 }
+
+/* Aura: a glowing orb whose light grows with the stage. */
+.aura-orb {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff9, transparent 35%), radial-gradient(circle, var(--aura-a), var(--aura-b));
+}
+.aura-orb:not([data-strength="0"])::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--aura-size) * -1);
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(circle, var(--aura-a) 25%, var(--aura-b) 45%, transparent 70%);
+  opacity: 0.6;
+  animation: aura-breathe 4s ease-in-out infinite;
+}
+@keyframes aura-breathe { 50% { transform: scale(1.12); opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .aura-orb::before { animation: none; } }

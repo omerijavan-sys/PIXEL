@@ -41,5 +41,7 @@
 - [x] Phase 3: PIXEL subscriptions (Spark, Nova, Eclipse), and a Verified badge that admins give and nobody can buy
 - [x] Phase 3 is live: `20261225090000_pixel_plans` applied (4 Primegram Premium members carried over to Eclipse), `pixel-membership` deployed, and Primegram X's `paystack-webhook` passes on `px_` payments (done 2026-12-24 with owner confirmation)
 - [ ] Confirm Phase 3 with a first real payment
-- [ ] Phase 4: Aura Seasons
+- [x] Phase 4: Aura Seasons, with leagues, daily Aura gifts, tokens, trophies and an admin page
+- [ ] Go live with Phase 4: `20261226090000_pixel_aura` on the live `pixel` schema, redeploy `pixel-push` (new notification links), merge to `main`
+- [ ] Phase 5: token shop, crews and season recap
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

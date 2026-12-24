@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download, FileText,
   Flag, Heart, HeartHandshake, Images, Info, Link2, LogOut, Music, Palette, PlayCircle, Radio, Search,
-  Shield, ShieldAlert, Store, Trash2, User, UserPlus, Users, UsersRound,
+  Shield, ShieldAlert, Store, Trash2, User, UserPlus, Users, UsersRound, Sparkles
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -112,6 +112,7 @@ const Settings = () => {
       title: "Accounts and subscriptions",
       items: [
         { icon: Link2, label: "Accounts Center", description: "Password, security and connected experiences", to: "/accounts" },
+        { icon: Sparkles, label: "Aura Season", description: "Your Aura, league, tokens and trophies", to: "/aura" },
         { icon: BadgeCheck, label: "Plans and badges", description: "Spark, Nova, Eclipse and Verified", to: "/premium" },
       ],
     },

@@ -1,5 +1,6 @@
 import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
+import { GiveAura } from "@/components/GiveAura";
 import { PixelBadge } from "@/components/PixelBadge";
 import { useState, useRef, useEffect } from "react";
 import { shareUrl } from "@/lib/app-url";
@@ -363,7 +364,8 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </span>
           </span>
         </Link>
-        <div className="relative">
+        <div className="relative flex shrink-0">
+          {!isOwnPost && user && <GiveAura compact userId={post.profiles.id} username={post.profiles.username} />}
           <Button variant="ghost" size="icon" aria-label="Post options" onClick={() => setShowMenu(!showMenu)}>
             <MoreHorizontal className="h-5 w-5" />
           </Button>

@@ -1,4 +1,6 @@
 import { deleteMyContent } from "@/lib/delete-content";
+import { ProfileAura } from "@/components/AuraCard";
+import { GiveAura } from "@/components/GiveAura";
 import { PixelBadge } from "@/components/PixelBadge";
 import { ProfileRing } from "@/components/ProfileRing";
 import { usePixelBadge } from "@/hooks/usePixelBadge";
@@ -634,6 +636,7 @@ const Profile = () => {
                 </>}
                 {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
                 <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
+                <GiveAura userId={profile.id} username={profile.username} />
                 <Button variant="outline" size="icon" aria-label="Share profile" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
                 <ReportButton type="profile" id={profile.id} ownerId={profile.id} className={buttonVariants({ variant: "outline", size: "icon" })}><Flag className="h-4 w-4" /></ReportButton>
@@ -641,6 +644,7 @@ const Profile = () => {
             )}
           </div>
 
+          <ProfileAura userId={profile.id} />
           {profile.bio && <p className="mx-auto mt-4 max-w-md text-sm">{profile.bio}</p>}
           {profile.website && (
             <a href={profile.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-primary hover:underline">

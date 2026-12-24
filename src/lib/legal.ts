@@ -46,6 +46,9 @@ export const legalPages = {
         "PIXEL plans and Primegram Premium are separate. Paying for one doesn't give you the other.",
         "The Verified badge can't be bought. We give it when we have checked who someone is, and can remove it if that changes or they break the rules.",
       ] },
+      { title: "Aura Seasons", text: [
+        "Aura is a monthly game that starts again on the 1st. Aura, Aura Tokens and trophies can't be bought, sold, sent to others or exchanged for money, and are not property. We can correct them, change the rules for coming seasons, or take someone out for cheating, such as using extra accounts.",
+      ] },
       { title: "Prime AI and other services", text: [
         "Prime AI can be wrong. Don't rely on it for medical, legal or financial decisions.",
         "Music, videos and sports information come from other companies, and their own terms apply.",
@@ -73,6 +76,7 @@ export const legalPages = {
         "What you share: posts, reels, stories, comments, reactions, groups, pages, events, listings, jobs, fundraisers and profile details.",
         "Messages and calls: the messages, photos and voice notes you send, and who you called and when. We don't record calls. Messages are not end-to-end encrypted.",
         "Connections and activity: friends, followers, people you block, stories and reels you viewed, and when you were last active if you leave Activity status on.",
+        "Aura: counted from the reactions, comments, followers and Aura you get. Other people see it only if you join a season.",
         "Reports and appeals you send us, including a copy of the reported content.",
         "Plans: which plan you have, what you paid, when, and whether it was by M-Pesa or card.",
         "Verified requests: what you tell us about who you are, if you ask for the badge.",

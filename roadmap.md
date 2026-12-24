@@ -39,6 +39,7 @@
 - [x] Phase 2: PIXEL's own team roles, admin overview, members, announcements and action log
 - [x] Apply `20261224120000_pixel_admin_team` to the live `pixel` schema, carrying the Primegram X admin over as owner (done 2026-12-24 with owner confirmation)
 - [x] Phase 3: PIXEL subscriptions (Spark, Nova, Eclipse), and a Verified badge that admins give and nobody can buy
-- [ ] Go live with Phase 3, in this order: `20261225090000_pixel_plans` on the live `pixel` schema (carrying current Primegram Premium members over), deploy `pixel-membership` with `verify_jwt` off, pass `px_` payments on from Primegram X's `paystack-webhook`, merge to `main`
+- [x] Phase 3 is live: `20261225090000_pixel_plans` applied (4 Primegram Premium members carried over to Eclipse), `pixel-membership` deployed, and Primegram X's `paystack-webhook` passes on `px_` payments (done 2026-12-24 with owner confirmation)
+- [ ] Confirm Phase 3 with a first real payment
 - [ ] Phase 4: Aura Seasons
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

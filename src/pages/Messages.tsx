@@ -1,3 +1,4 @@
+import { IS_LITE, shrinkPhoto } from "@/lib/lite";
 import { mediaStorage } from "@/lib/media-storage";
 import { deleteMyContent } from "@/lib/delete-content";
 import { getChatState, type ChatState } from "@/lib/chat-state";
@@ -173,7 +174,7 @@ const MessageContent = ({ content, own }: { content: string; own: boolean }) => 
   }
   if (content.startsWith("[video]")) {
     return (
-      <video src={securedMediaUrl ?? undefined} controls playsInline preload="metadata" className="rounded-xl max-w-full max-h-80" />
+      <video src={securedMediaUrl ?? undefined} controls playsInline preload={IS_LITE ? "none" : "metadata"} className="rounded-xl max-w-full max-h-80" />
     );
   }
   if (content.startsWith("[voice]")) {
@@ -643,8 +644,11 @@ const Messages = () => {
     return () => { void supabase.removeChannel(channel); };
   }, [user, dropMessage]);
 
-  const uploadToStorage = async (blob: Blob, ext: string) => {
+  const uploadToStorage = async (original: Blob, originalExt: string) => {
     if (!user) return null;
+    // Lite sends photos at phone size, which saves data for both people.
+    const blob = IS_LITE ? await shrinkPhoto(original) : original;
+    const ext = blob === original ? originalExt : "jpg";
     const path = `${user.id}/messages/${crypto.randomUUID()}.${ext}`;
     const { error } = await mediaStorage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
     if (error) { toast({ title: "Upload failed", description: error.message, variant: "destructive" }); return null; }

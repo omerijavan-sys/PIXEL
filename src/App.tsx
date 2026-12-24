@@ -13,6 +13,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { PageLoader } from "@/components/PageLoader";
 import { AccountGate } from "@/components/AccountGate";
 import { legalPaths } from "@/lib/legal";
+import { IS_LITE, useLiteDocumentClass } from "@/lib/lite";
 
 // Each page is its own chunk, so the first screen only downloads the code it needs.
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
@@ -77,7 +78,10 @@ const preloadMainTabs = () => {
 };
 
 const PreloadMainTabs = () => {
+  useLiteDocumentClass();
   useEffect(() => {
+    // Lite fetches each page only when it is opened, to save data and memory.
+    if (IS_LITE) return;
     const idle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 1500));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(preloadMainTabs);
@@ -86,7 +90,12 @@ const PreloadMainTabs = () => {
   return null;
 };
 
-const queryClient = new QueryClient();
+// Lite keeps what it has loaded for longer and doesn't reload everything each time the app comes back to the front.
+const queryClient = new QueryClient(IS_LITE ? {
+  defaultOptions: {
+    queries: { staleTime: 2 * 60 * 1000, gcTime: 10 * 60 * 1000, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: 1 },
+  },
+} : undefined);
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
 const App = () => (

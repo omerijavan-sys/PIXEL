@@ -41,6 +41,14 @@ jobs:
           VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
           VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
+      - name: Build PIXEL Lite into /PIXEL/lite/
+        run: npx vite build --outDir dist/lite
+        env:
+          VITE_LITE: "true"
+          VITE_BASE_PATH: /PIXEL/lite/
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+          VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

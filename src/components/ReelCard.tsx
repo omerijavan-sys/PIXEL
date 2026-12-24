@@ -17,6 +17,8 @@ import { useVideoOutro } from "@/components/VideoOutro";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { IS_LITE, useAutoLoad } from "@/lib/lite";
+import { TapToLoad } from "@/components/TapToLoad";
 
 export interface ReelCardReel {
   id: string;
@@ -55,7 +57,12 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
   const [progress, setProgress] = useState(0);
   const [following, setFollowing] = useState(false);
   const lastTap = useRef(0);
-  const { url: securedVideoUrl } = useStorageObjectUrl(reel.video_url, "reels");
+  // Lite: only the reel on screen gets a video, and only after a tap unless Data saver allows autoplay.
+  // Reels scrolled past let go of theirs, which keeps memory low on small phones.
+  const autoVideos = useAutoLoad("videos");
+  const [tapped, setTapped] = useState(false);
+  const liteHold = IS_LITE && !autoVideos && !tapped;
+  const { url: securedVideoUrl } = useStorageObjectUrl(reel.video_url, "reels", !IS_LITE || (Boolean(isActive) && !liteHold));
   const { overlay: outroOverlay } = useVideoOutro(videoRef);
 
   const [deleting, setDeleting] = useState(false);
@@ -124,12 +131,12 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         setPlaying(false);
       }
     }
-  }, [isActive]);
+  }, [isActive, securedVideoUrl]);
 
   // Count a view once the reel has been on screen for a moment, not while scrolling past.
   const [views, setViews] = useState(reel.views ?? 0);
   useEffect(() => {
-    if (!user || !isActive) return;
+    if (!user || !isActive || liteHold) return; // a reel still waiting for its tap hasn't been watched
     const timer = setTimeout(() => {
       void db.rpc("record_reel_view", { _reel_id: reel.id }).then(({ data, error }) => {
         if (error) console.error("[reels] Could not record view", error);
@@ -137,7 +144,7 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
       });
     }, 2000);
     return () => clearTimeout(timer);
-  }, [user, isActive, reel.id]);
+  }, [user, isActive, reel.id, liteHold]);
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -206,7 +213,8 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         onPlaying={() => setLoading(false)}
         onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }}
       />
-      {loading && (
+      {liteHold && <TapToLoad kind="video" onLoad={() => setTapped(true)} className="z-[5] bg-black" />}
+      {loading && !liteHold && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <Loader2 className="h-10 w-10 animate-spin text-white/80" />
         </div>

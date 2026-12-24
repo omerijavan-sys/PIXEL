@@ -1,3 +1,4 @@
+import { IS_LITE, shrinkPhoto } from "@/lib/lite";
 import { mediaStorage } from "@/lib/media-storage";
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compressVideo } from "@/lib/compress-video";
@@ -245,9 +246,11 @@ export function StoriesExperience() {
       for (const file of selectedFiles) {
         const isVideo = file.type.startsWith("video/");
         const video = isVideo ? await compressVideo(file) : null;
-        const extension = video?.ext ?? (file.name.split(".").pop()?.toLowerCase() || "jpg");
+        // Lite uploads story photos at phone size.
+        const photo = !isVideo && IS_LITE ? await shrinkPhoto(file) : file;
+        const extension = video?.ext ?? (photo !== file ? "jpg" : (file.name.split(".").pop()?.toLowerCase() || "jpg"));
         const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await mediaStorage.from("posts").upload(path, video?.file ?? file, { contentType: video?.contentType ?? file.type });
+        const { error: uploadError } = await mediaStorage.from("posts").upload(path, video?.file ?? photo, { contentType: video?.contentType ?? (photo.type || file.type) });
         if (uploadError) throw uploadError;
         uploadedPaths.push(path);
         const { data } = mediaStorage.from("posts").getPublicUrl(path);
@@ -406,7 +409,7 @@ export function StoriesExperience() {
                   aria-label={`Open ${isOwn ? "your" : `${group.profile?.username ?? "PIXEL user"}'s`} story`}
                 >
                   {cover.media_type === "video" && cover.video_url
-                    ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload="metadata" />
+                    ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload={IS_LITE ? "none" : "metadata"} />
                     : <ProtectedImage src={cover.image_url} bucket="posts" alt="" className="h-full w-full object-cover" />}
                   <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
                   {group.profile?.cover_url && <img src={group.profile.cover_url} alt="" className="absolute inset-x-0 top-0 h-14 w-full object-cover opacity-90 [mask-image:linear-gradient(to_bottom,black,transparent)]" />}

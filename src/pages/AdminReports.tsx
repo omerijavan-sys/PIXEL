@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Loader2, ShieldAlert } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { BottomNav } from "@/components/BottomNav";
-import { Header } from "@/components/Header";
+import { AdminLayout } from "@/components/AdminLayout";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { SUSPENSIONS } from "@/lib/admin";
 import { db, errMessage } from "@/lib/db";
 import { mediaStorage } from "@/lib/media-storage";
 import type { MediaBucket } from "@/lib/media-location";
@@ -31,10 +29,6 @@ interface Report {
   can_remove: boolean;
 }
 interface Appeal { id: string; user_id: string; username: string | null; message: string; created_at: string; about: string; suspended_until: string | null }
-
-const SUSPENSIONS = [
-  { label: "1 day", days: 1 }, { label: "7 days", days: 7 }, { label: "30 days", days: 30 }, { label: "Until lifted", days: null },
-];
 
 /** The copy kept with a report: its text, plus the photo or video hidden until the admin asks for it. */
 function Snapshot({ text }: { text: string }) {
@@ -70,9 +64,7 @@ async function clearRemovedFiles() {
 const Person = ({ id, username }: { id: string; username: string | null }) =>
   username ? <Link to={`/profile/${id}`} className="hover:underline">@{username}</Link> : <>deleted account</>;
 
-const AdminReports = () => {
-  const { user, loading: authLoading } = useAuth();
-  const [authorized, setAuthorized] = useState(false);
+const Moderation = () => {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState<Report[]>([]);
   const [history, setHistory] = useState<Report[]>([]);
@@ -96,25 +88,12 @@ const AdminReports = () => {
 
   useEffect(() => {
     let active = true;
-    const initialize = async () => {
-      if (authLoading) return;
-      try {
-        if (!user) return;
-        const { data: isAdmin, error } = await supabase.rpc("is_admin", { _user_id: user.id });
-        if (error) throw error;
-        if (!isAdmin) return;
-        if (active) setAuthorized(true);
-        await load();
-      } catch (error) {
-        console.error("[admin-reports] Could not load moderation queue", error);
-        if (active) toast.error("Could not load reports.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void initialize();
+    load().catch((error: unknown) => {
+      console.error("[admin-reports] Could not load moderation queue", error);
+      if (active) toast.error("Could not load reports.");
+    }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [load, authLoading, user]);
+  }, [load]);
 
   const run = async (name: string, args: Record<string, unknown>, done: string, question?: string) => {
     if (busy || (question && !window.confirm(question))) return;
@@ -155,87 +134,70 @@ const AdminReports = () => {
     <Button size="sm" variant="outline" disabled={busy} onClick={() => void run("lift_suspension", { _user_id: report.target_user_id }, "Suspension lifted")}>Lift suspension</Button>
   );
 
+  if (loading) return <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   return (
-    <div className="min-h-screen pb-24 relative z-10">
-      <Header />
-      <main className="container mx-auto max-w-3xl px-4 py-6">
-        <div className="mb-6 flex items-center gap-3">
-          <Button asChild size="icon" variant="ghost"><Link to="/settings" aria-label="Back to settings"><ArrowLeft className="h-5 w-5" /></Link></Button>
-          <div>
-            <h1 className="text-2xl font-bold">Moderation</h1>
-            <p className="text-sm text-muted-foreground">Review reports and appeals against the <Link to="/community-rules" className="underline">Community Rules</Link>.</p>
+    <Tabs defaultValue="open">
+      <TabsList className="grid w-full grid-cols-3">
+        <TabsTrigger value="open">Reports ({open.length})</TabsTrigger>
+        <TabsTrigger value="appeals">Appeals ({appeals.length})</TabsTrigger>
+        <TabsTrigger value="history">History</TabsTrigger>
+      </TabsList>
+      <TabsContent value="open" className="mt-4 space-y-3">
+        {open.length === 0 && empty("No reports to review.")}
+        {open.map((report) => reportCard(report, (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("moderate_report", { _report_id: report.id, _action: "dismiss" }, "Report dismissed")}>Keep it, dismiss</Button>
+            {report.can_remove && (
+              <Button size="sm" variant="destructive" disabled={busy} onClick={() => void run("moderate_report", { _report_id: report.id, _action: "remove" }, "Removed",
+                `Permanently remove this ${typeLabel(report.content_type)}? Its author will be told.`)}>Remove {typeLabel(report.content_type)}</Button>
+            )}
+            <select aria-label="Suspend for" value="" disabled={busy} className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              onChange={(event) => {
+                const choice = SUSPENSIONS[Number(event.target.value)];
+                void run("moderate_report", { _report_id: report.id, _action: "suspend", _days: choice.days }, "Account suspended",
+                  `Suspend @${report.target_username ?? "this person"} (${choice.label.toLowerCase()})? This closes the report and leaves the ${typeLabel(report.content_type)} in place but hidden while they're suspended.`);
+              }}>
+              <option value="" disabled>Suspend person…</option>
+              {SUSPENSIONS.map((choice, index) => <option key={choice.label} value={index}>{choice.label}</option>)}
+            </select>
+            {liftButton(report)}
           </div>
-        </div>
-
-        {loading ? (
-          <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-        ) : !authorized ? (
-          <Card className="p-8 text-center">
-            <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="font-medium">Admin access required</p>
-            <p className="mt-1 text-sm text-muted-foreground">This moderation queue is only available to PIXEL administrators.</p>
+        )))}
+      </TabsContent>
+      <TabsContent value="appeals" className="mt-4 space-y-3">
+        {appeals.length === 0 && empty("No appeals to review.")}
+        {appeals.map((appeal) => (
+          <Card key={appeal.id} className="space-y-3 p-4">
+            <div>
+              <p className="font-semibold"><Person id={appeal.user_id} username={appeal.username} /></p>
+              <p className="text-sm text-muted-foreground">
+                {appeal.about === "age" ? "Says they entered the wrong date of birth" : `Suspended for: ${reasonLabel(appeal.about)}`} · {new Date(appeal.created_at).toLocaleString()}
+              </p>
+            </div>
+            <p className="whitespace-pre-wrap text-sm">{appeal.message}</p>
+            <div className="flex gap-2">
+              <Button size="sm" disabled={busy} onClick={() => void run("review_appeal", { _appeal_id: appeal.id, _accept: true }, "Appeal accepted")}>
+                {appeal.about === "age" ? "Let them enter it again" : "Lift suspension"}
+              </Button>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("review_appeal", { _appeal_id: appeal.id, _accept: false }, "Appeal declined")}>Decline</Button>
+            </div>
           </Card>
-        ) : (
-          <Tabs defaultValue="open">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="open">Reports ({open.length})</TabsTrigger>
-              <TabsTrigger value="appeals">Appeals ({appeals.length})</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-            </TabsList>
-            <TabsContent value="open" className="mt-4 space-y-3">
-              {open.length === 0 && empty("No reports to review.")}
-              {open.map((report) => reportCard(report, (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("moderate_report", { _report_id: report.id, _action: "dismiss" }, "Report dismissed")}>Keep it, dismiss</Button>
-                  {report.can_remove && (
-                    <Button size="sm" variant="destructive" disabled={busy} onClick={() => void run("moderate_report", { _report_id: report.id, _action: "remove" }, "Removed",
-                      `Permanently remove this ${typeLabel(report.content_type)}? Its author will be told.`)}>Remove {typeLabel(report.content_type)}</Button>
-                  )}
-                  <select aria-label="Suspend for" value="" disabled={busy} className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                    onChange={(event) => {
-                      const choice = SUSPENSIONS[Number(event.target.value)];
-                      void run("moderate_report", { _report_id: report.id, _action: "suspend", _days: choice.days }, "Account suspended",
-                        `Suspend @${report.target_username ?? "this person"} (${choice.label.toLowerCase()})? This closes the report and leaves the ${typeLabel(report.content_type)} in place but hidden while they're suspended.`);
-                    }}>
-                    <option value="" disabled>Suspend person…</option>
-                    {SUSPENSIONS.map((choice, index) => <option key={choice.label} value={index}>{choice.label}</option>)}
-                  </select>
-                  {liftButton(report)}
-                </div>
-              )))}
-            </TabsContent>
-            <TabsContent value="appeals" className="mt-4 space-y-3">
-              {appeals.length === 0 && empty("No appeals to review.")}
-              {appeals.map((appeal) => (
-                <Card key={appeal.id} className="space-y-3 p-4">
-                  <div>
-                    <p className="font-semibold"><Person id={appeal.user_id} username={appeal.username} /></p>
-                    <p className="text-sm text-muted-foreground">
-                      {appeal.about === "age" ? "Says they entered the wrong date of birth" : `Suspended for: ${reasonLabel(appeal.about)}`} · {new Date(appeal.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                  <p className="whitespace-pre-wrap text-sm">{appeal.message}</p>
-                  <div className="flex gap-2">
-                    <Button size="sm" disabled={busy} onClick={() => void run("review_appeal", { _appeal_id: appeal.id, _accept: true }, "Appeal accepted")}>
-                      {appeal.about === "age" ? "Let them enter it again" : "Lift suspension"}
-                    </Button>
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run("review_appeal", { _appeal_id: appeal.id, _accept: false }, "Appeal declined")}>Decline</Button>
-                  </div>
-                </Card>
-              ))}
-            </TabsContent>
-            <TabsContent value="history" className="mt-4 space-y-3">
-              {history.length === 0 && empty("Nothing reviewed yet.")}
-              {history.map((report) => reportCard(report, (
-                <div className="flex items-center gap-3 text-sm"><span className="capitalize text-muted-foreground">{report.status}</span>{liftButton(report)}</div>
-              )))}
-            </TabsContent>
-          </Tabs>
-        )}
-      </main>
-      <BottomNav />
-    </div>
+        ))}
+      </TabsContent>
+      <TabsContent value="history" className="mt-4 space-y-3">
+        {history.length === 0 && empty("Nothing reviewed yet.")}
+        {history.map((report) => reportCard(report, (
+          <div className="flex items-center gap-3 text-sm"><span className="capitalize text-muted-foreground">{report.status}</span>{liftButton(report)}</div>
+        )))}
+      </TabsContent>
+    </Tabs>
   );
 };
+
+const AdminReports = () => (
+  <AdminLayout title="Moderation" subtitle={<>Review reports and appeals against the <Link to="/community-rules" className="underline">Community Rules</Link>.</>}>
+    {() => <Moderation />}
+  </AdminLayout>
+);
 
 export default AdminReports;

@@ -117,9 +117,9 @@ const Settings = () => {
     },
     ...(isAdmin ? [{
       title: "Admin",
-      description: "Tools only PIXEL administrators can see.",
+      description: "Tools only the PIXEL team can see.",
       items: [
-        { icon: ShieldAlert, label: "Moderation", description: "Review reports and appeals", to: "/admin/reports" },
+        { icon: ShieldAlert, label: "Admin", description: "Members, reports, announcements and the team", to: "/admin" },
       ],
     }] : []),
     {

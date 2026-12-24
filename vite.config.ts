@@ -33,9 +33,9 @@ function publicSeoHtml(basePath: string): Plugin {
       for (const route of [
         "auth", "home", "post", "profile", "create", "explore", "reels", "reels/dashboard",
         "messages", "notifications", "settings", "settings/appearance", "settings/privacy",
-        "music", "trading", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
+        "music", "sports", "camera", "people", "friends", "live", "saved", "groups", "verification",
         "events", "pages", "marketplace", "jobs", "fundraisers", "birthdays", "watch", "albums", "tag", "u",
-        "admin/reports", "reset-password", "landing",
+        "admin", "admin/members", "admin/reports", "admin/announcements", "admin/team", "admin/log", "reset-password", "landing",
         ".lovable/oauth/consent",
       ]) {
         this.emitFile({ type: "asset", fileName: `${route}/index.html`, source: renderPrivateHtml(shell) });

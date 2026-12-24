@@ -41,6 +41,7 @@ const Legal = lazy(() => import("./pages/Legal"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const Live = lazy(() => import("./pages/Live"));
 const SavedPosts = lazy(() => import("./pages/SavedPosts"));
+const Admin = lazy(() => import("./pages/Admin"));
 const AdminReports = lazy(() => import("./pages/AdminReports"));
 const Groups = lazy(() => import("./pages/Groups"));
 const Premium = lazy(() => import("./pages/Premium"));
@@ -148,6 +149,8 @@ const App = () => (
               <Route path="/albums/:userId" element={<Albums />} />
               <Route path="/tag/:tag" element={<Hashtag />} />
               <Route path="/u/:username" element={<UserLookup />} />
+              <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/:section" element={<Admin />} />
               <Route path="/admin/reports" element={<AdminReports />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />

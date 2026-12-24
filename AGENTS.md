@@ -13,3 +13,4 @@
 - `workers/pixel-media/worker.js` is the deployed code of the Cloudflare `pixel-media` Worker; change it here and upload it with its bindings kept. It lets moderators remove only files that `removal_allowed()` approves, and holds child-safety files instead of deleting them.
 - Delete your own posts, reels, stories and listings through `deleteMyContent()`, so their files go too and reported files stay for review. Child-safety files are held, never deleted.
 - AI features use the keys the Supabase project has (`GEMINI_API_KEY`, `GROQ_API_KEY`), not Lovable's gateway. Name every company that receives personal data in `src/lib/legal.ts`.
+- PIXEL's team lives in `admin_users` (owner, admin, moderator), never Primegram X's `user_roles`. Admin functions start with `assert_team(level)` and record what they changed in `moderation_actions`; roles change only through `set_team_role()`.

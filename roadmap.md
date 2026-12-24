@@ -15,7 +15,7 @@
 - [x] Push notifications for messages, mentions and story replies/reactions on web (Settings switch, `pixel-push` function, service worker)
 - [x] Apply `20261217130000_pixel_push_notifications` to the live `pixel` schema and deploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 - [ ] Confirm a real push end to end: merge to `main` so the site redeploys, then turn on Settings → Push notifications and send a test
-- [ ] Android push: add `GOOGLE_SERVICES_JSON` (GitHub) and `PIXEL_FCM_SERVICE_ACCOUNT` (Supabase) secrets from a Firebase project with `com.pixel.social`
+- [x] Android push goes through Primegram X's Firebase project (v2.5.0); confirm once on a real phone
 - [x] Notifications (and pushes) for reactions and comments on posts and reels, including replies (`20261217150000_pixel_like_comment_notifications`)
 - [x] Apply `20261217150000_pixel_like_comment_notifications` to the live `pixel` schema, then redeploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 - [x] Notifications (and pushes) for follows, follow requests and friend requests, including acceptances (`20261217170000_pixel_follow_friend_notifications`)
@@ -53,3 +53,4 @@
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing
 - [x] Several photos per post, tagging people, reactions on comments, hiding posts, editing messages, photos/voice notes/GIFs in groups, choosing notifications, deactivated people out of the Messages list
+- [x] Went live: `20270102090000_pixel_posts_and_chat_extras`, `pixel-push`, `post-safety-check` (2026-12-24)

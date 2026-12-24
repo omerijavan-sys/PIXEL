@@ -49,5 +49,6 @@
 - [x] Reply to and unsend messages (chats and group chats); Home loads older posts; voice-note files now go with their message or account
 - [x] Went live: `20261228090000_pixel_messages_calls`, `pixel-push` (calls)
 - [x] Went live: `20261229090000_pixel_call_privacy` (who can call you)
+- [ ] Go live: `20261230090000_pixel_message_requests`, redeploy `pixel-push` (request links), then merge to `main`
 - [ ] Test a real call between two phones on mobile data
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing

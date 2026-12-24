@@ -21,3 +21,4 @@
 - Calls and Live get their relay from `turn-credentials`, a function (and Cloudflare quota) shared with Primegram X; call `prepareIce()` first. Other phones hear about a call through the `notify_new_call` trigger, not the caller's app.
 - Messages are unsent only through `deleteMyContent()`, so files and the notice quoting them go too. A voice note is stored as `[voice]link|seconds`: patterns that pick out media links must stop at `|`.
 - Who may call someone is decided in the database by `accepts_my_call()`, from `contact_settings`; no row there means friends and people they follow.
+- Whether a stranger's messages wait as a request is decided by `chat_is_open()`; triggers on `messages` enforce the limits and send the one notice. Never show someone that they were declined, mark a request read before it is accepted, or let AI replies answer one.

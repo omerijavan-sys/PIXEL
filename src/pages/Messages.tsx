@@ -1,6 +1,9 @@
 import { mediaStorage } from "@/lib/media-storage";
 import { deleteMyContent } from "@/lib/delete-content";
+import { getChatState, type ChatState } from "@/lib/chat-state";
 import { messagePreview } from "@/lib/messages";
+import { RequestBar, WaitingNote, type RequestAnswer } from "@/components/MessageRequest";
+import { db, errMessage } from "@/lib/db";
 import { ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -204,6 +207,8 @@ const Messages = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
+  const selectedChatRef = useRef(selectedChat);
+  selectedChatRef.current = selectedChat;
   const [messageText, setMessageText] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeCall, setActiveCall] = useState<{ type: "audio" | "video"; isCaller: boolean; sessionId?: string } | null>(null);
@@ -296,6 +301,64 @@ const Messages = () => {
     },
     enabled: !!user,
   });
+
+  // Strangers' messages wait here until you accept them. Declined ones stay out of the lists.
+  const [showRequests, setShowRequests] = useState(false);
+  const { data: requests = [], refetch: refetchRequests } = useQuery({
+    queryKey: ["message-requests", user?.id],
+    enabled: !!user,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("my_message_requests");
+      if (error) { console.error("[messages] Could not load message requests", error); throw error; }
+      return (data ?? []) as { from_id: string; declined: boolean }[];
+    },
+  });
+  const pendingIds = requests.filter((request) => !request.declined).map((request) => request.from_id);
+  const closedIds = new Set(requests.map((request) => request.from_id));
+  useEffect(() => { if (!pendingIds.length) setShowRequests(false); }, [pendingIds.length]);
+
+  const [chatInfo, setChatInfo] = useState<(ChatState & { with: string }) | null>(null);
+  const chatInfoRef = useRef(chatInfo);
+  const loadChatInfo = useCallback(async (other: string) => {
+    const state = await getChatState(other);
+    if (selectedChatRef.current === other) {
+      const info = { with: other, ...(state ?? { request: false, waiting: false, left: 0 }) };
+      chatInfoRef.current = info;
+      setChatInfo(info);
+    }
+    return state;
+  }, []);
+  const chatState = chatInfo?.with === selectedChat ? chatInfo : null;
+
+  const markRead = useCallback(async (other: string) => {
+    if (!user) return;
+    const { error } = await supabase.from("messages").update({ read_at: new Date().toISOString() })
+      .eq("sender_id", other).eq("receiver_id", user.id).is("read_at", null);
+    if (error) console.error("[messages] Could not mark messages read", error);
+    setUnreadCounts((current) => ({ ...current, [other]: 0 }));
+  }, [user]);
+
+  const answerRequest = async (choice: RequestAnswer) => {
+    if (!selectedChat || !user) return;
+    const other = selectedChat;
+    const { error } = choice === "block"
+      ? await supabase.from("blocked_users").insert({ blocker_id: user.id, blocked_id: other })
+      : await db.rpc("answer_message_request", { _from: other, _accept: choice === "accept" });
+    if (error) {
+      console.error("[messages] Could not answer the request", error);
+      toast({ title: "That didn't work", description: "Try again.", variant: "destructive" });
+      return;
+    }
+    await refetchRequests();
+    if (choice === "accept") {
+      await loadChatInfo(other);
+      await markRead(other);
+    } else {
+      setSelectedChat(null);
+      toast({ title: choice === "block" ? "Blocked" : "Request declined" });
+    }
+  };
 
   // Fetch last messages for contact list
   useEffect(() => {
@@ -411,6 +474,7 @@ const Messages = () => {
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "messages", filter: `receiver_id=eq.${user.id}` }, async (payload) => {
         const msg = payload.new as Message;
         setLastMessages((prev) => ({ ...prev, [msg.sender_id]: msg }));
+        if ((await getChatState(msg.sender_id))?.request) return void refetchRequests();
         if (msg.sender_id !== selectedChat) {
           setUnreadCounts((prev) => ({ ...prev, [msg.sender_id]: (prev[msg.sender_id] ?? 0) + 1 }));
           const sender = profiles?.find(p => p.id === msg.sender_id);
@@ -443,11 +507,12 @@ const Messages = () => {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, selectedChat, profiles, aiChats]);
+  }, [user, selectedChat, profiles, aiChats, refetchRequests]);
 
   useEffect(() => {
     if (!user || !selectedChat) return;
     const fetchMessages = async () => {
+      const stateLoaded = loadChatInfo(selectedChat);
       const { data } = await supabase
         .from("messages").select("*")
         .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedChat}),and(sender_id.eq.${selectedChat},receiver_id.eq.${user.id})`)
@@ -466,13 +531,7 @@ const Messages = () => {
       } else {
         setMessageReactions({});
       }
-      const { error: readError } = await supabase.from("messages")
-        .update({ read_at: new Date().toISOString() })
-        .eq("sender_id", selectedChat)
-        .eq("receiver_id", user.id)
-        .is("read_at", null);
-      if (readError) console.error("[messages] Could not mark messages read", readError);
-      setUnreadCounts((current) => ({ ...current, [selectedChat]: 0 }));
+      if (!(await stateLoaded)?.request) await markRead(selectedChat);
     };
     fetchMessages();
     const channel = supabase
@@ -481,13 +540,15 @@ const Messages = () => {
         const incoming = payload.new as Message;
         setMessages((prev) => prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]);
         setLastMessages((prev) => ({ ...prev, [selectedChat]: incoming }));
-        if (incoming.receiver_id === user.id) {
+        if (incoming.receiver_id !== user.id) return;
+        if (chatInfoRef.current?.waiting) void loadChatInfo(selectedChat); // they answered, so the chat is open now
+        if (!chatInfoRef.current?.request) {
           void supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("id", incoming.id);
         }
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, selectedChat]);
+  }, [user, selectedChat, loadChatInfo, markRead]);
 
   useEffect(() => {
     if (!user) return;
@@ -527,10 +588,12 @@ const Messages = () => {
   const insertMessage = async (content: string) => {
     if (!selectedChat || !user) return false;
     const { data: sent, error } = await supabase.from("messages").insert({ sender_id: user.id, receiver_id: selectedChat, content, reply_to: replyTo?.id ?? null }).select().single();
-    if (error) { console.error("[messages] Could not send", error); toast({ title: "Couldn't send your message", description: "Try again.", variant: "destructive" }); return false; }
+    if (error) { console.error("[messages] Could not send", error); toast({ title: "Couldn't send your message", description: error.code === "P0001" ? errMessage(error) : "Try again.", variant: "destructive" }); void loadChatInfo(selectedChat); return false; }
     setReplyTo(null);
     setMessages((prev) => [...prev, sent]);
     setLastMessages((prev) => ({ ...prev, [selectedChat]: sent }));
+    // Someone who hasn't accepted you yet hears about it once, from the database.
+    if (chatState?.waiting) { await loadChatInfo(selectedChat); return true; }
     await supabase.from("notifications").insert({ user_id: selectedChat, from_user_id: user.id, type: "message", title: "New message", body: messagePreview(content).substring(0, 100) });
     return true;
   };
@@ -685,10 +748,11 @@ const Messages = () => {
     );
   }
 
+  const shownLast = (id: string) => (closedIds.has(id) && !showRequests ? undefined : lastMessages[id]);
   // Sort profiles: those with messages first, by most recent
   const sortedProfiles = [...(profiles || [])].sort((a, b) => {
-    const aMsg = lastMessages[a.id];
-    const bMsg = lastMessages[b.id];
+    const aMsg = shownLast(a.id);
+    const bMsg = shownLast(b.id);
     if (aMsg && bMsg) return new Date(bMsg.created_at).getTime() - new Date(aMsg.created_at).getTime();
     if (aMsg) return -1;
     if (bMsg) return 1;
@@ -696,6 +760,7 @@ const Messages = () => {
   });
 
   const filteredProfiles = sortedProfiles.filter((profile) => {
+    if (showRequests && !pendingIds.includes(profile.id)) return false;
     const query = searchText.trim().toLowerCase();
     return !query || `${profile.full_name || ""} ${profile.username}`.toLowerCase().includes(query);
   });
@@ -709,6 +774,16 @@ const Messages = () => {
     { to: "/saved", label: "Grid", icon: Grid2X2 },
     { to: user ? `/profile/${user.id}` : "/auth", label: "Profile", icon: UserPlus },
   ];
+
+  const requestsRow = showRequests ? (
+    <button type="button" onClick={() => setShowRequests(false)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold hover:bg-white/[0.06]"><ArrowLeft className="h-4 w-4" />Message requests</button>
+  ) : pendingIds.length > 0 && (
+    <button type="button" onClick={() => setShowRequests(true)} className="flex w-full items-center gap-3 rounded-xl border border-fuchsia-300/20 bg-fuchsia-500/10 px-3 py-3 text-left hover:bg-fuchsia-500/15">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08]"><MessageCircle className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Message requests</span><span className="block truncate text-xs text-zinc-400">From people you don't follow</span></span>
+      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold text-white">{pendingIds.length}</span>
+    </button>
+  );
 
   const conversationList = (
     <aside className={`min-h-0 flex-col border-white/10 bg-[#08080b]/65 lg:flex lg:border-r ${selectedChat ? "hidden" : "flex"} lg:w-[360px] lg:shrink-0`}>
@@ -730,9 +805,10 @@ const Messages = () => {
         </label>
       </div>
       <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {requestsRow}
         {filteredProfiles.map((profile) => {
-          const last = lastMessages[profile.id];
-          const unread = unreadCounts[profile.id] ?? 0;
+          const last = shownLast(profile.id);
+          const unread = last ? unreadCounts[profile.id] ?? 0 : 0;
           const online = onlineIds.has(profile.id);
           const preview = last
             ? messagePreview(last.content)
@@ -840,7 +916,7 @@ const Messages = () => {
                     </Avatar>
                   )}
                   <div className={`group relative max-w-[82%] sm:max-w-[72%] ${own ? "items-end" : "items-start"} flex flex-col`}>
-                    <div className={`absolute top-1 z-10 ${own ? "right-full mr-1" : "left-full ml-1"}`}>
+                    {!chatState?.request && <div className={`absolute top-1 z-10 ${own ? "right-full mr-1" : "left-full ml-1"}`}>
                       <button
                         type="button"
                         onClick={() => setReactingTo((current) => (current === message.id ? null : message.id))}
@@ -866,7 +942,7 @@ const Messages = () => {
                           ))}
                         </div>
                       )}
-                    </div>
+                    </div>}
                     <div className={`rounded-2xl border px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:px-4 ${
                       own
                         ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
@@ -889,7 +965,7 @@ const Messages = () => {
                     <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-zinc-400">
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? "Read" : "Sent"} />}
-                      <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setReplyTo(message)}>Reply</button>
+                      {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setReplyTo(message)}>Reply</button>}
                       {own && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void unsend(message.id)}>Unsend</button>}
                       <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">Report</ReportButton>
                     </span>
@@ -904,7 +980,7 @@ const Messages = () => {
           <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
           <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={(url) => void insertMessage(`[gif]${url}`)} />
           <footer className="shrink-0 border-t border-white/10 bg-[#111015]/85 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-5">
-            {isRecording ? (
+            {!chatState ? <div className="h-[54px]" /> : chatState.request ? <RequestBar key={selectedChat} name={selectedProfile.username} onAnswer={answerRequest} /> : isRecording ? (
               <div className="flex items-center gap-2">
                 <Button onClick={cancelRecording} size="icon" variant="ghost" className="rounded-full text-zinc-300"><X className="h-5 w-5" /></Button>
                 <div className="flex flex-1 items-center gap-2 rounded-full bg-rose-500/10 px-4 py-2 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-rose-500" />Recording... {recordingTime}s</div>
@@ -912,19 +988,20 @@ const Messages = () => {
               </div>
             ) : (
               <>
+              {chatState.waiting && <WaitingNote name={selectedProfile.username} left={chatState.left} />}
               {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : selectedProfile.username} content={replyTo.content} onCancel={() => setReplyTo(null)} />}
               {peerTyping && <p className="px-3 pb-1 text-xs italic text-fuchsia-200" aria-live="polite">typing…</p>}
               <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
-                <Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
+                {!chatState.waiting && <><Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label="Attach photo or video" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => setGifOpen(true)} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button>
-                <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
+                <Button variant="ghost" size="icon" onClick={() => setGifOpen(true)} aria-label="GIF" className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">GIF</Button></>}
+                <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} disabled={chatState.waiting && chatState.left === 0} placeholder="Type a message..." aria-label="Type a message" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
                 <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label="Add emoji" className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
                 <Button onClick={() => void sendMessage()} disabled={!messageText.trim() || uploading} aria-label="Send message" className="h-9 shrink-0 rounded-full bg-gradient-to-r from-fuchsia-500 via-rose-500 to-amber-400 px-4 text-white shadow-[0_0_16px_rgba(217,70,239,0.22)] hover:opacity-90">
                   <span className="hidden sm:inline">Send</span><Send className="h-4 w-4 sm:ml-2" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"><Mic className="h-4 w-4" /></Button>
+                {!chatState.waiting && <Button variant="ghost" size="icon" onClick={startRecording} disabled={uploading} aria-label="Record voice message" className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"><Mic className="h-4 w-4" /></Button>}
               </div>
               </>
             )}
@@ -969,9 +1046,10 @@ const Messages = () => {
           </header>
           <div className="border-b border-white/10 px-4 py-3"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search messages..." className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white placeholder:text-zinc-500" /></label></div>
           <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-            {filteredProfiles.map((profile) => {
-              const last = lastMessages[profile.id];
-              const unread = unreadCounts[profile.id] ?? 0;
+            {requestsRow}
+        {filteredProfiles.map((profile) => {
+              const last = shownLast(profile.id);
+              const unread = last ? unreadCounts[profile.id] ?? 0 : 0;
               const preview = last ? messagePreview(last.content) : `@${profile.username}`;
               return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:bg-white/[0.07]">
                 <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getChatState } from "@/lib/chat-state";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { MessageCircle } from "lucide-react";
@@ -82,7 +83,9 @@ export const RealtimeNotifications = () => {
           filter: `receiver_id=eq.${userId}`,
         },
         async (payload) => {
-          const msg = payload.new as any;
+          const msg = payload.new as { sender_id: string };
+          // A stranger's messages wait quietly in Messages until they are accepted.
+          if ((await getChatState(msg.sender_id))?.request) return;
           const { data: sender } = await supabase
             .from("profiles")
             .select("username")

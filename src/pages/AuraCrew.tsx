@@ -129,9 +129,9 @@ const AuraCrew = () => {
 
           {page.leader && (
             <Card className="p-4">
-              <h2 className="font-semibold">Invite friends</h2>
+              <h2 className="font-semibold">Invite people</h2>
               {full ? <p className="mt-1 text-sm text-muted-foreground">Your crew is full, counting invites.</p>
-                : page.friends.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">No friends to invite right now. <Link to="/friends" className="text-primary underline">Find friends</Link></p>
+                : page.friends.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">Nobody to invite yet. You can invite friends, and people you follow who follow you back. <Link to="/friends" className="text-primary underline">Find people</Link></p>
                 : <ul className="max-h-80 divide-y divide-white/10 overflow-y-auto">{page.friends.map((friend) => (
                   <Row key={friend.id} person={friend}><Button size="sm" variant="secondary" disabled={busy || !page.joined} aria-label={`Invite ${friend.username}`} onClick={() => void run("invite_to_crew", { _user_id: friend.id }, `Invited @${friend.username}`)}>Invite</Button></Row>
                 ))}</ul>}

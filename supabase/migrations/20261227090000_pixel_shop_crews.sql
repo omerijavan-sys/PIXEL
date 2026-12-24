@@ -299,6 +299,15 @@ BEGIN
   INSERT INTO public.crew_members (user_id, crew_id, leader) VALUES (_uid, _crew, true);
 END $$;
 
+-- Friends, and people who follow each other, who can still join a crew.
+CREATE OR REPLACE FUNCTION public.crew_candidates(_uid UUID)
+RETURNS SETOF UUID LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT p.id FROM public.profiles p WHERE p.id IN (
+      SELECT CASE WHEN user_low_id = _uid THEN user_high_id ELSE user_low_id END FROM public.friendships WHERE _uid IN (user_low_id, user_high_id)
+      UNION SELECT a.following_id FROM public.follows a JOIN public.follows b ON b.follower_id = a.following_id AND b.following_id = _uid WHERE a.follower_id = _uid)
+    AND p.id <> _uid AND NOT p.is_deactivated AND NOT public.is_suspended(p.id) AND NOT public.users_block_each_other(_uid, p.id);
+$$;
+
 CREATE OR REPLACE FUNCTION public.invite_to_crew(_user_id UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -307,9 +316,8 @@ DECLARE
 BEGIN
   SELECT c.* INTO _crew FROM public.crews c JOIN public.crew_members m ON m.crew_id = c.id WHERE m.user_id = _uid AND m.leader;
   IF NOT FOUND THEN RAISE EXCEPTION 'Only the crew''s leader can invite people'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.friendships WHERE user_low_id = least(_uid, _user_id) AND user_high_id = greatest(_uid, _user_id))
-    OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = _user_id AND NOT is_deactivated) OR public.is_suspended(_user_id) THEN
-    RAISE EXCEPTION 'You can only invite your friends';
+  IF _user_id IS NULL OR _user_id NOT IN (SELECT public.crew_candidates(_uid)) THEN
+    RAISE EXCEPTION 'You can only invite friends, or people you follow who follow you back';
   END IF;
   IF EXISTS (SELECT 1 FROM public.crew_members WHERE user_id = _user_id) THEN RAISE EXCEPTION 'They''re already in a crew'; END IF;
   IF (SELECT count(*) FROM public.crew_members WHERE crew_id = _crew.id) + (SELECT count(*) FROM public.crew_invites WHERE crew_id = _crew.id) >= 8 THEN
@@ -373,8 +381,8 @@ BEGIN
     'invites', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'from', p.username) ORDER BY i.created_at DESC), '[]')
       FROM public.crew_invites i JOIN public.crews c ON c.id = i.crew_id JOIN public.profiles p ON p.id = i.invited_by WHERE i.user_id = _uid AND NOT public.users_block_each_other(_uid, i.invited_by)),
     'friends', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'username', p.username, 'avatar_url', p.avatar_url) ORDER BY p.username), '[]')
-      FROM public.friendships f JOIN public.profiles p ON p.id = CASE WHEN f.user_low_id = _uid THEN f.user_high_id ELSE f.user_low_id END
-      WHERE _mine.leader AND _uid IN (f.user_low_id, f.user_high_id) AND NOT p.is_deactivated AND NOT public.is_suspended(p.id)
+      FROM public.crew_candidates(_uid) f(id) JOIN public.profiles p ON p.id = f.id
+      WHERE _mine.leader
         AND NOT EXISTS (SELECT 1 FROM public.crew_members m WHERE m.user_id = p.id) AND NOT EXISTS (SELECT 1 FROM public.crew_invites i WHERE i.user_id = p.id AND i.crew_id = _mine.crew_id)));
 END $$;
 
@@ -557,7 +565,7 @@ AS $function$
     ('shop_owned', ARRAY['user_id'], true), ('shop_wearing', ARRAY['user_id'], true), ('token_gifts', ARRAY['user_id'], true),
     ('profiles', ARRAY['id'], true);
 $function$;
-REVOKE ALL ON FUNCTION public.crew_member_gone(), public.aura_tokens(UUID), public.aura_events(DATE, UUID[]), public.crew_bonus(INTEGER), public.crew_standings(DATE, UUID), public.assert_crew_ready(BOOLEAN),
+REVOKE ALL ON FUNCTION public.crew_member_gone(), public.aura_tokens(UUID), public.aura_events(DATE, UUID[]), public.crew_bonus(INTEGER), public.crew_candidates(UUID), public.crew_standings(DATE, UUID), public.assert_crew_ready(BOOLEAN),
   public.my_shop(), public.wear_item(TEXT, BOOLEAN), public.buy_item(TEXT), public.pixel_badges(UUID[]), public.create_crew(TEXT), public.invite_to_crew(UUID),
   public.answer_crew_invite(UUID, BOOLEAN), public.leave_crew(UUID), public.my_crew(), public.my_recap(DATE), public.team_end_crew(UUID), public.team_give_tokens(UUID, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.my_shop(), public.wear_item(TEXT, BOOLEAN), public.buy_item(TEXT), public.pixel_badges(UUID[]), public.create_crew(TEXT), public.invite_to_crew(UUID),

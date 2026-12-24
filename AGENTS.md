@@ -20,3 +20,4 @@
 - The Aura shop (`shop_items`, looks in `src/lib/shop.ts` and `index.css`) has fixed token prices: no random boxes, no real money, no passing items on. A token balance is always worked out by `aura_tokens()`, never stored. Crews change only through their functions, and a crew must never be left without a leader.
 - Calls and Live get their relay from `turn-credentials`, a function (and Cloudflare quota) shared with Primegram X; call `prepareIce()` first. Other phones hear about a call through the `notify_new_call` trigger, not the caller's app.
 - Messages are unsent only through `deleteMyContent()`, so files and the notice quoting them go too. A voice note is stored as `[voice]link|seconds`: patterns that pick out media links must stop at `|`.
+- Who may call someone is decided in the database by `accepts_my_call()`, from `contact_settings`; no row there means friends and people they follow.

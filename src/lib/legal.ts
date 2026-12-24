@@ -90,7 +90,7 @@ export const legalPages = {
         "To answer you when you contact us, and to meet legal duties.",
       ] },
       { title: "Who can see it", text: [
-        "Your username, name, photo and bio can be seen by anyone. You choose who sees each post and story, and you can make your account private or lock your profile in Settings.",
+        "Your username, name, photo and bio can be seen by anyone. You choose who sees each post and story, and you can make your account private, lock your profile or choose who can call you in Settings.",
         "Photo and video links are long and hard to guess, but someone who has the link can open the file and pass it on.",
         "PIXEL's administrators can see reported content in order to review it. We give information to the authorities when the law requires it, or to prevent serious harm.",
       ] },

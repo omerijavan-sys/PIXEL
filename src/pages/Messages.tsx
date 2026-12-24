@@ -653,7 +653,8 @@ const Messages = () => {
     if (error) {
       console.error("[messages] Could not start call", error);
       setActiveCall(null);
-      toast({ title: "Call failed", description: "Could not start the call. Try again.", variant: "destructive" });
+      if (error.code === "42501") toast({ title: `You can't call ${selectedProfile?.username ?? "this person"}`, description: "They choose who can call them. You can still send a message." });
+      else toast({ title: "Call failed", description: "Could not start the call. Try again.", variant: "destructive" });
       return;
     }
     // Hung up before the call was even saved: tell the other phone to stop ringing.

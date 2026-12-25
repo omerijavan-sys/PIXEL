@@ -9,7 +9,7 @@ import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useNavigate } from "react-router-dom";
 import { useGroupCall } from "@/contexts/GroupCallContext";
 import { fetchGroupCalls, isInDirectCall, type GroupCallInfo } from "@/lib/group-calls";
-import { listenForTaps, syncPushLanguage } from "@/lib/push";
+import { keepPushOn, listenForTaps } from "@/lib/push";
 import { tr } from "@/lib/i18n";
 
 export const RealtimeNotifications = () => {
@@ -31,10 +31,20 @@ export const RealtimeNotifications = () => {
   groupCallRef.current = groupCall;
   const [groupRing, setGroupRing] = useState<{ notice: string; call: GroupCallInfo } | null>(null);
 
+  // Again when PIXEL comes back to the front: they may have allowed notifications in the phone's settings, or been offline.
+  useEffect(() => {
+    if (!userId) return;
+    const keep = () => {
+      if (!document.hidden) void keepPushOn(userId).catch((cause: unknown) => console.error("[push] Could not register this device", cause));
+    };
+    keep();
+    document.addEventListener("visibilitychange", keep);
+    return () => document.removeEventListener("visibilitychange", keep);
+  }, [userId]);
+
   useEffect(() => {
     if (!userId) return;
     listenForTaps();
-    void syncPushLanguage().catch((cause: unknown) => console.error("[push] Could not check the language", cause));
 
     const RING_MS = 45000;
     const ring = async (call: { id: string; caller_id: string; call_type: string; status: string }, left = RING_MS) => {

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { disablePush, enablePush, getPushStatus, pushUnsupportedReason, sendTestPush, type PushStatus } from "@/lib/push";
+import { enablePush, getPushStatus, PUSH_CHANGED, pushUnsupportedReason, sendTestPush, turnOffPush, type PushStatus } from "@/lib/push";
 import { tr, trText } from "@/lib/i18n";
 
 const errorText = (e: unknown) => (e instanceof Error ? trText(e.message) : tr("Something went wrong. Try again."));
@@ -16,7 +16,10 @@ export function PushSettings({ compact = false }: { compact?: boolean }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getPushStatus().then(setStatus).catch(() => setStatus("unsupported"));
+    const read = () => void getPushStatus().then(setStatus).catch(() => setStatus("unsupported"));
+    read();
+    window.addEventListener(PUSH_CHANGED, read);
+    return () => window.removeEventListener(PUSH_CHANGED, read);
   }, []);
 
   if (status === null) return null;
@@ -29,7 +32,7 @@ export function PushSettings({ compact = false }: { compact?: boolean }) {
         await enablePush();
         toast.success(tr("Push notifications are on for this device"));
       } else {
-        await disablePush();
+        await turnOffPush();
         toast.success(tr("Push notifications are off for this device"));
       }
     } catch (e) {

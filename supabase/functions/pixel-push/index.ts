@@ -11,7 +11,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { buildPush, parseRequest, safeEqual, type NotificationRow, type PushMessage } from "./payload.ts";
+import { androidChannel, buildPush, parseRequest, safeEqual, type NotificationRow, type PushMessage } from "./payload.ts";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -123,7 +123,7 @@ async function deliver(db: SupabaseClient, userId: string, pushIn: (language: st
             token: s.endpoint,
             notification: { title: push.title, body: push.body },
             data: { url: push.url, tag: push.tag },
-            android: { priority: "HIGH", ...(push.ttl ? { ttl: `${push.ttl}s` } : {}), notification: { tag: push.tag } },
+            android: { priority: "HIGH", ...(push.ttl ? { ttl: `${push.ttl}s` } : {}), notification: { tag: push.tag, channel_id: androidChannel(push) } },
           },
         }),
       });

@@ -15,6 +15,7 @@ import { ageOn, spellDate, todayIso } from "@/lib/dates";
 import { db, errMessage } from "@/lib/db";
 import { legalPaths, MINIMUM_AGE, TERMS_VERSION } from "@/lib/legal";
 import { reasonLabel } from "@/lib/reports";
+import { disablePush } from "@/lib/push";
 import { supabase } from "@/integrations/supabase/client";
 import { dateLocale, tr, trRich } from "@/lib/i18n";
 
@@ -79,7 +80,7 @@ function Screen({ title, description, children }: { title: string; description: 
         </CardHeader>
         <CardContent className="space-y-4">
           {children}
-          <Button type="button" variant="ghost" className="w-full" onClick={() => void supabase.auth.signOut({ scope: "local" })}>{tr("Sign out")}</Button>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => void disablePush().catch(() => undefined).then(() => supabase.auth.signOut({ scope: "local" }))}>{tr("Sign out")}</Button>
         </CardContent>
       </Card>
     </div>

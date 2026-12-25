@@ -12,6 +12,11 @@ const isNative = () => Capacitor.isNativePlatform();
 const androidPushEnabled = () => import.meta.env.VITE_ANDROID_PUSH === "true";
 const swUrl = () => `${import.meta.env.BASE_URL}pixel-sw.js`;
 const FCM_TOKEN_KEY = "pixel-fcm-token";
+/** Set only when someone turns notifications off themselves, never by signing out. */
+const OFF_KEY = "pixel-push-off";
+/** Fires on the window whenever this device's notifications go on or off. */
+export const PUSH_CHANGED = "pixel-push-changed";
+const announce = () => window.dispatchEvent(new Event(PUSH_CHANGED));
 
 // supabase-js is typed against the generated (older) schema, which doesn't list
 // the push tables yet.
@@ -41,16 +46,17 @@ async function webSubscription(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
+async function pushPermission(): Promise<"granted" | "denied" | "ask"> {
+  let state: string = isNative() ? "" : Notification.permission;
+  if (isNative()) state = (await (await import("@capacitor/push-notifications")).PushNotifications.checkPermissions()).receive;
+  return state === "granted" || state === "denied" ? state : "ask";
+}
+
 export async function getPushStatus(): Promise<PushStatus> {
   if (pushUnsupportedReason()) return "unsupported";
-  if (isNative()) {
-    const { PushNotifications } = await import("@capacitor/push-notifications");
-    const perm = await PushNotifications.checkPermissions();
-    if (perm.receive === "denied") return "denied";
-    return perm.receive === "granted" && localStorage.getItem(FCM_TOKEN_KEY) ? "on" : "off";
-  }
-  if (Notification.permission === "denied") return "denied";
-  return Notification.permission === "granted" && (await webSubscription()) ? "on" : "off";
+  const permission = await pushPermission();
+  if (permission === "denied") return "denied";
+  return permission === "granted" && (isNative() ? localStorage.getItem(FCM_TOKEN_KEY) : await webSubscription()) ? "on" : "off";
 }
 
 function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
@@ -67,27 +73,13 @@ async function register(kind: "web" | "fcm", endpoint: string, p256dh?: string, 
     _user_agent: navigator.userAgent.slice(0, 300),
   });
   if (error) throw new Error(error.message);
-  await saveLanguage(endpoint);
-}
-
-const PUSH_LANGUAGE_KEY = "pixel-push-language";
-
-/** Notifications arrive in the language PIXEL has on this device. English until told otherwise. */
-async function saveLanguage(endpoint: string) {
-  const { error } = await db.from("push_subscriptions").update({ language }).eq("endpoint", endpoint);
-  if (error) console.error("[push] Could not save the language", error);
-  else localStorage.setItem(PUSH_LANGUAGE_KEY, language);
-}
-
-/** When the app opens, in case the language was changed. */
-export async function syncPushLanguage() {
-  if ((localStorage.getItem(PUSH_LANGUAGE_KEY) ?? "en") === language || (await getPushStatus()) !== "on") return;
-  const endpoint = isNative() ? localStorage.getItem(FCM_TOKEN_KEY) : (await webSubscription())?.endpoint;
-  if (endpoint) await saveLanguage(endpoint);
+  // Notifications arrive in the language PIXEL has on this device.
+  const { error: languageError } = await db.from("push_subscriptions").update({ language }).eq("endpoint", endpoint);
+  if (languageError) console.error("[push] Could not save the language", languageError);
 }
 
 async function enableWeb() {
-  const permission = await Notification.requestPermission();
+  const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
   if (permission !== "granted") throw new Error(tr("Notifications are blocked. Allow them for PIXEL in your browser settings."));
   const reg = await navigator.serviceWorker.register(swUrl(), { scope: import.meta.env.BASE_URL });
   await navigator.serviceWorker.ready;
@@ -110,6 +102,9 @@ async function enableAndroid() {
   let perm = await PushNotifications.checkPermissions();
   if (perm.receive === "prompt" || perm.receive === "prompt-with-rationale") perm = await PushNotifications.requestPermissions();
   if (perm.receive !== "granted") throw new Error(tr("Notifications are blocked. Allow them for PIXEL in your phone's settings."));
+  // Android's own settings list these by name. pixel-push sends calls to the first and the rest to the second.
+  await PushNotifications.createChannel({ id: "pixel-calls", name: tr("Calls"), importance: 5, visibility: 1, vibration: true });
+  await PushNotifications.createChannel({ id: "pixel-activity", name: tr("Messages and activity"), importance: 4, vibration: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const handles: { remove: () => Promise<void> }[] = [];
   try {
@@ -137,12 +132,52 @@ export async function enablePush() {
   if (reason) throw new Error(reason);
   if (isNative()) await enableAndroid();
   else await enableWeb();
+  localStorage.removeItem(OFF_KEY);
+  announce();
+}
+
+/** Someone turned notifications off in Settings; they stay off until turned on again. */
+export async function turnOffPush() {
+  localStorage.setItem(OFF_KEY, "1");
+  await disablePush();
+}
+
+let keeping: Promise<void> | null = null;
+let keptFor: string | null = null;
+/**
+ * Registers this device for whoever is signed in, whenever the phone or browser already allows
+ * notifications. Never asks. Also renews addresses that changed and rows that went missing.
+ */
+export function keepPushOn(userId: string): Promise<void> {
+  if (keeping) return keeping;
+  if (keptFor === userId || localStorage.getItem(OFF_KEY) || pushUnsupportedReason()) return Promise.resolve();
+  keeping = (async () => {
+    if (await pushPermission() !== "granted") return;
+    if (isNative()) await enableAndroid();
+    else await enableWeb();
+    keptFor = userId;
+    // Turned off while this was still registering.
+    if (localStorage.getItem(OFF_KEY)) await disablePush();
+    else announce();
+  })().finally(() => { keeping = null; });
+  return keeping;
+}
+
+/** Whether it makes sense to suggest notifications: possible here, not asked yet and not turned off. */
+export async function canSuggestPush() {
+  return !pushUnsupportedReason() && !localStorage.getItem(OFF_KEY) && await pushPermission() === "ask";
 }
 
 // Removes this device so it stops getting pushes. Also used on sign-out, so the
 // next person to sign in on a shared device doesn't receive the last user's alerts.
 export async function disablePush() {
   if (pushUnsupportedReason()) return;
+  keptFor = null;
+  await removeDevice();
+  announce();
+}
+
+async function removeDevice() {
   if (isNative()) {
     const token = localStorage.getItem(FCM_TOKEN_KEY);
     localStorage.removeItem(FCM_TOKEN_KEY);

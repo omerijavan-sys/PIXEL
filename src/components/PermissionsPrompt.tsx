@@ -3,7 +3,9 @@ import { Bell, Camera, Image as ImageIcon, MapPin, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { checkPermissions, isNativeApp, requestPermissions } from "@/lib/permissions";
+import { useAuth } from "@/contexts/AuthContext";
 import { tr } from "@/lib/i18n";
+import { keepPushOn } from "@/lib/push";
 
 const SEEN = "pixel-permissions-asked-v1";
 const ROWS = [
@@ -16,6 +18,7 @@ const ROWS = [
 
 /** On first launch of the Android app, explains what PIXEL needs and asks Android for it. */
 export function PermissionsPrompt() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -30,6 +33,8 @@ export function PermissionsPrompt() {
   const allow = async () => {
     setBusy(true);
     await requestPermissions();
+    // Allowing notifications is all it takes; before signing in, it happens at sign-in.
+    if (user) void keepPushOn(user.id).catch((cause: unknown) => console.error("[push] Could not register this device", cause));
     localStorage.setItem(SEEN, "1");
     setBusy(false);
     setOpen(false);

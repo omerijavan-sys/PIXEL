@@ -26,6 +26,9 @@ export type NotificationRow = {
 /** `ttl`: how many seconds a phone that is off or offline may still get it, a day unless given. */
 export type PushMessage = { title: string; body: string; url: string; tag: string; ttl?: number };
 
+/** The app makes these channels (src/lib/push.ts); older apps fall back to Android's default. Only ringing calls expire early. */
+export const androidChannel = (push: PushMessage) => (push.ttl ? "pixel-calls" : "pixel-activity");
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function parseRequest(input: unknown): PushRequest | null {

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { photoForUpload } from "@/lib/media-edit";
 import { mediaStorage } from "@/lib/media-storage";
+import { DOCUMENT_TYPES, documentName } from "@/lib/messages";
 import { tr } from "@/lib/i18n";
 
 const MAX_FILE = 25 * 1024 * 1024;
 
-/** Photos, videos and voice notes for a chat. Each is uploaded, then sent as "[kind]link". */
+/** Photos, videos, voice notes and documents for a chat. Each is uploaded, then sent as "[kind]link". */
 export function useChatMedia(userId: string | undefined, send: (content: string) => Promise<unknown>) {
   const [uploading, setUploading] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -32,8 +33,20 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
     if (!file || !userId) return;
     if (file.size > MAX_FILE) return void toast.error(tr("File too large"), { description: tr("Max 25MB") });
     const video = file.type.startsWith("video");
-    const url = await upload(file, file.name.split(".").pop() || (video ? "mp4" : "jpg"));
+    const url = await upload(file, file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "") || (video ? "mp4" : "jpg"));
     if (url) await send(`${video ? "[video]" : "[image]"}${url}`);
+  };
+
+  const handleDocument = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !userId) return;
+    const ext = file.name.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? "";
+    if (!DOCUMENT_TYPES.includes(ext)) return void toast.error(tr("That kind of file can't be sent"), { description: tr("PDF, Word, Excel, PowerPoint, OpenDocument, text and EPUB files work.") });
+    if (!file.size) return void toast.error(tr("That file is empty"));
+    if (file.size > MAX_FILE) return void toast.error(tr("File too large"), { description: tr("Max 25MB") });
+    const url = await upload(file, ext);
+    if (url) await send(`[file]${url}|${file.size}|${documentName(file.name)}`);
   };
 
   /** Stops recording, and either sends what was recorded or throws it away. */
@@ -76,5 +89,5 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
     }
   };
 
-  return { uploading, isRecording, recordingTime, handleFileSelect, startRecording, stopRecording: () => finish(true), cancelRecording: () => finish(false) };
+  return { uploading, isRecording, recordingTime, handleFileSelect, handleDocument, startRecording, stopRecording: () => finish(true), cancelRecording: () => finish(false) };
 }

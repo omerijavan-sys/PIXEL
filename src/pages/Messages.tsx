@@ -1,9 +1,11 @@
 import { deleteMyContent } from "@/lib/delete-content";
 import { getChatState, type ChatState } from "@/lib/chat-state";
-import { canEdit, messagePreview } from "@/lib/messages";
+import { DOCUMENT_TYPES, canEdit, isNotice, messagePreview, readPoll, timerName } from "@/lib/messages";
 import { RequestBar, WaitingNote, type RequestAnswer } from "@/components/MessageRequest";
 import { db, errMessage } from "@/lib/db";
 import { EditBar, ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { AttachMenu, NoticeLine, PinnedBar, TimerDialog } from "@/components/ChatExtras";
+import { ChatPoll, PollDialog } from "@/components/ChatPoll";
 import { ChatSearch } from "@/components/ChatSearch";
 import { ForwardDialog } from "@/components/ForwardDialog";
 import { saveChatSetting, useChatSettings, type ChatSetting } from "@/lib/chat-settings";
@@ -16,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
+import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Pin, Timer, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -54,6 +56,9 @@ interface Message {
   reply_to?: string | null;
   edited_at?: string | null;
   forwarded?: boolean;
+  pinned_at?: string | null;
+  voted_at?: string | null;
+  expires_at?: string | null;
 }
 
 interface MessageReaction {
@@ -234,6 +239,9 @@ const Messages = () => {
   }, []);
   useEffect(() => { setReplyTo(null); stopEditing(); }, [selectedChat, stopEditing]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
   const [chatBg, setChatBg] = useState("");
   const [showBgPicker, setShowBgPicker] = useState(false);
   const [showGroups, setShowGroups] = useState(false);
@@ -440,7 +448,7 @@ const Messages = () => {
     }
     setMessageReactions((prev) => first ? grouped : { ...grouped, ...prev });
   }, []);
-  const { earlier, loadNewest, loadEarlier, search, goTo, answeredBy } = useThread<Message>({
+  const { earlier, loadNewest, loadEarlier, search, goTo, answeredBy, pinned, checkPinned } = useThread<Message>({
     chat: selectedChat, messages, setMessages, onLoaded: loadReactions,
     query: (other) => db.from("messages").select("*")
       .or(`and(sender_id.eq.${user?.id},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${user?.id})`)
@@ -498,6 +506,7 @@ const Messages = () => {
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "messages", filter: `receiver_id=eq.${user.id}` }, async (payload) => {
         const msg = payload.new as Message;
         setLastMessages((prev) => ({ ...prev, [msg.sender_id]: msg }));
+        if (isNotice(msg.content)) return; // a line in the chat, not something to read
         if ((await getChatState(msg.sender_id))?.request) return void refetchRequests();
         if (msg.sender_id !== selectedChat) {
           setUnreadCounts((prev) => ({ ...prev, [msg.sender_id]: (prev[msg.sender_id] ?? 0) + 1 }));
@@ -555,17 +564,18 @@ const Messages = () => {
         setMessages((prev) => prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]);
         setLastMessages((prev) => ({ ...prev, [selectedChat]: incoming }));
         if (incoming.receiver_id !== user.id) return;
+        if (isNotice(incoming.content)) return void loadChatInfo(selectedChat); // such as how long messages stay
         if (chatInfoRef.current?.waiting) void loadChatInfo(selectedChat); // they answered, so the chat is open now
         if (!chatInfoRef.current?.request) {
           void supabase.from("messages").update({ read_at: new Date().toISOString() }).eq("id", incoming.id);
         }
       })
       // They edited a message, or read one of yours.
-      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `sender_id=eq.${selectedChat}` }, ({ new: next }) => applyUpdate(next as Message))
-      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `receiver_id=eq.${selectedChat}` }, ({ new: next }) => applyUpdate(next as Message))
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `sender_id=eq.${selectedChat}` }, ({ new: next }) => { applyUpdate(next as Message); checkPinned(next as Message); })
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `receiver_id=eq.${selectedChat}` }, ({ new: next }) => { applyUpdate(next as Message); checkPinned(next as Message); })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, selectedChat, loadChatInfo, markRead, applyUpdate, loadNewest]);
+  }, [user, selectedChat, loadChatInfo, markRead, applyUpdate, loadNewest, checkPinned]);
 
   useEffect(() => {
     if (!user) return;
@@ -616,7 +626,7 @@ const Messages = () => {
     return true;
   };
 
-  const { uploading, isRecording, recordingTime, handleFileSelect, startRecording, stopRecording, cancelRecording } = useChatMedia(user?.id, insertMessage);
+  const { uploading, isRecording, recordingTime, handleFileSelect, handleDocument, startRecording, stopRecording, cancelRecording } = useChatMedia(user?.id, insertMessage);
 
   const startEditing = (message: Message) => { setReplyTo(null); setEditing(message); setMessageText(message.content); };
   const sendMessage = async () => {
@@ -637,11 +647,22 @@ const Messages = () => {
 
   /** Takes a message off the screen and refreshes the chat list. Also used when the other person unsends one. */
   const dropMessage = useCallback((id: string) => {
+    checkPinned({ id });
     setMessages((prev) => prev.filter((message) => message.id !== id));
     setReplyTo((current) => (current?.id === id ? null : current));
     stopEditing(id);
     if (Object.values(lastMessagesRef.current).some((message) => message.id === id)) setListVersion((version) => version + 1);
-  }, [stopEditing]);
+  }, [stopEditing, checkPinned]);
+
+  const pin = async (id: string, on: boolean) => {
+    const { error } = await db.rpc("pin_chat_message", { _type: "message", _id: id, _pinned: on });
+    if (error) {
+      console.error("[messages] Could not pin", error);
+      return void sonnerToast.error(errMessage(error, tr("That didn't work. Try again.")));
+    }
+    applyUpdate({ id, pinned_at: on ? new Date().toISOString() : null });
+    checkPinned({ id, pinned_at: "changed" });
+  };
 
   const unsend = async (id: string) => {
     if (!window.confirm(tr("Unsend this message? It disappears for both of you, but they may have already read it."))) return;
@@ -845,7 +866,8 @@ const Messages = () => {
                 </span>
                 <span className="flex items-center gap-1.5 text-xs text-zinc-400">
                   <span className={`h-1.5 w-1.5 rounded-full ${onlineIds.has(selectedChat) ? "bg-emerald-400" : "bg-amber-400"}`} />
-                  {onlineIds.has(selectedChat) ? tr("Active now") : `@${selectedProfile.username}`}
+                  <span className="truncate">{onlineIds.has(selectedChat) ? tr("Active now") : `@${selectedProfile.username}`}</span>
+                  {!!chatState?.disappear_after && <span className="flex shrink-0 items-center gap-0.5" title={tr("Disappearing messages")}><Timer className="h-3 w-3" />{timerName(chatState.disappear_after)}</span>}
                 </span>
               </Link>
             </div>
@@ -866,6 +888,7 @@ const Messages = () => {
                   <DropdownMenuItem onSelect={() => { void changeChat(selectedChat, { archived_at: archived ? null : new Date().toISOString() }, archived ? tr("Chat moved back to your list") : tr("Chat archived")); if (!archived) setSelectedChat(null); }}>
                     {archived ? <ArchiveRestore className="mr-2 h-4 w-4" /> : <Archive className="mr-2 h-4 w-4" />}{archived ? tr("Unarchive chat") : tr("Archive chat")}
                   </DropdownMenuItem>
+                  {chatState && !chatState.request && !chatState.waiting && <DropdownMenuItem onSelect={() => setTimerOpen(true)}><Timer className="mr-2 h-4 w-4" />{tr("Disappearing messages")}</DropdownMenuItem>}
                   <DropdownMenuItem className="sm:hidden" onSelect={() => setShowBgPicker(!showBgPicker)}><Palette className="mr-2 h-4 w-4" />{tr("Chat background")}</DropdownMenuItem>
                   <DropdownMenuItem className="sm:hidden" onSelect={toggleAiForCurrentChat}><Bot className="mr-2 h-4 w-4" />{aiChats.has(selectedChat) ? tr("Turn off AI replies") : tr("Turn on AI replies")}</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -874,6 +897,8 @@ const Messages = () => {
           </header>
 
           {searching && <ChatSearch search={search} nameOf={(id) => id === user?.id ? tr("You") : selectedProfile.username} onPick={(message) => showEarlier(message.id)} onClose={() => setSearching(false)} />}
+
+          <PinnedBar key={`pins-${selectedChat}`} pinned={pinned} onGo={(id) => void showEarlier(id)} onUnpin={(id) => void pin(id, false)} />
 
           {aiChats.has(selectedChat) && (
             <div className="shrink-0 border-b border-white/10 bg-gradient-to-r from-fuchsia-500/10 to-rose-500/10 px-3 py-2 text-center text-[11px] text-zinc-300">
@@ -895,6 +920,7 @@ const Messages = () => {
             </button>}
             {messages.map((message) => {
               const own = message.sender_id === user?.id;
+              if (isNotice(message.content)) return <NoticeLine key={message.id} id={message.id} content={message.content} name={own ? tr("you##by") : selectedProfile.username} />;
               const answered = message.reply_to ? answeredBy(message) : undefined;
               return (
                 <div key={message.id} data-message={message.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"}`}>
@@ -939,7 +965,7 @@ const Messages = () => {
                     } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") || message.content.startsWith("[gif]") ? "p-1.5" : ""}`}>
                       {message.forwarded && <p className="mb-1 flex items-center gap-1 text-[11px] italic opacity-70"><Forward className="h-3 w-3" />{tr("Forwarded")}</p>}
                       {message.reply_to && answered !== undefined && <ReplyQuote name={answered && (answered.sender_id === user?.id ? tr("You") : selectedProfile.username)} content={answered?.content} onGo={() => void showEarlier(message.reply_to!)} />}
-                      <MessageContent content={message.content} own={own} />
+                      {readPoll(message.content) ? <ChatPoll type="message" message={message} userId={user?.id} nameOf={() => selectedProfile.username} /> : <MessageContent content={message.content} own={own} />}
                     </div>
                     {(messageReactions[message.id]?.length ?? 0) > 0 && (
                       <button
@@ -955,9 +981,12 @@ const Messages = () => {
                     <span className={`mt-1 flex flex-wrap items-center gap-x-1 px-1 text-[11px] text-zinc-400 ${own ? "justify-end" : ""}`}>
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {message.edited_at && <span>{tr("Edited")}</span>}
+                      {message.pinned_at && <Pin className="h-3 w-3" aria-label={tr("Pinned")} />}
+                      {message.expires_at && <Timer className="h-3 w-3" aria-label={tr("Disappears")} />}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? tr("Read") : tr("Sent")} />}
                       {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => { if (editing) stopEditing(); setReplyTo(message); }}>{tr("Reply")}</button>}
                       {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setForwarding(message.content)}>{tr("Forward##button")}</button>}
+                      {chatState && !chatState.request && !chatState.waiting && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void pin(message.id, !message.pinned_at)}>{message.pinned_at ? tr("Unpin") : tr("Pin")}</button>}
                       {own && canEdit(message) && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => startEditing(message)}>{tr("Edit")}</button>}
                       {own && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void unsend(message.id)}>{tr("Unsend")}</button>}
                       <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">{tr("Report")}</ReportButton>
@@ -970,6 +999,7 @@ const Messages = () => {
           </div>
 
           <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
+          <input ref={documentInputRef} type="file" accept={DOCUMENT_TYPES.map((type) => `.${type}`).join(",")} aria-label={tr("Document")} className="hidden" onChange={(event) => void handleDocument(event)} />
           <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={(url) => void insertMessage(`[gif]${url}`)} />
           <footer className="shrink-0 border-t border-white/10 bg-[#111015]/85 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-xl sm:px-5">
             {!chatState ? <div className="h-[54px]" /> : chatState.request ? <RequestBar key={selectedChat} name={selectedProfile.username} onAnswer={answerRequest} /> : isRecording ? (
@@ -985,9 +1015,7 @@ const Messages = () => {
               {editing && <EditBar content={editing.content} onCancel={() => stopEditing()} />}
               {peerTyping && <p className="px-3 pb-1 text-xs italic text-fuchsia-200" aria-live="polite">{tr("typing…")}</p>}
               <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_0_24px_rgba(217,70,239,0.08)] focus-within:border-fuchsia-300/40">
-                {!chatState.waiting && <><Button variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={uploading} aria-label={tr("Attach photo or video")} className="h-9 w-9 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-white">
-                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-                </Button>
+                {!chatState.waiting && <><AttachMenu busy={uploading} className="rounded-full text-zinc-400 hover:bg-white/10 hover:text-white" onMedia={() => fileInputRef.current?.click()} onDocument={() => documentInputRef.current?.click()} onPoll={() => setPollOpen(true)} />
                 <Button variant="ghost" size="icon" onClick={() => setGifOpen(true)} aria-label={tr("GIF")} className="h-8 w-8 shrink-0 rounded-lg text-[10px] font-semibold text-zinc-400 hover:bg-white/10 hover:text-white">{tr("GIF")}</Button></>}
                 <Input value={messageText} onChange={(event) => { setMessageText(event.target.value); announceTyping(); }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} disabled={chatState.waiting && chatState.left === 0 && !editing} placeholder={tr("Type a message...")} aria-label={tr("Type a message")} className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-zinc-500 focus-visible:ring-0" />
                 <Button variant="ghost" size="icon" onClick={() => setMessageText((text) => `${text}${text ? " " : ""}😊`)} aria-label={tr("Add emoji")} className="h-8 w-8 shrink-0 rounded-full text-zinc-400 hover:bg-white/10 hover:text-amber-200"><Smile className="h-4 w-4" /></Button>
@@ -1061,6 +1089,8 @@ const Messages = () => {
       </main>
 
       {!selectedChat && <BottomNav />}
+      {selectedChat && <PollDialog key={selectedChat} open={pollOpen} onOpenChange={setPollOpen} onSend={insertMessage} />}
+      {selectedChat && <TimerDialog open={timerOpen} onOpenChange={setTimerOpen} other={selectedChat} current={chatState?.disappear_after ?? 0} onSaved={() => { void loadChatInfo(selectedChat); void loadNewest(selectedChat).catch((error: unknown) => console.error("[messages] Could not refresh the chat", error)); }} />}
       <ForwardDialog content={forwarding} userId={user?.id} onClose={() => { setForwarding(null); setListVersion((version) => version + 1); }} />
 
       {activeCall && user && selectedChat && (

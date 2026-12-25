@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db";
 
-export type ChatGroup = { id: string; name: string; muted: boolean; unread: number; last_message: string | null; last_from: string | null; last_at: string | null };
+export type ChatGroup = { id: string; name: string; muted: boolean; unread: number; last_message: string | null; last_from: string | null; last_at: string | null; avatar_url?: string | null; description?: string | null; disappear_after?: number; owner?: boolean };
 
 /** Your group chats, the most recently active first. */
 export const useChatGroups = (userId?: string) => useQuery({

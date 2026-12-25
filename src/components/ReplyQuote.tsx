@@ -6,7 +6,7 @@ import { tr } from "@/lib/i18n";
 export function ReplyQuote({ name, content, onGo }: { name?: string; content?: string; onGo: () => void }) {
   return (
     <button type="button" disabled={content === undefined} className="mb-1.5 block w-full min-w-0 rounded-lg border-l-2 border-current bg-black/20 px-2.5 py-1.5 text-left text-xs opacity-80" onClick={onGo}>
-      {content === undefined ? <i>{tr("Message unsent")}</i> : <><b className="block truncate">{name}</b><span className="line-clamp-2 break-words">{messagePreview(content)}</span></>}
+      {content === undefined ? <i>{tr("This message is gone")}</i> : <><b className="block truncate">{name}</b><span className="line-clamp-2 break-words">{messagePreview(content)}</span></>}
     </button>
   );
 }

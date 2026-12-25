@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Crown, Loader2, Search } from "lucide-react";
+import { Check, Crown, Loader2, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
+import { GroupEdit } from "@/components/GroupEdit";
+import { GroupFace } from "@/components/ChatExtras";
+import type { ChatGroup } from "@/lib/chat-groups";
 import { db, errMessage } from "@/lib/db";
 import type { GroupPerson } from "@/lib/group-invites";
 import { tr } from "@/lib/i18n";
@@ -48,11 +51,13 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
   );
 }
 
-/** Who is in a group. Its owner can invite and remove people here, and anyone can leave. */
-export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLeft }: {
-  groupId: string; name: string; everyone: Person[]; open: boolean; onOpenChange: (open: boolean) => void; onLeft: () => void;
+/** What a group is and who is in it. Its owner can change it, and invite and remove people here; anyone can leave. */
+export function GroupPeople({ group, everyone, open, onOpenChange, onLeft, onChanged }: {
+  group: ChatGroup; onChanged: () => void; everyone: Person[]; open: boolean; onOpenChange: (open: boolean) => void; onLeft: () => void;
 }) {
   const { user } = useAuth();
+  const { id: groupId, name } = group;
+  const [editing, setEditing] = useState(false);
   const [people, setPeople] = useState<GroupPerson[] | "failed" | null>(null);
   const [inviting, setInviting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -63,7 +68,7 @@ export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLef
     if (error) console.error("[groups] Could not load the people", error);
     setPeople(error ? "failed" : ((data ?? []) as GroupPerson[]));
   }, [groupId]);
-  useEffect(() => { if (open) { setInviting(false); setPicked([]); void load(); } }, [open, load]);
+  useEffect(() => { if (open) { setInviting(false); setEditing(false); setPicked([]); void load(); } }, [open, load]);
 
   const run = async (fn: string, args: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -93,10 +98,13 @@ export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLef
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="glass max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="break-words pr-6">{inviting ? tr("Invite people") : name}</DialogTitle>
-          <DialogDescription>{inviting ? tr("They choose whether to join.") : tr("People who join can read everything sent in this group.")}</DialogDescription>
+          {!inviting && !editing && <GroupFace url={group.avatar_url} className="mx-auto mb-2 h-20 w-20" />}
+          <DialogTitle className={`break-words ${inviting || editing ? "pr-6" : "text-center"}`}>{editing ? tr("Edit group") : inviting ? tr("Invite people") : name}</DialogTitle>
+          {!inviting && !editing && group.description && <p className="whitespace-pre-wrap break-words text-center text-sm">{group.description}</p>}
+          <DialogDescription className={inviting || editing ? "" : "text-center"}>{editing ? tr("Everyone in the group sees what you change.") : inviting ? tr("They choose whether to join.") : tr("People who join can read everything sent in this group.")}</DialogDescription>
+          {!inviting && !editing && group.owner && <Button type="button" size="sm" variant="outline" className="mx-auto" onClick={() => setEditing(true)}><Pencil className="mr-1.5 h-4 w-4" />{tr("Edit group")}</Button>}
         </DialogHeader>
-        {inviting ? (
+        {editing && user ? <GroupEdit group={group} userId={user.id} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} /> : inviting ? (
           <>
             <PeoplePicker people={everyone.filter((person) => !list.some((other) => other.id === person.id))} picked={picked} onChange={setPicked} />
             <div className="grid grid-cols-2 gap-2">

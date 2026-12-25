@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Download, FileText, Pause, Play } from "lucide-react";
 import { IS_LITE } from "@/lib/lite";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { MEDIA_BASE } from "@/lib/media-storage";
+import { fileSize, readFile } from "@/lib/messages";
 import { tr } from "@/lib/i18n";
 
-/** What a message shows: its text, or the photo, video, GIF or voice note stored as "[kind]link". */
+/** What a message shows: its text, or the photo, video, GIF or voice note or document stored as "[kind]link". */
 export const MessageContent = ({ content, own }: { content: string; own: boolean }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -51,6 +53,16 @@ export const MessageContent = ({ content, own }: { content: string; own: boolean
         <audio ref={audioRef} src={securedMediaUrl ?? undefined} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="metadata" />
       </div>
     );
+  }
+  const file = readFile(content);
+  if (file) {
+    const card = <>
+      <FileText className="h-8 w-8 shrink-0" />
+      <span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-sm font-medium">{file.name}</span><span className="text-[11px] opacity-70">{fileSize(file.size)}</span></span>
+    </>;
+    // Only PIXEL's own files are opened; anything else in a link's place is just shown.
+    if (!file.url.startsWith(`${MEDIA_BASE}/m/`)) return <div className="flex w-60 max-w-full items-center gap-3">{card}</div>;
+    return <a href={`${file.url}?name=${encodeURIComponent(file.name)}`} target="_blank" rel="noopener noreferrer" aria-label={tr("Download {name}", { name: file.name })} className="flex w-60 max-w-full items-center gap-3">{card}<Download className="h-4 w-4 shrink-0 opacity-70" /></a>;
   }
   return <p className="text-sm whitespace-pre-wrap break-words">{content}</p>;
 };

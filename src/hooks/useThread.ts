@@ -5,6 +5,7 @@ type Message = ThreadMessage & { reply_to?: string | null };
 type Query = PromiseLike<{ data: unknown; error: unknown }> & {
   lte: (column: string, value: string) => Query; ilike: (column: string, value: string) => Query;
   in: (column: string, values: string[]) => Query; limit: (count: number) => Query;
+  not: (column: string, operator: string, value: null) => Query;
 };
 
 /** The chat's scrolling part. Messages draws it for phones and for computers; only one of them shows. */
@@ -69,6 +70,35 @@ export function useThread<T extends Message>({ chat, query, messages, setMessage
   /** The message this one answers: `undefined` while that isn't known yet, `null` when it was unsent. */
   const answeredBy = (message: T): T | null | undefined => messages.find((other) => other.id === message.reply_to) ?? quoted[message.reply_to ?? ""];
 
+  // Pinned messages, which can be much further back.
+  const [pinned, setPinned] = useState<T[]>([]);
+  const loadPinned = useCallback(async () => {
+    const id = current.current;
+    if (!id) return;
+    const { data, error } = await start(id).not("pinned_at", "is", null).limit(3);
+    if (error) console.error("[messages] Could not load pinned messages", error);
+    else if (current.current === id) setPinned(((data ?? []) as T[]).filter((message) => message.pinned_at));
+  }, []);
+  useEffect(() => { setPinned([]); void loadPinned(); }, [chat, loadPinned]);
+  const pinnedNow = useRef(pinned);
+  pinnedNow.current = pinned;
+  /** Call when a message changed or went, in case it was pinned. */
+  const checkPinned = useCallback((message: { id: string; pinned_at?: string | null }) => {
+    if (message.pinned_at || pinnedNow.current.some((other) => other.id === message.id)) void loadPinned();
+  }, [loadPinned]);
+
+  // Disappearing messages go from the screen when their time is up. The database hides them at the same moment.
+  const nextToGo = messages.reduce((soonest, message) => Math.min(soonest, message.expires_at ? Date.parse(message.expires_at) : Infinity), Infinity);
+  useEffect(() => {
+    const wait = nextToGo - Date.now();
+    if (wait > 24 * 60 * 60 * 1000) return;
+    const timer = setTimeout(() => {
+      setMessages((shown) => shown.filter((message) => !message.expires_at || Date.parse(message.expires_at) > Date.now()));
+      void loadPinned();
+    }, Math.max(wait, 0) + 50);
+    return () => clearTimeout(timer);
+  }, [nextToGo, setMessages, loadPinned]);
+
   /** The newest page. False if it couldn't be loaded or another chat was opened meanwhile. */
   const loadNewest = useCallback(async (id: string) => {
     setMessages([]);
@@ -112,9 +142,9 @@ export function useThread<T extends Message>({ chat, query, messages, setMessage
     if (!chat) return [];
     const { data, error } = await start(chat).ilike("content", likePattern(text)).limit(50);
     if (error) throw error;
-    return onlyWords((data ?? []) as T[]);
+    return onlyWords((data ?? []) as T[], text);
   };
   const goTo = async (id: string) => { if (!showMessage(id)) await loadEarlier(id); };
 
-  return { earlier, loadNewest, loadEarlier, search, goTo, answeredBy };
+  return { earlier, loadNewest, loadEarlier, search, goTo, answeredBy, pinned, checkPinned };
 }

@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 
-/** `request`: they wrote to you and wait for your answer. `waiting`: you wait for theirs, and can send `left` more. */
-export type ChatState = { request: boolean; waiting: boolean; left: number };
+/** `request`: they wrote to you and wait for your answer. `waiting`: you wait for theirs, and can send `left` more.
+ *  New messages disappear after `disappear_after` seconds, unless it is 0. */
+export type ChatState = { request: boolean; waiting: boolean; left: number; disappear_after?: number };
 
 /** Null if it couldn't be loaded. */
 export async function getChatState(otherId: string) {

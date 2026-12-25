@@ -1,7 +1,9 @@
 // PIXEL media worker: stores PIXEL files in Primegram's R2 bucket (under the "pixel/" prefix).
 // GET  /m/<bucket>/<path>  public read (names are unguessable UUIDs), supports Range
 // PUT  /m/<bucket>/<path>  upload, needs a Primegram X session; path must start with the user's id
-// DELETE same as PUT; moderators can also remove files the database lists as removed content
+//      ?name=<file name> downloads it under that name, for documents sent in chats
+// DELETE same as PUT; moderators can also remove files the database lists as removed content,
+//      and anyone may ask for a file the database says is due to go, such as from a disappeared message
 // Settings (bucket and variables) are kept in Cloudflare; this file is the deployed code.
 const BUCKETS = new Set(["posts", "reels", "avatars"]);
 const MAX_BYTES = 300 * 1024 * 1024;
@@ -25,11 +27,13 @@ async function sessionUser(req, env) {
   return typeof user?.id === "string" ? user.id : null;
 }
 
-// What the database lets this person do with someone else's file: "delete", "hold" or null.
-async function removalAllowed(req, env, bucket, path) {
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/removal_allowed`, {
+// What the database lets this person ("removal_allowed") or anyone ("file_expired") do with a file: "delete", "hold" or null.
+async function removalAllowed(rule, req, env, bucket, path) {
+  const headers = { apikey: env.SUPABASE_KEY, "Content-Type": "application/json", "Content-Profile": "pixel" };
+  if (rule === "removal_allowed") headers.Authorization = req.headers.get("Authorization");
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${rule}`, {
     method: "POST",
-    headers: { Authorization: req.headers.get("Authorization"), apikey: env.SUPABASE_KEY, "Content-Type": "application/json", "Content-Profile": "pixel" },
+    headers,
     body: JSON.stringify({ _bucket: bucket, _path: path }),
   });
   return res.ok ? await res.json() : null;
@@ -56,6 +60,8 @@ export default {
       h.set("ETag", obj.httpEtag);
       h.set("Accept-Ranges", "bytes");
       h.set("Cache-Control", "public, max-age=31536000, immutable");
+      const name = url.searchParams.get("name");
+      if (name) h.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(name.slice(0, 150)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`);
       let status = 200;
       if (range && obj.range) {
         const { offset = 0, length = obj.size - offset } = obj.range;
@@ -70,9 +76,9 @@ export default {
 
     if (req.method === "PUT" || req.method === "DELETE") {
       const uid = await sessionUser(req, env);
-      if (!uid) return json({ error: "Sign in first" }, 401);
-      if (!path.startsWith(`${uid}/`)) {
-        const allowed = req.method === "DELETE" ? await removalAllowed(req, env, bucket, path) : null;
+      if (!uid && (req.method === "PUT" || req.headers.has("Authorization"))) return json({ error: "Sign in first" }, 401);
+      if (!uid || !path.startsWith(`${uid}/`)) {
+        const allowed = req.method === "DELETE" ? await removalAllowed(uid ? "removal_allowed" : "file_expired", req, env, bucket, path) : null;
         if (allowed !== "delete" && allowed !== "hold") return json({ error: "Not your folder" }, 403);
         if (allowed === "hold") {
           // Evidence of harm to a child: offline, but kept. The bucket has a public address, so the name must be unguessable.

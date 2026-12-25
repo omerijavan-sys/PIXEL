@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SUSPENSIONS } from "@/lib/admin";
+import { MEDIA_BASE } from "@/lib/media-storage";
+import { fileSize, readFile, readPoll } from "@/lib/messages";
 import { db, errMessage } from "@/lib/db";
 import { mediaStorage } from "@/lib/media-storage";
 import type { MediaBucket } from "@/lib/media-location";
@@ -33,6 +35,10 @@ interface Appeal { id: string; user_id: string; username: string | null; message
 /** The copy kept with a report: its text, plus the photo or video hidden until the admin asks for it. */
 function Snapshot({ text }: { text: string }) {
   const [shown, setShown] = useState(false);
+  const file = readFile(text);
+  if (file) return <p className="break-words rounded-lg bg-muted/50 p-3 text-sm">Document: {file.name} ({fileSize(file.size)}){file.url.startsWith(`${MEDIA_BASE}/m/`) && <> · <a className="underline" href={`${file.url}?name=${encodeURIComponent(file.name)}`} target="_blank" rel="noopener noreferrer">Download</a></>}</p>;
+  const poll = readPoll(text);
+  if (poll) return <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-3 text-sm">Poll: {[poll.q, ...poll.options.map((option) => `• ${option}`)].join("\n")}</p>;
   // The links come last, one on each line when a post has several photos.
   const media = text.match(/(?:https?:\/\/\S+\/(?:posts|reels)\/\S+\s*)+$/)?.[0] ?? "";
   const urls = media.split(/\s+/).filter(Boolean);

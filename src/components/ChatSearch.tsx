@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Search, X } from "lucide-react";
 import { format } from "date-fns";
 import { Input } from "@/components/ui/input";
+import { messagePreview } from "@/lib/messages";
 import type { ThreadMessage } from "@/lib/thread";
 import { tr } from "@/lib/i18n";
 
@@ -49,7 +50,7 @@ export function ChatSearch({ search, nameOf, onPick, onClose }: {
             <li key={message.id}>
               <button type="button" className="w-full rounded-lg px-3 py-2 text-left hover:bg-white/[0.07]" onClick={() => { setBusy(true); void onPick(message).finally(onClose); }}>
                 <span className="flex justify-between gap-2 text-xs text-zinc-400"><b className="truncate">{nameOf(message.sender_id)}</b><span className="shrink-0">{format(new Date(message.created_at), "PP")}</span></span>
-                <span className="line-clamp-2 break-words text-sm text-zinc-100">{message.content}</span>
+                <span className="line-clamp-2 break-words text-sm text-zinc-100">{messagePreview(message.content)}</span>
               </button>
             </li>
           ))}

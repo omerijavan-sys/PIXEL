@@ -20,7 +20,7 @@ const FloatingMusicButton = () => {
     <button
       onClick={() => navigate("/music")}
       aria-label={tr("Open Music Hub")}
-      className="fixed right-4 bottom-[13.5rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 via-primary to-cyan-400 shadow-elevated ring-2 ring-white/20 transition-transform hover:scale-110 active:scale-95"
+      className="fixed end-4 bottom-[13.5rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 via-primary to-cyan-400 shadow-elevated ring-2 ring-white/20 transition-transform hover:scale-110 active:scale-95"
     >
       <Music className="h-5 w-5 text-white drop-shadow" />
     </button>
@@ -95,7 +95,7 @@ export const UniversalMusicPlayer = () => {
         <DialogHeader><DialogTitle>{tr("Add to Playlist")}</DialogTitle></DialogHeader>
         <div className="max-h-64 space-y-2 overflow-y-auto">
           {lists.map((pl) => (
-            <button key={pl.id} onClick={() => void addTo(pl)} className="w-full rounded-lg border border-border p-3 text-left text-sm font-medium hover:bg-accent/10">
+            <button key={pl.id} onClick={() => void addTo(pl)} className="w-full rounded-lg border border-border p-3 text-start text-sm font-medium hover:bg-accent/10">
               {pl.name}
             </button>
           ))}
@@ -112,7 +112,7 @@ export const UniversalMusicPlayer = () => {
   if (mini) {
     return (
       <>
-        <div className="fixed right-0 bottom-[38%] z-50 flex items-center gap-1 rounded-l-full border border-r-0 border-white/15 bg-card/90 py-1 pl-1 pr-1.5 shadow-elevated backdrop-blur-xl">
+        <div className="fixed end-0 bottom-[38%] z-50 flex items-center gap-1 rounded-s-full border border-e-0 border-white/15 bg-card/90 py-1 ps-1 pe-1.5 shadow-elevated backdrop-blur-xl">
           <button onClick={() => setMini(false)} aria-label={tr("Show the music player")} className="relative h-11 w-11 overflow-hidden rounded-full ring-2 ring-primary/60">
             <span className={`block h-full w-full ${isPlaying ? "animate-[spin_8s_linear_infinite]" : ""}`}>{art}</span>
             <svg viewBox="0 0 36 36" className="pointer-events-none absolute inset-0 -rotate-90" aria-hidden="true">
@@ -130,7 +130,7 @@ export const UniversalMusicPlayer = () => {
 
   const icon = "h-9 w-9";
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-card/95 shadow-elevated backdrop-blur-xl">
+    <div className="fixed bottom-16 inset-x-0 z-50 border-t border-border bg-card/95 shadow-elevated backdrop-blur-xl">
       <div
         className="relative h-1 cursor-pointer bg-muted"
         onClick={(e) => {

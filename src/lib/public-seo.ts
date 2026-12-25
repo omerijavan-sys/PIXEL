@@ -45,6 +45,6 @@ const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "
 
 function legalContentHtml(page: LegalPageContent) {
   const paragraph = (line: string) => `<p class="mb-3 text-muted-foreground">${escapeHtml(line)}</p>`;
-  const sections = page.sections.map(section => `<section class="mt-6 border-t border-border pt-6"><h2 class="mb-3 text-xl font-semibold">${escapeHtml(section.title)}</h2>${section.items ? `<ul class="mb-3 list-disc space-y-2 pl-5 text-muted-foreground">${section.items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}${(section.text ?? []).map(paragraph).join("")}</section>`).join("");
+  const sections = page.sections.map(section => `<section class="mt-6 border-t border-border pt-6"><h2 class="mb-3 text-xl font-semibold">${escapeHtml(section.title)}</h2>${section.items ? `<ul class="mb-3 list-disc space-y-2 ps-5 text-muted-foreground">${section.items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : ""}${(section.text ?? []).map(paragraph).join("")}</section>`).join("");
   return `<main class="relative z-10 mx-auto max-w-3xl px-6 py-12 text-foreground"><h1 class="mb-4 mt-3 text-3xl font-bold">${escapeHtml(page.heading)}</h1>${page.intro.map(paragraph).join("")}${sections}<nav aria-label="Public pages"><a href="../">Welcome</a> · <a href="../about/">About PIXEL</a>${legalLinks.map(link => ` · <a href="..${link.path}/">${link.label}</a>`).join("")}</nav></main>`;
 }

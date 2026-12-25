@@ -190,7 +190,9 @@ const Premium = () => {
     } finally { setBusy(""); }
   };
 
-  const level = planLevel(mine?.plan);
+  const planned = planLevel(mine?.plan);
+  // Blue Verified comes with everything the plans have.
+  const level = blueUntil ? PLANS.length : planned;
   const blue = extras.find((extra) => extra.kind === "blue_verified");
   const tokenPacks = extras.filter((extra) => extra.kind === "tokens");
   const payButtons = (item: `extra:${string}`, name: string) => (
@@ -216,10 +218,10 @@ const Premium = () => {
         ) : (
           <>
             <Card className="flex items-center gap-3 p-4">
-              {mine ? <BadgeIcon kind={mine.plan} className="h-9 w-9 shrink-0" /> : <Sparkles className="h-8 w-8 shrink-0 text-muted-foreground" />}
+              {mine ? <BadgeIcon kind={mine.plan} className="h-9 w-9 shrink-0" /> : blueUntil ? <BadgeIcon kind="verified" className="h-9 w-9 shrink-0" /> : <Sparkles className="h-8 w-8 shrink-0 text-muted-foreground" />}
               <div>
-                <p className="flex items-center gap-1 font-semibold">{mine ? tr("You're on {planName}", { planName: planName(mine.plan) }) : tr("You don't have a plan yet")}</p>
-                <p className="text-sm text-muted-foreground">{mine ? tr("Until {value}. It doesn't renew by itself.", { value: new Date(mine.expires_at).toLocaleDateString(dateLocale) }) : tr("PIXEL is free. A plan adds some shine.")}</p>
+                <p className="flex items-center gap-1 font-semibold">{mine ? tr("You're on {planName}", { planName: planName(mine.plan) }) : blueUntil ? tr("You have Blue Verified") : tr("You don't have a plan yet")}</p>
+                <p className="text-sm text-muted-foreground">{mine ? tr("Until {value}. It doesn't renew by itself.", { value: new Date(mine.expires_at).toLocaleDateString(dateLocale) }) : blueUntil ? tr("Everything in Spark, Nova and Eclipse") : tr("PIXEL is free. A plan adds some shine.")}</p>
               </div>
             </Card>
 
@@ -236,15 +238,17 @@ const Premium = () => {
                       <BadgeIcon kind={plan.id} className="h-10 w-10 shrink-0" />
                       <div><h2 className="text-lg font-bold">{plan.name}</h2><p className="text-sm text-muted-foreground">{plan.tagline}</p></div>
                     </div>
-                    <p className="shrink-0 text-right"><b className="text-lg">{tr("KES {prices}", { prices: prices[plan.id]?.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for 30 days")}</span></p>
+                    <p className="shrink-0 text-end"><b className="text-lg">{tr("KES {prices}", { prices: prices[plan.id]?.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for 30 days")}</span></p>
                   </div>
                   <ul className="space-y-1.5 text-sm">{plan.perks.map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}</ul>
-                  {plan.level < level ? (
+                  {blueUntil && !current ? (
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground"><BadgeIcon kind="verified" className="h-4 w-4 shrink-0" />{tr("You have all of this with Blue Verified.")}</p>
+                  ) : plan.level < planned ? (
                     <p className="text-sm text-muted-foreground">{tr("Included in {planName}. You can switch to it when {planName2} ends.", { planName: planName(mine?.plan), planName2: planName(mine?.plan) })}</p>
                   ) : (
                     <div className="space-y-2">
                       {current && <p className="text-sm text-muted-foreground">{tr("Paying again adds 30 days.")}</p>}
-                      {mine && plan.level > level && <p className="text-sm text-muted-foreground">{tr("The value of your remaining {planName} days is added as {name} days.", { planName: planName(mine.plan), name: plan.name })}</p>}
+                      {mine && plan.level > planned && <p className="text-sm text-muted-foreground">{tr("The value of your remaining {planName} days is added as {name} days.", { planName: planName(mine.plan), name: plan.name })}</p>}
                       <div className="grid grid-cols-2 gap-2">
                         <Button aria-label={tr("Pay for {name} with M-Pesa", { name: plan.name })} disabled={!!busy} onClick={() => void pay(plan.id, "mpesa")}>{busy === `${plan.id}:mpesa` ? tr("Opening…") : "M-Pesa"}</Button>
                         <Button aria-label={tr("Pay for {name} by card", { name: plan.name })} variant="outline" disabled={!!busy} onClick={() => void pay(plan.id, "card")}>{busy === `${plan.id}:card` ? tr("Opening…") : tr("Card")}</Button>
@@ -259,12 +263,12 @@ const Premium = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <BadgeIcon kind="verified" className="h-10 w-10 shrink-0" />
-                    <div><h2 className="text-lg font-bold">{tr("Blue Verified")}</h2><p className="text-sm text-muted-foreground">{tr("The blue badge, and a video on your profile")}</p></div>
+                    <div><h2 className="text-lg font-bold">{tr("Blue Verified")}</h2><p className="text-sm text-muted-foreground">{tr("Everything PIXEL has, with the blue badge")}</p></div>
                   </div>
-                  <p className="shrink-0 text-right"><b className="text-lg">{tr("KES {prices}", { prices: blue.price_kes.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for {days} days", { days: blue.days ?? 30 })}</span></p>
+                  <p className="shrink-0 text-end"><b className="text-lg">{tr("KES {prices}", { prices: blue.price_kes.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for {days} days", { days: blue.days ?? 30 })}</span></p>
                 </div>
                 <ul className="space-y-1.5 text-sm">
-                  {[tr("The blue Verified badge next to your name"), tr("A {seconds}-second video that loops behind your profile", { seconds: BLUE_VIDEO_SECONDS }), tr("It doesn't renew by itself")].map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}
+                  {[tr("Everything in Spark, Nova and Eclipse"), tr("The blue Verified badge next to your name"), tr("A {seconds}-second video that loops behind your profile", { seconds: BLUE_VIDEO_SECONDS }), tr("It doesn't renew by itself")].map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}
                 </ul>
                 {blueUntil && <p className="text-sm">{tr("You have Blue Verified until {value}. Paying again adds {days} days.", { value: new Date(blueUntil).toLocaleDateString(dateLocale), days: blue.days ?? 30 })}</p>}
                 {payButtons(`extra:${blue.id}`, tr("Blue Verified"))}
@@ -280,7 +284,7 @@ const Premium = () => {
                           <input type="file" accept="video/*" className="hidden" disabled={busy === "video"} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void setVideo(file); }} />
                         </label>
                       </Button>
-                      {me.cover_video_url && <Button size="sm" variant="ghost" disabled={busy === "video"} onClick={() => void setVideo(null)}><Trash2 className="mr-1 h-4 w-4" />{tr("Remove video")}</Button>}
+                      {me.cover_video_url && <Button size="sm" variant="ghost" disabled={busy === "video"} onClick={() => void setVideo(null)}><Trash2 className="me-1 h-4 w-4" />{tr("Remove video")}</Button>}
                     </div>
                   </div>
                 )}
@@ -311,13 +315,13 @@ const Premium = () => {
             {me && (
               <Card id="style" className="space-y-4 p-4">
                 <h2 className="font-semibold">{tr("Your style")}</h2>
-                <div className="flex items-center gap-5 py-2 pl-2">
+                <div className="flex items-center gap-5 py-2 ps-2">
                   <ProfileRing accent={level >= 1 ? me.accent_color : null} effect={level >= (EFFECTS.find((e) => e.id === me.profile_effect)?.level ?? 9) ? me.profile_effect : null}>
                     <Avatar className="h-20 w-20"><AvatarImage src={me.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{me.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                   </ProfileRing>
-                  <p className="flex items-center gap-1 font-semibold">@{me.username}<PixelBadge userId={userId} className="h-5 w-5" /></p>
+                  <p className="flex items-center gap-1 font-semibold">&lrm;@{me.username}<PixelBadge userId={userId} className="h-5 w-5" /></p>
                 </div>
-                {level < 1 ? <p className="text-sm text-muted-foreground">{tr("Colours and effects come with a plan.")}</p> : (
+                {level < 1 ? <p className="text-sm text-muted-foreground">{tr("Colours and effects come with a plan or Blue Verified.")}</p> : (
                   <>
                     <div className="flex flex-wrap gap-2">
                       {COLOURS.map((colour) => (

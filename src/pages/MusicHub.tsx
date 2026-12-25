@@ -234,7 +234,7 @@ const MusicHub = () => {
                         <h3 className="font-semibold">{pl.name}</h3>
                         <div className="flex gap-1">
                           <Button size="sm" variant="ghost" onClick={() => playPlaylist(pl.id)}>
-                            <Play className="h-4 w-4 mr-1" /> {tr("Play")}
+                            <Play className="h-4 w-4 me-1" /> {tr("Play")}
                           </Button>
                           <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deletePlaylist(pl.id)}>{tr("Delete")}</Button>
                         </div>
@@ -292,7 +292,7 @@ const MusicHub = () => {
             <h1 className="text-2xl font-bold">{tr("Music Hub")}</h1>
           </div>
           <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
-            <ListMusic className="h-4 w-4 mr-1" /> {tr("Playlists")}
+            <ListMusic className="h-4 w-4 me-1" /> {tr("Playlists")}
           </Button>
         </div>
 
@@ -337,7 +337,7 @@ const MusicHub = () => {
               return (
                 <Card key={track.id} className={`cursor-pointer transition-all hover:bg-accent/10 ${isActive ? "ring-1 ring-primary" : ""}`}>
                   <CardContent className="p-3 flex items-center gap-3">
-                    <span className="text-sm font-bold text-muted-foreground w-6 text-right">{i + 1}</span>
+                    <span className="text-sm font-bold text-muted-foreground w-6 text-end">{i + 1}</span>
                     <img src={track.albumArt} alt={track.title} className="w-12 h-12 rounded object-cover" loading="lazy" onClick={() => handleTrackClick(track)} />
                     <div className="flex-1 min-w-0" onClick={() => handleTrackClick(track)}>
                       <p className="text-sm font-medium truncate">{track.title}</p>
@@ -356,7 +356,7 @@ const MusicHub = () => {
                             <div className="space-y-2 mt-2">
                               {playlists.map(pl => (
                                 <button key={pl.id} onClick={() => addToPlaylist(pl.id, track)}
-                                  className="w-full text-left p-3 rounded-lg hover:bg-accent/10 border border-border">
+                                  className="w-full text-start p-3 rounded-lg hover:bg-accent/10 border border-border">
                                   <p className="font-medium text-sm">{pl.name}</p>
                                 </button>
                               ))}

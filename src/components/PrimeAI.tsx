@@ -59,7 +59,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
   return (
     <>
       {isOpen && (
-        <div className="fixed bottom-20 right-3 z-[60] flex h-[min(32rem,calc(100dvh-6rem))] w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#07061a] text-white shadow-elevated sm:bottom-24 sm:right-4">
+        <div className="fixed bottom-20 end-3 z-[60] flex h-[min(32rem,calc(100dvh-6rem))] w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#07061a] text-white shadow-elevated sm:bottom-24 sm:end-4">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.35),transparent_60%),radial-gradient(ellipse_at_bottom_right,rgba(6,182,212,0.22),transparent_55%)]" />
           <div className="relative z-10 flex items-center justify-between px-3 pt-3">
             <AuroraOrb size={30} state={isLoading ? "thinking" : "idle"} />
@@ -120,7 +120,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
         <button
           onClick={() => setIsOpen(!isOpen)}
           aria-label={tr("Open Aurora")}
-          className="fixed bottom-24 right-4 z-[60] rounded-full transition-transform hover:scale-105 active:scale-95"
+          className="fixed bottom-24 end-4 z-[60] rounded-full transition-transform hover:scale-105 active:scale-95"
           style={{ filter: "drop-shadow(0 6px 14px rgba(80,60,220,.55))" }}
         >
           <AuroraOrb size={56} />

@@ -37,7 +37,7 @@ export function AdminLayout({ title, subtitle, needs = "moderator", children }: 
   return (
     <div className="relative z-10 min-h-screen pb-24">
       <Header />
-      <main className="container mx-auto max-w-3xl px-4 py-6">
+      <main dir="ltr" lang="en" className="container mx-auto max-w-3xl px-4 py-6">
         <div className="mb-4 flex items-center gap-3">
           <Button asChild size="icon" variant="ghost"><Link to="/settings" aria-label="Back to settings"><ArrowLeft className="h-5 w-5" /></Link></Button>
           <div>

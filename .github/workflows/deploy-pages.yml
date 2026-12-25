@@ -42,7 +42,7 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
           VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
       - name: Build PIXEL Lite into /PIXEL/lite/
-        run: npx vite build --outDir dist/lite
+        run: npx vite build --outDir dist/lite && rm -rf dist/lite/languages # Lite reads PIXEL's
         env:
           VITE_LITE: "true"
           VITE_BASE_PATH: /PIXEL/lite/

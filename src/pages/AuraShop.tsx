@@ -61,7 +61,7 @@ const AuraShop = () => {
                       <Button size="sm" className="mt-auto" variant={item.wearing ? "secondary" : "default"} disabled={busy} aria-label={item.wearing ? tr("Take off {label}", { label }) : tr("Wear {label}", { label })}
                         onClick={() => void run("wear_item", { _item: item.id, _on: !item.wearing }, item.wearing ? tr("Taken off") : tr("You're wearing {label}", { label }))}>{item.wearing ? tr("Take off") : tr("Wear")}</Button>
                     ) : shop.tokens >= item.price ? (
-                      <Button size="sm" className="mt-auto" disabled={busy} aria-label={tr("Get {label} for {price} tokens", { label, price: item.price })} onClick={() => buy(item)}><Gem className="mr-1 h-3.5 w-3.5" />{item.price}</Button>
+                      <Button size="sm" className="mt-auto" disabled={busy} aria-label={tr("Get {label} for {price} tokens", { label, price: item.price })} onClick={() => buy(item)}><Gem className="me-1 h-3.5 w-3.5" />{item.price}</Button>
                     ) : (
                       <p className="mt-auto py-1.5 text-xs text-muted-foreground">{trRich("<b>{price}</b> tokens, {more} to go", { b: (t) => <b className="text-foreground">{t}</b> }, { price: item.price, more: item.price - shop.tokens })}</p>
                     )}

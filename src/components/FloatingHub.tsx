@@ -11,13 +11,13 @@ export const FloatingHub = () => {
   if (location.pathname !== "/home") return null;
 
   return (
-    <div className="fixed right-4 bottom-40 z-40 flex flex-col items-end gap-3">
+    <div className="fixed end-4 bottom-40 z-40 flex flex-col items-end gap-3">
       {open && (
         <>
           <Link
             to="/sports"
             onClick={() => setOpen(false)}
-            className="liquid-glass flex items-center gap-2 pl-3 pr-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
+            className="liquid-glass flex items-center gap-2 ps-3 pe-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
           >
             <Trophy className="h-5 w-5 text-[hsl(var(--spark))]" />
             {tr("Sports")}
@@ -25,7 +25,7 @@ export const FloatingHub = () => {
           <Link
             to="/music"
             onClick={() => setOpen(false)}
-            className="liquid-glass flex items-center gap-2 pl-3 pr-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
+            className="liquid-glass flex items-center gap-2 ps-3 pe-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
           >
             <Music className="h-5 w-5 text-primary" />
             {tr("Music Hub")}

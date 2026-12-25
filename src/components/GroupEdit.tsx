@@ -63,7 +63,7 @@ export function GroupEdit({ group, userId, onDone, onCancel }: { group: ChatGrou
       <div className="flex items-center gap-4">
         <GroupFace url={shown} className="h-20 w-20" />
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}><Camera className="mr-1.5 h-4 w-4" />{shown ? tr("Change photo") : tr("Add photo")}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}><Camera className="me-1.5 h-4 w-4" />{shown ? tr("Change photo") : tr("Add photo")}</Button>
           {shown && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setPhoto(group.avatar_url ? "remove" : null)}>{tr("Remove photo")}</Button>}
         </div>
         <input ref={input} type="file" accept={PHOTO_TYPES.join(",")} className="hidden" aria-label={tr("Group photo")} onChange={pick} />

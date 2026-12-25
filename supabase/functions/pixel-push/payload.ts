@@ -1,6 +1,6 @@
 // Pure helpers for pixel-push: request validation and push text. Kept free of
 // Deno and network APIs so they can be unit-tested with Bun.
-import { noticeInSwahili } from "./notices-sw.ts";
+import { noticeInSwahili, noticeMatcher, noticeWith, PUSH_WORDS, type Words } from "./notices-sw.ts";
 import { notificationUrl } from "./notification-url.ts";
 
 export type PushRequest =
@@ -61,17 +61,15 @@ const withStored = (n: NotificationRow, text: string, quote = false) => {
   return text ? `${lead}: ${quote ? `"${text}"` : text}` : lead;
 };
 
-const SWAHILI: Record<string, string> = {
-  Someone: "Mtu", "Sent you a message": "Amekutumia ujumbe", Photo: "Picha", "Voice message": "Ujumbe wa sauti", Call: "Simu",
-  "tap to answer": "gusa ili upokee", "tap to join": "gusa ili ujiunge", "mentioned you": "amekutaja",
-  "replied to your story": "amejibu stori yako", "reacted to your story": "ameonyesha hisia kwenye stori yako",
-  From: "Kutoka kwa", "You have a new notification": "Una arifa mpya",
-};
+const word = (text: string, language: string, words?: Words | null) => (language === "sw" ? PUSH_WORDS[text] : words?.[text]) ?? text;
 
-/** `language` is the one PIXEL is set to on the phone that gets it. */
-export function buildPush(notice: NotificationRow, actorName: string | null, language = "en"): PushMessage {
-  const say = (text: string) => (language === "sw" ? SWAHILI[text] ?? text : text);
-  const n = language === "sw" ? noticeInSwahili(notice) : notice;
+export const testPush = (language: string, words?: Words | null): PushMessage =>
+  ({ title: "PIXEL", body: word("Push notifications are working ✅", language, words), url: "/notifications", tag: "pixel-test" });
+
+/** `language` is the one PIXEL is set to on the phone that gets it; `words` are its texts, unless it is English or Swahili. */
+export function buildPush(notice: NotificationRow, actorName: string | null, language = "en", words?: Words | null): PushMessage {
+  const say = (text: string) => word(text, language, words);
+  const n = language === "sw" ? noticeInSwahili(notice) : words ? noticeWith(notice, noticeMatcher(language, words)) : notice;
   const actor = clip(actorName || say("Someone"), 40);
   const text = clip(n.body ?? "", 140);
   const withText = (lead: string, sep = ": ") => (text ? `${lead}${sep}${text}` : lead);

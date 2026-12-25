@@ -23,6 +23,7 @@ import { IS_LITE } from "@/lib/lite";
 import { AuroraSettings } from "@/components/AuroraSettings";
 import { DataSaverSettings } from "@/components/DataSaverSettings";
 import { LanguageChoice } from "@/components/LanguageChoice";
+import { LANGUAGES } from "@/lib/languages";
 import { tr, trText } from "@/lib/i18n";
 
 type SettingsItem = {
@@ -155,7 +156,7 @@ const Settings = () => {
 
   const renderRow = (item: SettingsItem) => {
     const { icon: Icon, label, description, to, href, onClick } = item;
-    const className = "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent";
+    const className = "flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-accent";
     const content = (
       <>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted">
@@ -184,14 +185,14 @@ const Settings = () => {
         <h1 className="mb-4 text-2xl font-bold">{tr("Settings & privacy")}</h1>
 
         <div className="relative mb-4">
-          <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search settings")} aria-label={tr("Search settings")} className="rounded-full pl-9" />
+          <Search className="pointer-events-none absolute start-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search settings")} aria-label={tr("Search settings")} className="rounded-full ps-9" />
         </div>
 
         {user && !needle && (
           <button
             onClick={() => navigate(`/profile/${user.id}`)}
-            className="mb-4 flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left shadow-sm hover:bg-accent"
+            className="mb-4 flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start shadow-sm hover:bg-accent"
           >
             <Avatar className="h-12 w-12">
               <AvatarImage src={profile?.avatar_url ?? undefined} />
@@ -205,7 +206,7 @@ const Settings = () => {
           </button>
         )}
 
-        {(!needle || "language lugha english kiswahili swahili".includes(needle)) && <LanguageChoice />}
+        {(!needle || `language lugha ${tr("Search languages")} ${Object.values(LANGUAGES).map((l) => `${l.name} ${l.english}`).join(" ")}`.toLowerCase().includes(needle)) && <LanguageChoice />}
 
         {user && (!needle || `aurora ai voice hey dj ${tr("Aurora").toLowerCase()}`.includes(needle) || needle.includes("voice")) && <AuroraSettings />}
 
@@ -219,7 +220,7 @@ const Settings = () => {
             <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{tr("Your shortcuts")}</h2>
             <div className="grid grid-cols-2 gap-2">
               {visibleShortcuts.map(({ icon: Icon, label, to }) => (
-                <button key={label} onClick={() => to && navigate(to)} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-sm hover:bg-accent">
+                <button key={label} onClick={() => to && navigate(to)} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3 text-start shadow-sm hover:bg-accent">
                   <Icon className="h-6 w-6 text-primary" />
                   <span className="text-sm font-medium">{label}</span>
                 </button>
@@ -244,7 +245,7 @@ const Settings = () => {
 
         {user && (
           <Button variant="destructive" className="w-full" onClick={handleLogout}>
-            <LogOut className="mr-2 h-4 w-4" />
+            <LogOut className="me-2 h-4 w-4" />
             {tr("Log Out")}
           </Button>
         )}

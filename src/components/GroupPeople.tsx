@@ -28,8 +28,8 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
   return (
     <div className="space-y-2">
       <label className="relative block">
-        <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tr("Search people")} aria-label={tr("Search people")} className="pl-9" />
+        <Search className="pointer-events-none absolute start-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tr("Search people")} aria-label={tr("Search people")} className="ps-9" />
       </label>
       <ul className="max-h-52 space-y-1 overflow-y-auto">
         {shown.map((person) => {
@@ -37,7 +37,7 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
           return (
             <li key={person.id}>
               <button type="button" role="checkbox" aria-checked={on} onClick={() => onChange(on ? picked.filter((id) => id !== person.id) : [...picked, person.id])}
-                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-accent/10">
+                className="flex w-full items-center gap-3 rounded-lg p-2 text-start hover:bg-accent/10">
                 <Face person={person} />
                 <span className="min-w-0 flex-1 truncate text-sm">{person.username}</span>
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-white/30"}`}>{on && <Check className="h-3.5 w-3.5" />}</span>
@@ -99,10 +99,10 @@ export function GroupPeople({ group, everyone, open, onOpenChange, onLeft, onCha
       <DialogContent className="glass max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           {!inviting && !editing && <GroupFace url={group.avatar_url} className="mx-auto mb-2 h-20 w-20" />}
-          <DialogTitle className={`break-words ${inviting || editing ? "pr-6" : "text-center"}`}>{editing ? tr("Edit group") : inviting ? tr("Invite people") : name}</DialogTitle>
+          <DialogTitle className={`break-words ${inviting || editing ? "pe-6" : "text-center"}`}>{editing ? tr("Edit group") : inviting ? tr("Invite people") : name}</DialogTitle>
           {!inviting && !editing && group.description && <p className="whitespace-pre-wrap break-words text-center text-sm">{group.description}</p>}
           <DialogDescription className={inviting || editing ? "" : "text-center"}>{editing ? tr("Everyone in the group sees what you change.") : inviting ? tr("They choose whether to join.") : tr("People who join can read everything sent in this group.")}</DialogDescription>
-          {!inviting && !editing && group.owner && <Button type="button" size="sm" variant="outline" className="mx-auto" onClick={() => setEditing(true)}><Pencil className="mr-1.5 h-4 w-4" />{tr("Edit group")}</Button>}
+          {!inviting && !editing && group.owner && <Button type="button" size="sm" variant="outline" className="mx-auto" onClick={() => setEditing(true)}><Pencil className="me-1.5 h-4 w-4" />{tr("Edit group")}</Button>}
         </DialogHeader>
         {editing && user ? <GroupEdit group={group} userId={user.id} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} /> : inviting ? (
           <>

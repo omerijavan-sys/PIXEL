@@ -97,7 +97,7 @@ const Aura = () => {
                         <span className="w-6 text-center text-sm font-bold tabular-nums">{person.place}</span>
                         <Avatar className="h-9 w-9"><AvatarImage src={person.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{person.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                         <span className="flex min-w-0 flex-1 items-center gap-1 text-sm font-medium"><span className="truncate">{person.id === user?.id ? tr("You") : person.username}</span><PixelBadge userId={person.id} /></span>
-                        <AuraOrb stage={person.stage} className="h-4 w-4" /><span className="w-10 text-right text-sm font-bold tabular-nums">{person.aura}</span>
+                        <AuraOrb stage={person.stage} className="h-4 w-4" /><span className="w-10 text-end text-sm font-bold tabular-nums">{person.aura}</span>
                       </Link>
                     </li>
                   ))}
@@ -114,7 +114,7 @@ const Aura = () => {
             <Card className="p-4">
               <h2 className="mb-2 font-semibold">{tr("The stages")}</h2>
               <ul className="space-y-3">{STAGES.map((stage) => (
-                <li key={stage.id} className="flex items-center gap-4 pl-2 text-sm"><AuraOrb stage={stage.id} className="h-6 w-6" /><span className="flex-1"><b>{stage.name}</b> <span className="text-muted-foreground">{tr("from {from}", { from: stage.from })}</span></span><span>{stage.tokens > 0 && tr("{tokens} tokens", { tokens: stage.tokens })}</span></li>
+                <li key={stage.id} className="flex items-center gap-4 ps-2 text-sm"><AuraOrb stage={stage.id} className="h-6 w-6" /><span className="flex-1"><b>{stage.name}</b> <span className="text-muted-foreground">{tr("from {from}", { from: stage.from })}</span></span><span>{stage.tokens > 0 && tr("{tokens} tokens", { tokens: stage.tokens })}</span></li>
               ))}</ul>
               <p className="mt-3 text-xs text-muted-foreground">{tr("You get your stage's tokens and a trophy when the month ends. Tokens can't be sold, sent or turned into money.")}</p>
             </Card>

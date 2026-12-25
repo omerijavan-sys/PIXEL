@@ -157,7 +157,7 @@ export default function Marketplace() {
           <Button key={key} size="sm" variant={view === key ? "default" : "secondary"} onClick={() => { setView(key); setLimit(PAGE); }}>{label}</Button>
         ))}
       </div>}
-      <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder={tr("Search Marketplace")} aria-label={tr("Search Marketplace")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="ps-9" placeholder={tr("Search Marketplace")} aria-label={tr("Search Marketplace")} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Input type="number" inputMode="decimal" min={0} value={min} onChange={(e) => setMin(e.target.value)} placeholder={tr("Lowest price")} aria-label={tr("Lowest price")} />
         <Input type="number" inputMode="decimal" min={0} value={max} onChange={(e) => setMax(e.target.value)} placeholder={tr("Highest price")} aria-label={tr("Highest price")} />
@@ -174,18 +174,18 @@ export default function Marketplace() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map((i) => (
           <Card key={i.id} className="relative overflow-hidden">
-            <button type="button" className="block w-full text-left" onClick={() => show(i)}>
+            <button type="button" className="block w-full text-start" onClick={() => show(i)}>
               <span className="relative block aspect-square bg-white/5">
                 {i.image_url && <ProtectedImage src={i.image_url} bucket="posts" alt={i.title} loading="lazy" className="h-full w-full object-cover" />}
-                {i.photos && i.photos.length > 1 && <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white"><Images className="h-3 w-3" aria-label={tr("{count} photos", { count: i.photos.length })} />{i.photos.length}</span>}
+                {i.photos && i.photos.length > 1 && <span className="absolute bottom-2 start-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white"><Images className="h-3 w-3" aria-label={tr("{count} photos", { count: i.photos.length })} />{i.photos.length}</span>}
               </span>
               <span className="block p-2">
-                <span className="block font-semibold">{priceOf(i)}{i.status === "sold" && <span className="ml-2 rounded bg-red-500/30 px-1 text-xs">{tr("Sold")}</span>}</span>
+                <span className="block font-semibold">{priceOf(i)}{i.status === "sold" && <span className="ms-2 rounded bg-red-500/30 px-1 text-xs">{tr("Sold")}</span>}</span>
                 <span className="block truncate text-sm">{i.title}</span>
                 {i.location && <span className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3 shrink-0" /><span className="truncate">{i.location}</span></span>}
               </span>
             </button>
-            {i.seller_id !== userId && saveButton(i.id, "absolute right-2 top-2 rounded-full bg-black/60 p-2 text-white hover:bg-black/80")}
+            {i.seller_id !== userId && saveButton(i.id, "absolute end-2 top-2 rounded-full bg-black/60 p-2 text-white hover:bg-black/80")}
           </Card>
         ))}
       </div>
@@ -193,11 +193,11 @@ export default function Marketplace() {
       <Dialog open={Boolean(selected)} onOpenChange={(o) => !o && close()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           {selected && (<>
-            <DialogHeader><DialogTitle className="break-words pr-6">{selected.title}</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle className="break-words pe-6">{selected.title}</DialogTitle></DialogHeader>
             {selected.photos && selected.photos.length > 1
               ? <div className="relative aspect-square max-h-[50dvh] w-full overflow-hidden rounded-lg bg-black/40"><PhotoCarousel photos={selected.photos} alt={selected.title} /></div>
               : selected.image_url && <ProtectedImage src={selected.image_url} bucket="posts" alt={selected.title} className="max-h-[50dvh] w-full rounded-lg object-contain" />}
-            <p className="text-lg font-bold">{priceOf(selected)}{selected.status === "sold" && <span className="ml-2 rounded bg-red-500/30 px-1.5 py-0.5 text-xs font-medium">{tr("Sold")}</span>}</p>
+            <p className="text-lg font-bold">{priceOf(selected)}{selected.status === "sold" && <span className="ms-2 rounded bg-red-500/30 px-1.5 py-0.5 text-xs font-medium">{tr("Sold")}</span>}</p>
             <p className="text-sm text-muted-foreground">{trText(selected.category)}{selected.location && ` · ${selected.location}`}</p>
             <p className="whitespace-pre-wrap break-words text-sm">{selected.description}</p>
             <div className="flex flex-wrap gap-2">

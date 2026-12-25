@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
 import { installNativeMediaPicker } from "./lib/pick-media";
+import { DirectionProvider } from "@radix-ui/react-direction";
 import { loadLanguage } from "@/lib/i18n";
 import { applyAppearance } from "@/lib/appearance";
 
@@ -88,7 +89,7 @@ async function boot() {
     const { default: App } = await import("./App.tsx");
     createRoot(root).render(
       <ErrorBoundary>
-        <App />
+        <DirectionProvider dir={document.documentElement.dir === "rtl" ? "rtl" : "ltr"}><App /></DirectionProvider>
       </ErrorBoundary>
     );
     hideBootSplash();

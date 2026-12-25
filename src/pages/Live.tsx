@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Flag, Loader2, Radio, Send, Users, Video } from "lucide-react";
+import { ReplayList, ReplayPlayer, SaveReplay } from "@/components/LiveReplays";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
@@ -14,6 +16,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { useLiveStream } from "@/hooks/useLiveStream";
 import { tr, trText } from "@/lib/i18n";
+import { canRecordLive } from "@/lib/live-recorder";
+import { loadReplays } from "@/lib/live-replays";
 
 type LiveStream = Tables<"live_streams">;
 type Profile = Pick<Tables<"profiles">, "id" | "username" | "full_name" | "avatar_url">;
@@ -32,7 +36,17 @@ const Live = () => {
     startBroadcast,
     joinBroadcast,
     leaveBroadcast,
+    recording,
+    clearRecording,
   } = useLiveStream(user?.id ?? "");
+  // /live?replay=… opens one, so it can be sent to somebody.
+  const [params, setParams] = useSearchParams();
+  const replayId = params.get("replay");
+  const client = useQueryClient();
+  const { data: replay, isError: replayFailed } = useQuery({
+    queryKey: ["live-replays", replayId], enabled: !!replayId && !!user, queryFn: async () => (await loadReplays(replayId!))[0] ?? null,
+  });
+  const openReplay = (id: string | null) => { setParams(id ? { replay: id } : {}); if (id) window.scrollTo({ top: 0 }); };
   const [streams, setStreams] = useState<StreamCard[]>([]);
   const [activeStream, setActiveStream] = useState<StreamCard | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -257,6 +271,15 @@ const Live = () => {
           </Card>
         )}
 
+        {user && !activeStream && replayId && (replay
+          ? <ReplayPlayer key={replay.id} replay={replay} userId={user.id} onClose={() => openReplay(null)}
+              onDeleted={() => { openReplay(null); void client.invalidateQueries({ queryKey: ["live-replays"] }); }} />
+          : (replay === null || replayFailed) && (
+            <Card className="mb-8 p-6 text-center text-sm">
+              <p className="font-medium">{tr("This replay isn't available")}</p>
+              <p className="mt-1 text-muted-foreground">{tr("It may have been deleted, or it's only for the host's followers.")}</p>
+            </Card>
+          ))}
         {user && !activeStream && (
           <Card className="mb-8 p-5">
             <h2 className="mb-3 flex items-center gap-2 font-semibold"><Video className="h-5 w-5" /> {tr("Start a live stream")}</h2>
@@ -270,16 +293,19 @@ const Live = () => {
                 disabled={starting}
               />
               <Button type="submit" disabled={starting || authLoading}>
-                {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Radio className="mr-2 h-4 w-4" />}
+                {starting ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Radio className="me-2 h-4 w-4" />}
                 {tr("Go live")}
               </Button>
             </form>
+            {canRecordLive() && <p className="mt-2 text-xs text-muted-foreground">{tr("When you finish, you can share a replay or delete it. Until then it stays on your phone.")}</p>}
             <p className="mt-2 text-xs text-muted-foreground">{tr("Camera and microphone access are required. Only people who follow you can join; your stream supports up to four viewers.")}</p>
           </Card>
         )}
 
+        {user && recording && <SaveReplay key={recording.streamId} userId={user.id} recording={recording} onDone={clearRecording} />}
+
         {activeStream && role && (
-          <section className="mb-8 grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+          <section className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
             <Card className="overflow-hidden">
               <div className="relative aspect-video bg-black">
                 {role === "host" ? (
@@ -293,7 +319,7 @@ const Live = () => {
                     <span className="text-sm">{tr("Connecting to {activeHostName}…", { activeHostName })}</span>
                   </div>
                 )}
-                <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
+                <span className="absolute start-3 top-3 flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
                   <span className="h-2 w-2 rounded-full bg-white" /> LIVE
                 </span>
               </div>
@@ -302,7 +328,7 @@ const Live = () => {
                   <h2 className="truncate font-semibold">{activeStream.stream.title}</h2>
                   <p className="text-sm text-muted-foreground">{role === "host" ? tr("You’re streaming to your followers") : tr("Live with {activeHostName}", { activeHostName })}</p>
                 </div>
-                <ReportButton type="live_stream" id={activeStream.stream.id} ownerId={activeStream.stream.host_id} className="ml-auto shrink-0 p-2 text-muted-foreground hover:text-foreground"><Flag className="h-5 w-5" /></ReportButton>
+                <ReportButton type="live_stream" id={activeStream.stream.id} ownerId={activeStream.stream.host_id} className="ms-auto shrink-0 p-2 text-muted-foreground hover:text-foreground"><Flag className="h-5 w-5" /></ReportButton>
                 <Button variant={role === "host" ? "destructive" : "outline"} onClick={() => void handleLeave()}>
                   {role === "host" ? tr("End stream") : tr("Leave")}
                 </Button>
@@ -319,7 +345,7 @@ const Live = () => {
                 {messages.map((chatMessage) => (
                   <div key={chatMessage.id} className="flex items-start justify-between gap-2 text-sm">
                     <p className="min-w-0 break-words">
-                      <span className="mr-2 font-semibold">{chatMessage.user_id === user?.id ? tr("You") : tr("Viewer")}</span>
+                      <span className="me-2 font-semibold">{chatMessage.user_id === user?.id ? tr("You") : tr("Viewer")}</span>
                       {chatMessage.content}
                     </p>
                     <ReportButton type="live_message" id={chatMessage.id} ownerId={chatMessage.user_id} className="p-1 text-muted-foreground hover:text-foreground"><Flag className="h-3.5 w-3.5" /></ReportButton>
@@ -327,6 +353,7 @@ const Live = () => {
                 ))}
                 {messages.length === 0 && <p className="text-sm text-muted-foreground">{tr("Start the conversation.")}</p>}
               </div>
+              {role === "viewer" && <p className="px-4 pb-2 text-xs text-muted-foreground">{tr("The host can share a replay afterwards, with this chat.")}</p>}
               <form onSubmit={sendMessage} className="flex gap-2 border-t p-3">
                 <Input
                   value={message}
@@ -355,7 +382,7 @@ const Live = () => {
               <Button asChild variant="outline" className="mt-4"><Link to="/people">{tr("Discover people")}</Link></Button>
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {streams.map(({ stream, host }) => (
                 <Card key={stream.id} className="flex items-center gap-3 p-4">
                   <Avatar>
@@ -376,6 +403,7 @@ const Live = () => {
             </div>
           )}
         </section>
+        {user && !activeStream && <ReplayList openId={replayId} onOpen={openReplay} />}
       </main>
       <BottomNav />
     </div>

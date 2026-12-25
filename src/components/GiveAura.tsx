@@ -20,7 +20,7 @@ export function GiveAura({ userId, username, compact = false }: { userId: string
   return (
     <Button variant={compact ? "ghost" : "outline"} size={compact ? "icon" : "default"} disabled={busy || given} onClick={() => void give()}
       aria-label={given ? tr("You gave @{username} Aura", { username }) : tr("Give @{username} Aura", { username })} title={tr("Give Aura")}>
-      <Sparkles className={`h-4 w-4 text-amber-300 ${given ? "fill-amber-300" : ""} ${compact ? "" : "mr-1"}`} />{!compact && (given ? tr("Aura given") : tr("Give Aura"))}
+      <Sparkles className={`h-4 w-4 text-amber-300 ${given ? "fill-amber-300" : ""} ${compact ? "" : "me-1"}`} />{!compact && (given ? tr("Aura given") : tr("Give Aura"))}
     </Button>
   );
 }

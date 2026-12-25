@@ -1,13 +1,17 @@
 import { ReactNode, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { BriefcaseBusiness, Cake, Clapperboard, GraduationCap, Heart, Home, Image as ImageIcon, Link2, MapPin, Play, Users } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { BriefcaseBusiness, Cake, Clapperboard, GraduationCap, Heart, Home, Image as ImageIcon, Link2, ListVideo, MapPin, Play, Plus, Users } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { Button } from "@/components/ui/button";
+import { SeriesForm } from "@/components/SeriesDialogs";
+import { useAuth } from "@/contexts/AuthContext";
+import { seriesOf, type SeriesInList } from "@/lib/series";
 import { db } from "@/lib/db";
 import { dateLocale, tr, trRich } from "@/lib/i18n";
 
-type Tab = "posts" | "about" | "friends" | "photos" | "reels";
+type Tab = "posts" | "about" | "friends" | "photos" | "reels" | "series";
 type Exp = { id: string; experience_type: string; title: string; organization: string; start_date: string | null; end_date: string | null };
 type Post = { id: string; image_url: string | null; video_url?: string | null; media_type?: string | null };
 
@@ -27,19 +31,24 @@ interface Props {
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "posts", label: tr("Posts") }, { id: "about", label: tr("About") }, { id: "friends", label: tr("Friends") },
-  { id: "photos", label: tr("Photos") }, { id: "reels", label: tr("Reels") },
+  { id: "photos", label: tr("Photos") }, { id: "reels", label: tr("Reels") }, { id: "series", label: tr("Series") },
 ];
 
 type Person = { id: string; username: string; full_name: string | null; avatar_url: string | null };
 
 export function ProfileTabs({ profileId, canSee, bio, website, joined, followers, following, details, experiences, posts, children }: Props) {
+  const navigate = useNavigate();
+  const mine = useAuth().user?.id === profileId;
   const [tab, setTab] = useState<Tab>("posts");
   const [friends, setFriends] = useState<Person[]>([]);
   const [reels, setReels] = useState<{ id: string; video_url: string; thumbnail_url: string | null }[]>([]);
+  const [series, setSeries] = useState<SeriesInList[]>([]);
+  const [starting, setStarting] = useState(false);
   const [highlights, setHighlights] = useState<{ id: string; title: string }[]>([]);
 
   useEffect(() => {
     let cancelled = false;
+    seriesOf(profileId).then((list) => { if (!cancelled) setSeries(list); }, (error) => console.error("[profile] Could not load series", error));
     void Promise.all([
       db.from("friendships").select("user_low_id, user_high_id").or(`user_low_id.eq.${profileId},user_high_id.eq.${profileId}`).limit(60)
         .then(async ({ data: fr }) => {
@@ -93,7 +102,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           </Avatar>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{f.full_name || f.username}</span>
-            <span className="block truncate text-xs text-muted-foreground">@{f.username}</span>
+            <span className="block truncate text-xs text-muted-foreground">&lrm;@{f.username}</span>
           </span>
         </Link>
       ))}
@@ -114,11 +123,11 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
       )}
 
       <div id="profile-tabs" className="sticky top-0 z-20 -mx-4 mb-4 flex overflow-x-auto border-b bg-background/95 px-2 backdrop-blur scrollbar-hide">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== "series" || mine || series.length > 0).map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={`relative shrink-0 px-4 py-3 text-sm font-semibold ${tab === t.id ? "text-primary" : "text-muted-foreground"}`}>
             {t.label}
-            {t.id === "friends" && friends.length > 0 && <span className="ml-1 text-xs font-normal">{friends.length}</span>}
+            {t.id === "friends" && friends.length > 0 && <span className="ms-1 text-xs font-normal">{friends.length}</span>}
             {tab === t.id && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded bg-primary" />}
           </button>
         ))}
@@ -171,11 +180,28 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           {reels.map((r) => (
             <Link key={r.id} to={`/reels/${r.id}`} className="relative aspect-[9/16] overflow-hidden rounded bg-muted">
               <ProtectedVideo src={r.video_url} bucket="reels" className="h-full w-full object-cover" muted />
-              <Play className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
+              <Play className="absolute end-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
             </Link>
           ))}
         </div>
       ) : <p className="py-12 text-center text-muted-foreground"><Clapperboard className="mx-auto mb-2 h-8 w-8" />{tr("No reels yet.")}</p>)}
+
+      {tab === "series" && (
+        <div className="space-y-2">
+          {mine && <Button variant="secondary" className="w-full" onClick={() => setStarting(true)}><Plus className="me-2 h-4 w-4" />{tr("Start a new series")}</Button>}
+          {series.map((one) => (
+            <Link key={one.id} to={`/series/${one.id}`} className="flex items-center gap-3 rounded-xl border bg-card p-3 hover:bg-accent/30">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><ListVideo className="h-6 w-6" /></span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{one.title}</span>
+                <span className="block text-sm text-muted-foreground">{one.count === 1 ? tr("1 episode") : tr("{count} episodes", { count: one.count })}</span>
+              </span>
+            </Link>
+          ))}
+          {!series.length && <p className="py-12 text-center text-muted-foreground"><ListVideo className="mx-auto mb-2 h-8 w-8" />{tr("Post videos as episodes that people watch in order.")}</p>}
+        </div>
+      )}
+      {starting && <SeriesForm userId={profileId} onClose={() => setStarting(false)} onSaved={(id) => navigate(`/series/${id}`)} />}
     </div>
   );
 }

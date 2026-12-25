@@ -63,8 +63,8 @@ export function ChatPoll({ type, message, userId, nameOf }: {
             const on = mine.includes(choice);
             return (
               <div key={choice}>
-                <button type="button" role={poll.many ? "checkbox" : "radio"} aria-checked={on} onClick={() => void vote(choice)} className="relative flex w-full items-center gap-2 overflow-hidden rounded-lg border border-current/20 bg-black/20 px-2.5 py-2 text-left text-sm">
-                  <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-current opacity-15 transition-[width]" style={{ width: `${people ? (chosen.length / people) * 100 : 0}%` }} />
+                <button type="button" role={poll.many ? "checkbox" : "radio"} aria-checked={on} onClick={() => void vote(choice)} className="relative flex w-full items-center gap-2 overflow-hidden rounded-lg border border-current/20 bg-black/20 px-2.5 py-2 text-start text-sm">
+                  <span aria-hidden="true" className="absolute inset-y-0 start-0 bg-current opacity-15 transition-[width]" style={{ width: `${people ? (chosen.length / people) * 100 : 0}%` }} />
                   <span className={`relative flex h-4 w-4 shrink-0 items-center justify-center border border-current ${poll.many ? "rounded" : "rounded-full"}`}>{on && <Check className="h-3 w-3" />}</span>
                   <span className="relative min-w-0 flex-1 break-words">{option}</span>
                   <span className="relative text-xs tabular-nums">{chosen.length}</span>
@@ -113,7 +113,7 @@ export function PollDialog({ open, onOpenChange, onSend }: { open: boolean; onOp
               {options.length > 2 && <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={tr("Remove option {number}", { number: index + 1 })} onClick={() => setOptions(options.filter((_, at) => at !== index))}><X className="h-4 w-4" /></Button>}
             </div>
           ))}
-          {options.length < 10 && <Button type="button" variant="ghost" size="sm" onClick={() => setOptions([...options, ""])}><Plus className="mr-1 h-4 w-4" />{tr("Add option")}</Button>}
+          {options.length < 10 && <Button type="button" variant="ghost" size="sm" onClick={() => setOptions([...options, ""])}><Plus className="me-1 h-4 w-4" />{tr("Add option")}</Button>}
           <label className="flex items-center justify-between gap-3 text-sm">{tr("Let people pick more than one")}<Switch checked={many} onCheckedChange={setMany} /></label>
           <Button type="submit" className="w-full" disabled={!content || busy}>{tr("Send poll")}</Button>
         </form>

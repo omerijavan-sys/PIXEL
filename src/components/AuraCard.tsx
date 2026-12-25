@@ -41,7 +41,7 @@ export function Trophies({ trophies, recaps = false }: { trophies: Trophy[]; rec
   return (
     <ul className="flex flex-wrap justify-center gap-3">
       {trophies.map((trophy) => (
-        <li key={trophy.month} className="flex items-center gap-2 rounded-full bg-white/5 py-1.5 pl-2 pr-3 text-xs">
+        <li key={trophy.month} className="flex items-center gap-2 rounded-full bg-white/5 py-1.5 ps-2 pe-3 text-xs">
           <AuraOrb stage={trophy.stage} className="h-5 w-5" />
           <span><b>{stageOf(trophy.stage).name}</b> {monthName(trophy.month, true)}{trophy.place && trophy.place <= 3 ? tr(" · number {place}", { place: trophy.place }) : ""}</span>
           {recaps && <Link to={`/aura/recap/${trophy.month}`} aria-label={tr("{monthName} recap", { monthName: monthName(trophy.month, true) })} className="font-semibold text-primary">{tr("Recap")}</Link>}

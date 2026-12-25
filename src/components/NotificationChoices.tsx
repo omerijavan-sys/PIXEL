@@ -57,7 +57,7 @@ export function NotificationChoices() {
   return (
     <Card className="mb-6">
       <CardContent className="p-4">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-4 text-left">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-4 text-start">
           <BellOff className="h-5 w-5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{tr("Choose your notifications")}</span><span className="block text-xs text-muted-foreground">{tr("Turn off the ones you don't want")}</span></span>
           <span className="text-xs font-semibold text-primary">{open ? tr("Close") : tr("Open")}</span>

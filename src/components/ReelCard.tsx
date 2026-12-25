@@ -19,6 +19,8 @@ import type { PostMusic } from "@/lib/music";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { IS_LITE, useAutoLoad } from "@/lib/lite";
 import { TapToLoad } from "@/components/TapToLoad";
+import { DubControls } from "@/components/DubControls";
+import { SeriesChip } from "@/components/SeriesPicker";
 import { tr } from "@/lib/i18n";
 
 export interface ReelCardReel {
@@ -29,6 +31,9 @@ export interface ReelCardReel {
   views: number | null;
   likes_count?: number;
   comments_count?: number;
+  series_id?: string | null;
+  episode?: number | null;
+  video_series?: { title: string } | null;
   profiles: {
     id: string;
     username: string;
@@ -232,12 +237,15 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
       <button
         onClick={() => setMuted(!muted)}
         aria-label={muted ? tr("Unmute") : tr("Mute")}
-        className="absolute right-3 top-16 z-10 rounded-full bg-black/40 p-2 text-white"
+        className="absolute end-3 top-16 z-10 rounded-full bg-black/40 p-2 text-white"
       >
         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
       </button>
 
-      <div className="absolute bottom-5 right-3 z-10 flex flex-col items-center gap-6">
+      {!liteHold && <DubControls videoRef={videoRef} kind="reel" id={reel.id} series={reel.series_id} active={!!isActive} muted={muted} onSound={() => setMuted(false)}
+        buttonClass="absolute end-3 top-28 z-10 !bg-black/40" wordsClass="absolute inset-x-0 bottom-52 z-20" />}
+
+      <div className="absolute bottom-5 end-3 z-10 flex flex-col items-center gap-6">
         <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label={tr("Like")}>
           <ThumbsUp className={`h-7 w-7 drop-shadow transition-transform active:scale-125 ${liked ? "fill-[#1877F2] text-[#1877F2]" : "text-white"}`} />
           <span className="text-xs font-semibold text-white drop-shadow">{fmt(likeCount)}</span>
@@ -262,7 +270,8 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         )}
       </div>
 
-      <div className="absolute bottom-5 left-4 right-20 z-10 text-white">
+      <div className="absolute bottom-5 end-20 start-4 z-10 text-white">
+        {reel.series_id && <div className="mb-2"><SeriesChip video={reel} className="bg-white/20 text-white backdrop-blur" /></div>}
         <div className="mb-2 flex items-center gap-2">
           <Link to={`/profile/${reel.profiles.id}`}>
             <Avatar className="h-10 w-10 border border-white/70">
@@ -283,7 +292,7 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         </div>
         {reel.music && <button type="button" className="mb-1 block" onClick={() => setMusicOn((v) => !v)} aria-label={tr("Play song")}><MusicPlayback music={reel.music} play={musicOn} /></button>}
         {reel.caption && (
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="block w-full text-left text-sm drop-shadow">
+          <button type="button" onClick={() => setExpanded((e) => !e)} className="block w-full text-start text-sm drop-shadow">
             <span className={expanded ? "" : "line-clamp-2"}>{reel.caption}</span>
             {!expanded && reel.caption.length > 80 && <span className="font-semibold"> {tr("See more")}</span>}
           </button>

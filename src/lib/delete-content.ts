@@ -4,7 +4,7 @@ import { mediaLocation } from "@/lib/media-location";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Deletes something of your own, then takes its photo or video offline. */
-export async function deleteMyContent(type: "post" | "reel" | "story" | "listing" | "message" | "group_message" | "group_post" | "page_post" | "event", id: string) {
+export async function deleteMyContent(type: "post" | "reel" | "story" | "listing" | "message" | "group_message" | "group_post" | "page_post" | "event" | "live_replay", id: string) {
   const { data, error } = await db.rpc("delete_my_content", { _type: type, _id: id });
   if (error) throw error;
   await Promise.all(((data ?? []) as string[]).map(async (url) => {

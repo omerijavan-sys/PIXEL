@@ -62,11 +62,15 @@ interface PostCardProps {
     poll_options?: string[] | null;
     backdrop?: string | null;
     comments_from?: string;
+    series_id?: string | null;
+    episode?: number | null;
+    video_series?: { title: string } | null;
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
 }
 
+import { SeriesChip } from "@/components/SeriesPicker";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
 import { Music as MusicIcon } from "lucide-react";
@@ -75,7 +79,7 @@ import { tr } from "@/lib/i18n";
 function PostMusicChip({ music }: { music: PostMusic }) {
   const [on, setOn] = useState(false);
   return (
-    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-left sm:mx-4" aria-label={tr("Play song")}>
+    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-start sm:mx-4" aria-label={tr("Play song")}>
       {on ? <MusicPlayback music={music} play /> : <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs"><MusicIcon className="h-3.5 w-3.5" />{music.artist ? tr("{title} · {artist} · tap to play", { title: music.title, artist: music.artist }) : tr("{title} · tap to play", { title: music.title })}</span>}
     </button>
   );
@@ -426,7 +430,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </AvatarFallback>
           </Avatar>
           <span className="flex flex-col">
-            <span className="font-semibold text-white"><StyledName userId={post.profiles.id} name={post.profiles.username} /><span className="ml-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> {tr("is feeling {feeling}", { feeling: post.feeling })}</span>}{post.location && <span className="font-normal text-zinc-300"> {tr("· at {location}", { location: post.location })}</span>}</span>
+            <span className="font-semibold text-white"><StyledName userId={post.profiles.id} name={post.profiles.username} /><span className="ms-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> {tr("is feeling {feeling}", { feeling: post.feeling })}</span>}{post.location && <span className="font-normal text-zinc-300"> {tr("· at {location}", { location: post.location })}</span>}</span>
             <span className="flex items-center gap-1 text-[11px] text-zinc-400">
               {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label={tr("Pinned")} />}
               {scheduled
@@ -441,7 +445,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             <MoreHorizontal className="h-5 w-5" />
           </Button>
           {showMenu && (
-            <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-lg border border-white/10 bg-[#15131a]/95 shadow-lg backdrop-blur-xl">
+            <div className="absolute end-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-lg border border-white/10 bg-[#15131a]/95 shadow-lg backdrop-blur-xl">
               <button onClick={handleShare} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                 <Share2 className="h-4 w-4" /> {tr("Share")}
               </button>
@@ -559,7 +563,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           <Button
             variant="ghost"
             size="icon"
-            className="absolute bottom-3 right-3 bg-black/60 text-white hover:bg-black/80 rounded-full h-9 w-9 z-20"
+            className="absolute bottom-3 end-3 bg-black/60 text-white hover:bg-black/80 rounded-full h-9 w-9 z-20"
             onClick={(e) => {
               e.stopPropagation();
               setMuted(!muted);
@@ -592,6 +596,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       )}
       </div>}
+      {post.series_id && post.video_series && <div className="px-3 pt-3 sm:px-4"><SeriesChip video={post} className="bg-primary/15 text-primary hover:bg-primary/25" /></div>}
       {viewing && <VideoViewer start={post} onClose={() => setViewing(false)} />}
 
       <div className="space-y-2 p-3 sm:p-4">
@@ -605,7 +610,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               <div
                 role="menu"
                 aria-label={tr("Choose a reaction")}
-                className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-white/10 bg-[#15131a]/95 px-2 py-1.5 shadow-xl backdrop-blur-xl"
+                className="absolute bottom-full start-0 z-30 mb-2 flex gap-1 rounded-full border border-white/10 bg-[#15131a]/95 px-2 py-1.5 shadow-xl backdrop-blur-xl"
                 onMouseEnter={() => clearTimeout(pickerTimer.current)}
                 onMouseLeave={closePickerSoon}
               >
@@ -653,7 +658,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         <div className="space-y-1.5 pt-1">
           <p className="text-xs text-zinc-400"><span className="inline-flex items-center gap-1 font-medium text-zinc-200">{reactionSummary.length > 0 && <span aria-hidden className="tracking-tighter">{reactionSummary.map((reaction) => reaction.emoji).join("")}</span>}{reactions.length === 1 ? tr("{count} reaction", { count: reactions.length.toLocaleString() }) : tr("{count} reactions", { count: reactions.length.toLocaleString() })}</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{tr("{commentCount} comments", { commentCount: commentCount.toLocaleString() })}</button></p>
           <p className="text-sm leading-relaxed text-zinc-200">
-            <Link to={`/profile/${post.profiles.id}`} className="font-semibold mr-2">
+            <Link to={`/profile/${post.profiles.id}`} className="font-semibold me-2">
               {post.profiles.username}
             </Link>
             {(post.image_url || post.video_url || post.repost_of) && !post.poll_options && <RichText text={caption} />}

@@ -114,13 +114,13 @@ const Explore = () => {
         </div>
 
         <div className="relative mb-3">
-          <Search className="absolute left-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder={searchMode === "people" ? tr("Search people...") : tr("Search posts, captions, tags...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-11 h-12 rounded-full liquid-glass border-none"
+            className="ps-11 h-12 rounded-full liquid-glass border-none"
           />
         </div>
 
@@ -133,7 +133,7 @@ const Explore = () => {
                 : "liquid-glass text-muted-foreground"
             }`}
           >
-            <ImageIcon className="inline h-4 w-4 mr-1" /> {tr("Posts")}
+            <ImageIcon className="inline h-4 w-4 me-1" /> {tr("Posts")}
           </button>
           <button
             onClick={() => setSearchMode("people")}
@@ -143,7 +143,7 @@ const Explore = () => {
                 : "liquid-glass text-muted-foreground"
             }`}
           >
-            <Users className="inline h-4 w-4 mr-1" /> {tr("People")}
+            <Users className="inline h-4 w-4 me-1" /> {tr("People")}
           </button>
         </div>
 
@@ -159,7 +159,7 @@ const Explore = () => {
                     : "liquid-glass text-muted-foreground"
                 }`}
               >
-                {tag === "Trending" && <TrendingUp className="inline h-3 w-3 mr-1" />}
+                {tag === "Trending" && <TrendingUp className="inline h-3 w-3 me-1" />}
                 {trText(tag)}
               </button>
             ))}
@@ -209,7 +209,7 @@ const Explore = () => {
                     {post.media_type === "video" && post.video_url ? (
                       <>
                         <ProtectedVideo src={post.video_url} bucket="posts" className="w-full h-full object-cover" muted />
-                        <Video className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />
+                        <Video className="absolute top-1.5 end-1.5 h-4 w-4 text-white drop-shadow" />
                       </>
                     ) : !post.image_url ? (
                       <span className="flex h-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
@@ -224,12 +224,12 @@ const Explore = () => {
                           loading="lazy"
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
                         />
-                        {post.photos?.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />}
+                        {post.photos?.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-1.5 end-1.5 h-4 w-4 text-white drop-shadow" />}
                       </>
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <p className="text-[10px] text-white truncate">
-                        @{post.profiles?.username || tr("user")}
+                        &lrm;@{post.profiles?.username || tr("user")}
                       </p>
                     </div>
                   </Card>

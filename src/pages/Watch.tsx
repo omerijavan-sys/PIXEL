@@ -7,6 +7,7 @@ import { ProtectedVideo } from "@/components/ProtectedMedia";
 import { Card } from "@/components/ui/card";
 import { useGlobalMute } from "@/hooks/useGlobalMute";
 import { db } from "@/lib/db";
+import { DubControls } from "@/components/DubControls";
 import { tr } from "@/lib/i18n";
 
 interface Clip { id: string; video_url: string; caption: string | null; user_id: string; kind: "post" | "reel"; created_at: string; profiles: { username: string } | null }
@@ -50,10 +51,10 @@ function ClipCard({ clip, paused, onOpen }: { clip: Clip; paused: boolean; onOpe
           <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} muted={muted} loop playsInline
             preload={auto ? "metadata" : "none"} className={`max-h-[70vh] w-full bg-black object-contain ${auto ? "" : "aspect-video"}`} />
           {!auto && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-white/15 p-4 text-white"><Play className="h-8 w-8" /></span></span>}
-          <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/60 p-2 text-white"><Maximize2 className="h-4 w-4" /></span>
+          <span className="pointer-events-none absolute end-3 top-3 rounded-full bg-black/60 p-2 text-white"><Maximize2 className="h-4 w-4" /></span>
         </button>
         <button type="button" onClick={() => setMuted(!muted)} aria-label={muted ? tr("Unmute") : tr("Mute")}
-          className="absolute bottom-3 right-3 rounded-full bg-black/60 p-2 text-white">
+          className="absolute bottom-3 end-3 rounded-full bg-black/60 p-2 text-white">
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
       </div>
@@ -65,7 +66,7 @@ function ClipCard({ clip, paused, onOpen }: { clip: Clip; paused: boolean; onOpe
 const ClipInfo = ({ clip, className = "p-3 text-sm" }: { clip: Clip; className?: string }) => (
   <div className={className}>
     <Link to={`/profile/${clip.user_id}`} className="font-semibold hover:underline">{clip.profiles?.username ?? tr("someone")}</Link>
-    {clip.caption && <span className="ml-2 opacity-80">{clip.caption}</span>}
+    {clip.caption && <span className="ms-2 opacity-80">{clip.caption}</span>}
   </div>
 );
 
@@ -81,12 +82,14 @@ function FullScreenClip({ clip, onClose }: { clip: Clip; onClose: () => void }) 
   }, [onClose]);
   return (
     <div role="dialog" aria-modal="true" aria-label={tr("Video")} className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
-      <button type="button" onClick={onClose} aria-label={tr("Close")} className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 rounded-full bg-black/60 p-2">
+      <button type="button" onClick={onClose} aria-label={tr("Close")} className="absolute end-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 rounded-full bg-black/60 p-2">
         <X className="h-6 w-6" />
       </button>
       <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} autoPlay controls loop playsInline
         onLoadedData={(e) => { e.currentTarget.muted = false; e.currentTarget.play().catch(() => { if (ref.current) { ref.current.muted = true; void ref.current.play(); } }); }}
         className="min-h-0 w-full flex-1 object-contain" />
+      <DubControls videoRef={ref} kind={clip.kind} id={clip.id} active muted={false} onSound={() => { if (ref.current) ref.current.muted = false; }}
+        buttonClass="absolute end-16 top-[max(0.75rem,env(safe-area-inset-top))] z-10" wordsClass="absolute inset-x-0 bottom-40 z-10" />
       <ClipInfo clip={clip} className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm" />
     </div>
   );

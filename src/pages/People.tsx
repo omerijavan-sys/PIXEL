@@ -80,13 +80,13 @@ const People = () => {
         <p className="text-sm text-muted-foreground mb-4">{tr("Discover new creators on PIXEL")}</p>
 
         <div className="relative mb-6">
-          <Search className="absolute left-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute start-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder={tr("Search people by name or username...")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-11 h-12 rounded-full liquid-glass border-none"
+            className="ps-11 h-12 rounded-full liquid-glass border-none"
           />
         </div>
 
@@ -136,7 +136,7 @@ const People = () => {
                     onClick={() => toggleFollow(p.id)}
                     className={!isFollowing && !isRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" : ""}
                   >
-                    {isFollowing ? <><Check className="h-4 w-4 mr-1" /> {tr("Following")}</> : isRequested ? tr("Requested") : <><UserPlus className="h-4 w-4 mr-1" /> {tr("Follow")}</>}
+                    {isFollowing ? <><Check className="h-4 w-4 me-1" /> {tr("Following")}</> : isRequested ? tr("Requested") : <><UserPlus className="h-4 w-4 me-1" /> {tr("Follow")}</>}
                   </Button>
                 </Card>
               );

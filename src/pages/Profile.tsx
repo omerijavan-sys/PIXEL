@@ -548,14 +548,14 @@ const Profile = () => {
             <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
           ) : badge?.sky && SHOP_ITEMS[badge.sky] ? (
             <div className={`shop-sky ${badge.sky} h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]`} />
-          ) : badge?.plan === "eclipse" ? (
+          ) : badge?.plan === "eclipse" || badge?.blue ? (
             <div className="living-sky h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" style={badge.accent ? { ["--ring-colour" as string]: badge.accent } : undefined} />
           ) : (
             <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${badge?.accent || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />
           )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background" />
           {isOwnProfile && !isPreviewing && (
-            <label className="absolute right-3 top-3 z-20 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
+            <label className="absolute end-3 top-3 z-20 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
               <Camera className="h-3.5 w-3.5" /> {uploadingCover ? tr("Uploading…") : profile.cover_url ? tr("Change cover") : tr("Add cover")}
               <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={handleCoverChange} />
             </label>
@@ -599,7 +599,7 @@ const Profile = () => {
             {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{tr("Creator")}</span>}
           </h1>
           {badge?.title && SHOP_ITEMS[badge.title] && <p className="text-sm font-medium text-amber-200">{SHOP_ITEMS[badge.title].name}</p>}
-          <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? tr(" · {mutualFriends} mutual friends", { mutualFriends }) : ""}</p>
+          <p className="text-sm text-muted-foreground">&lrm;@{profile.username}{!isOwnProfile && mutualFriends > 0 ? tr(" · {mutualFriends} mutual friends", { mutualFriends }) : ""}</p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {isOwnProfile ? (
@@ -616,9 +616,9 @@ const Profile = () => {
                   setEditDetailsVisibility((details?.visibility as ProfileVisibility) || "friends");
                   setEditOpen(true);
                 }}>
-                  <Settings className="h-4 w-4 mr-2" /> {tr("Edit Profile")}
+                  <Settings className="h-4 w-4 me-2" /> {tr("Edit Profile")}
                 </Button>}
-                <Button variant="outline" size="sm" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />{tr("Share")}</Button>
+                <Button variant="outline" size="sm" onClick={() => void shareProfile()}><Share2 className="me-1 h-4 w-4" />{tr("Share")}</Button>
                 <label className="flex items-center gap-2 text-xs">
                   <span>{tr("View as")}</span>
                   <select
@@ -649,7 +649,7 @@ const Profile = () => {
                   <Button variant="outline" onClick={() => void handleFriendAction("decline")}>{tr("Decline")}</Button>
                 </>}
                 {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>{tr("Friends · Remove")}</Button>}
-                <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />{tr("Message")}</Button>
+                <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="me-1 h-4 w-4" />{tr("Message")}</Button>
                 <GiveAura userId={profile.id} username={profile.username} />
                 <Button variant="outline" size="icon" aria-label={tr("Share profile")} onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" aria-label={tr("Block")} title={tr("Block")} onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
@@ -763,12 +763,12 @@ const Profile = () => {
                 {post.media_type === "video" && post.video_url ? (
                   <div className="relative w-full h-full">
                     <ProtectedVideo src={post.video_url} bucket="posts" className="w-full h-full object-cover" muted />
-                    <Play className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />
+                    <Play className="absolute top-2 end-2 h-5 w-5 text-white drop-shadow" />
                   </div>
                 ) : post.image_url ? (
                   <>
                     <ProtectedImage src={post.image_url} bucket="posts" alt={tr("Post")} className="w-full h-full object-cover" />
-                    {post.photos && post.photos.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />}
+                    {post.photos && post.photos.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-2 end-2 h-5 w-5 text-white drop-shadow" />}
                   </>
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
@@ -776,10 +776,10 @@ const Profile = () => {
                   </div>
                 )}
                 <Link to={`/post/${post.id}`} aria-label={tr("Open post")} className="absolute inset-0" />
-                {post.is_pinned && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px]">{tr("📌 Pinned")}</span>}
+                {post.is_pinned && <span className="absolute start-1 top-1 rounded bg-black/60 px-1 text-[10px]">{tr("📌 Pinned")}</span>}
                 {isOwnProfile && (
                   <button onClick={() => handleDeletePost(post.id)}
-                    className="absolute top-1 right-1 bg-black/60 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    className="absolute top-1 end-1 bg-black/60 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <Trash2 className="h-3.5 w-3.5 text-white" />
                   </button>
                 )}

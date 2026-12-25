@@ -242,7 +242,7 @@ const Home = () => {
       </header>
 
       <div className="relative z-10 min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)_320px]">
-        <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/10 px-3 py-6 lg:flex">
+        <aside className="sticky top-0 hidden h-screen flex-col border-e border-white/10 px-3 py-6 lg:flex">
           <Link to="/home" className="mb-8 px-3" aria-label={tr("PIXEL Home")}><Logo /></Link>
           <nav className="flex flex-col gap-1" aria-label={tr("Main navigation")}>
             {desktopItems.map(({ to, label, icon: Icon }) => {
@@ -303,7 +303,7 @@ const Home = () => {
           </div>
         </main>
 
-        <aside className="sticky top-0 hidden h-screen flex-col gap-5 py-6 pr-6 pl-2 lg:flex">
+        <aside className="sticky top-0 hidden h-screen flex-col gap-5 py-6 pe-6 ps-2 lg:flex">
           <nav className="flex items-center justify-end gap-2" aria-label={tr("Utility navigation")}>
             <Link to="/friends" aria-label={tr("Friend requests")} className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><UsersRound className="h-5 w-5" /></Link>
             <Link to="/messages" aria-label={tr("Messages")} className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><MessageCircle className="h-5 w-5" /></Link>

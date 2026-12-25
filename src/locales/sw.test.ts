@@ -49,7 +49,7 @@ describe("Swahili", () => {
 
   test("no visible text skips tr()", async () => {
     const { loose } = await scan();
-    const names = /: (PIXEL|LIVE|Spotify|JAVA PRIME|JP7 ULTRA|Aurora|M-Pesa|Language · Lugha|Lite|&amp;|John Doe|you@example\.com|@?username|your-name|https?:.*|MP4.*|pixel\/profile\/)$/;
+    const names = /: (PIXEL|LIVE|Spotify|JAVA PRIME|JP7 ULTRA|Aurora|M-Pesa|Language · Lugha|Lite|&amp;|John Doe|you@example\.com|@?username|(?:&lrm;)?@|your-name|https?:.*|MP4.*|pixel\/profile\/)$/;
     expect(loose.filter((line) => !names.test(line))).toEqual([]);
   });
 

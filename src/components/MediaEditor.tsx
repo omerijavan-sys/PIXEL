@@ -331,7 +331,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
         </div>
 
         {!tool && (
-          <div className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 overflow-y-auto py-2 pr-1">
+          <div className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 overflow-y-auto py-2 pe-1">
             {rail.filter((r) => !r.video || kind === "video").map(({ key, label, icon: Icon }) => (
               <button key={key} type="button" onClick={() => onRail(key)} className="flex w-full flex-col items-center gap-1 rounded-xl py-2 text-[11px] hover:bg-white/10">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15"><Icon className="h-5 w-5" /></span>
@@ -402,11 +402,11 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
             <label className="flex items-center gap-3"><span className="w-10">{tr("Start")}</span>
               <Slider value={[edits.trimStart]} min={0} max={duration} step={0.1}
                 onValueChange={([v]) => { const s = Math.min(v, trimEnd - 0.5); patch({ trimStart: Math.max(0, s) }); if (videoRef.current) videoRef.current.currentTime = Math.max(0, s); }} className="flex-1" />
-              <span className="w-10 text-right">{fmt(edits.trimStart)}</span></label>
+              <span className="w-10 text-end">{fmt(edits.trimStart)}</span></label>
             <label className="flex items-center gap-3"><span className="w-10">{tr("End")}</span>
               <Slider value={[trimEnd]} min={0} max={duration} step={0.1}
                 onValueChange={([v]) => patch({ trimEnd: Math.min(duration, Math.max(v, edits.trimStart + 0.5)) })} className="flex-1" />
-              <span className="w-10 text-right">{fmt(trimEnd)}</span></label>
+              <span className="w-10 text-end">{fmt(trimEnd)}</span></label>
             <p className="text-center text-white/60">{tr("Clip length {fmt}", { fmt: fmt(trimEnd - edits.trimStart) })}</p>
           </div>
         )}
@@ -419,7 +419,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
                   className={`h-7 w-7 shrink-0 rounded-full border-2 ${drawColor === c ? "border-white scale-110" : "border-white/30"}`} />
               ))}
               <button type="button" onClick={() => patch({ strokes: edits.strokes.slice(0, -1) })} disabled={!edits.strokes.length} aria-label={tr("Undo")}
-                className="ml-auto rounded-full bg-white/15 p-2 disabled:opacity-40"><Undo2 className="h-4 w-4" /></button>
+                className="ms-auto rounded-full bg-white/15 p-2 disabled:opacity-40"><Undo2 className="h-4 w-4" /></button>
             </div>
             <label className="flex items-center gap-3 text-xs"><span>{tr("Brush")}</span>
               <Slider value={[drawSize]} min={0.004} max={0.04} step={0.002} onValueChange={([v]) => setDrawSize(v)} className="flex-1" /></label>

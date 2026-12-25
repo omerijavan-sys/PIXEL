@@ -141,19 +141,19 @@ const Camera = () => {
             />
             <button
               onClick={() => navigate(-1)}
-              className="absolute top-4 left-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
+              className="absolute top-4 start-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
               aria-label={tr("Close")}
             >
               <X className="h-5 w-5" />
             </button>
             <button
               onClick={() => setFacing((f) => (f === "user" ? "environment" : "user"))}
-              className="absolute top-4 right-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
+              className="absolute top-4 end-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
               aria-label={tr("Flip camera")}
             >
               <RotateCw className="h-5 w-5" />
             </button>
-            <div className="absolute top-1/2 -translate-y-1/2 right-3 h-1/2 flex flex-col items-center gap-2 bg-black/40 rounded-full px-2 py-3 backdrop-blur">
+            <div className="absolute top-1/2 -translate-y-1/2 end-3 h-1/2 flex flex-col items-center gap-2 bg-black/40 rounded-full px-2 py-3 backdrop-blur">
               <ZoomIn className="h-4 w-4 text-white" />
               <Slider
                 orientation="vertical"

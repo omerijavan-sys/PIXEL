@@ -1,4 +1,5 @@
 import { openedForNew } from "@/lib/open-on-arrival";
+import { shortEventTime } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { InviteFriends } from "@/components/InviteFriends";
@@ -100,7 +101,7 @@ export default function Events() {
   return (
     <PageLayout title={eventId ? tr("Event") : tr("Events")} subtitle={eventId ? undefined : tr("Find things to do and invite your friends")}
       action={<Button onClick={() => setOpen(true)} className="gap-1"><Plus className="h-4 w-4" /> {tr("Create")}</Button>}>
-      {eventId ? <Link to="/events" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />{tr("All events")}</Link> : <div className="flex gap-2">
+      {eventId ? <Link to="/events" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />{tr("All events")}</Link> : <div className="flex flex-wrap gap-2">
         {(["upcoming", "mine", "past"] as const).map((t) => (
           <Button key={t} size="sm" variant={tab === t ? "default" : "secondary"} onClick={() => setTab(t)}>
             {t === "upcoming" ? tr("Upcoming") : t === "mine" ? tr("Your events") : tr("Past")}
@@ -122,25 +123,25 @@ export default function Events() {
             {e.image_url && <Link to={`/events/${e.id}`} className="-mx-4 -mt-4 mb-3 block aspect-[16/9] bg-white/5"><ProtectedImage src={e.image_url} bucket="posts" alt={e.title} loading="lazy" className="h-full w-full object-cover" /></Link>}
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold uppercase text-fuchsia-300">{format(new Date(e.starts_at), "EEE, d MMM · h:mm a")}</p>
+                <p className="text-xs font-semibold uppercase text-fuchsia-300">{shortEventTime(new Date(e.starts_at))}</p>
                 <h2 className="text-lg font-semibold"><Link to={`/events/${e.id}`} className="hover:underline">{e.title}</Link></h2>
               </div>
               <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs capitalize">{PRIVACY[e.privacy] ?? e.privacy}</span>
             </div>
             {e.location && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{e.location}</p>}
             {e.description && <p className="text-sm">{e.description}</p>}
-            <button type="button" disabled={!going && !interested && !(e.host_id === user?.id && invited)} onClick={() => setGuestsOf(e)} className="flex items-center gap-1 text-left text-xs text-muted-foreground enabled:hover:text-foreground enabled:hover:underline"><Users className="h-3.5 w-3.5" />{tr("{going} going · {interested} interested{host_id}", { going, interested, host_id: e.host_id === user?.id && invited > 0 && tr(" · {invited} invited", { invited }) })}</button>
+            <button type="button" disabled={!going && !interested && !(e.host_id === user?.id && invited)} onClick={() => setGuestsOf(e)} className="flex items-center gap-1 text-start text-xs text-muted-foreground enabled:hover:text-foreground enabled:hover:underline"><Users className="h-3.5 w-3.5" />{tr("{going} going · {interested} interested{host_id}", { going, interested, host_id: e.host_id === user?.id && invited > 0 && tr(" · {invited} invited", { invited }) })}</button>
             {(mine === "going" || mine === "interested") && new Date(e.starts_at).getTime() > now && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Bell className="h-3.5 w-3.5" />{tr("We'll remind you a day and an hour before.")}</p>}
             {mine === "invited" && <p className="text-sm font-medium text-fuchsia-300">{tr("You're invited. Are you going?")}</p>}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant={mine === "going" ? "default" : "secondary"} onClick={() => void respond(e, "going")}>{mine === "going" ? tr("✓ Going") : tr("Going")}</Button>
               <Button size="sm" variant={mine === "interested" ? "default" : "secondary"} onClick={() => void respond(e, "interested")}>{mine === "interested" ? tr("★ Interested") : tr("Interested")}</Button>
               {mine === "invited" && <Button size="sm" variant="secondary" onClick={() => void respond(e, "declined")}>{tr("Can't go")}</Button>}
-              {e.host_id === user?.id && <Button size="sm" variant="secondary" onClick={() => setInviting(e)}><UserPlus className="mr-1 h-4 w-4" />{tr("Invite friends")}</Button>}
+              {e.host_id === user?.id && <Button size="sm" variant="secondary" onClick={() => setInviting(e)}><UserPlus className="me-1 h-4 w-4" />{tr("Invite friends")}</Button>}
               <Button size="sm" variant="ghost" onClick={async () => {
                 const url = shareUrl(`/events/${e.id}`);
                 try { await navigator.clipboard.writeText(`${e.title} — ${format(new Date(e.starts_at), "PPp")} ${url}`); toast.success(e.privacy === "private" ? tr("Link copied. Only people you invite can open it.") : tr("Event link copied")); } catch { toast.info(url); }
-              }}><Link2 className="mr-1 h-4 w-4" />{tr("Copy link")}</Button>
+              }}><Link2 className="me-1 h-4 w-4" />{tr("Copy link")}</Button>
               {e.host_id === user?.id && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(e.id)}>{tr("Delete")}</Button>}
               <ReportButton type="event" id={e.id} ownerId={e.host_id} />
             </div>

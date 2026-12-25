@@ -11,8 +11,8 @@ android {
         applicationId lite ? "com.pixel.lite" : "com.pixel.social"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode lite ? 6 : 26
-        versionName lite ? "1.4.0" : "2.10.0"
+        versionCode lite ? 7 : 27
+        versionName lite ? "1.5.0" : "2.11.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

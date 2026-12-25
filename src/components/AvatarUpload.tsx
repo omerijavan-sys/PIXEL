@@ -59,7 +59,7 @@ export const AvatarUpload = ({ userId, currentAvatarUrl, username, onUploadCompl
       
       <label
         htmlFor="avatar-upload"
-        className="absolute bottom-0 right-0 bg-primary text-primary-foreground rounded-full p-2 cursor-pointer hover:bg-primary/90 transition-colors"
+        className="absolute bottom-0 end-0 bg-primary text-primary-foreground rounded-full p-2 cursor-pointer hover:bg-primary/90 transition-colors"
       >
         {uploading ? (
           <Loader2 className="h-5 w-5 animate-spin" />

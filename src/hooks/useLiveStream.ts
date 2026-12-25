@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { iceConfiguration, prepareIce } from "@/lib/ice";
 import { tr } from "@/lib/i18n";
+import { LiveRecorder, type LiveRecording } from "@/lib/live-recorder";
 
 type LiveStream = Tables<"live_streams">;
 type Signal = Tables<"live_stream_signals">;
@@ -16,6 +17,7 @@ export function useLiveStream(userId: string) {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState<LiveRecording | null>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const streamIdRef = useRef<string | null>(null);
@@ -28,7 +30,8 @@ export function useLiveStream(userId: string) {
   const pendingIceRef = useRef(new Map<string, RTCIceCandidateInit[]>());
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const handleSignalRef = useRef<(signal: Signal) => Promise<void>>(async () => {});
-  const leaveRef = useRef<() => Promise<void>>(async () => {});
+  const recorderRef = useRef<LiveRecorder | null>(null);
+  const leaveRef = useRef<(keep?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
     if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
@@ -246,13 +249,20 @@ export function useLiveStream(userId: string) {
       if (startError) throw startError;
       setStreamId(stream.id);
       setRole("host");
+      try {
+        recorderRef.current = new LiveRecorder(media, stream.id);
+        recorderRef.current.start();
+      } catch (cause) {
+        recorderRef.current = null; // the Live goes on without a replay
+        console.error("[live-replay] Could not record", cause);
+      }
       heartbeatRef.current = setInterval(() => {
         void supabase.rpc("heartbeat_live_stream", { p_stream_id: stream.id }).then(({ error: heartbeatError }) => {
           if (heartbeatError) {
             setError(heartbeatError.message);
             console.error("[live-stream] Host heartbeat failed", heartbeatError);
             // The database says the stream is over (a moderator ended it): stop filming.
-            if (heartbeatError.code === "P0001") void leaveRef.current().catch(() => undefined);
+            if (heartbeatError.code === "P0001") void leaveRef.current(false).catch(() => undefined);
           }
         });
       }, 20000);
@@ -300,12 +310,17 @@ export function useLiveStream(userId: string) {
     }
   }, [subscribeToSignals, createPeer, sendSignal, clearSession]);
 
-  const leaveBroadcast = useCallback(async () => {
+  /** `keep`: offer the host a replay. Not when our team ended the Live. */
+  const leaveBroadcast = useCallback(async (keep = true) => {
     const activeStreamId = streamIdRef.current;
     const activeRole = roleRef.current;
     if (!activeStreamId || !activeRole) return;
     let endError: Error | null = null;
     if (activeRole === "host") {
+      const recorder = recorderRef.current;
+      recorderRef.current = null;
+      const film = await recorder?.finish().catch((cause: unknown) => { console.error("[live-replay] Could not finish the recording", cause); return null; });
+      if (keep && film) setRecording(film);
       const { error: result } = await supabase.rpc("end_live_stream", { p_stream_id: activeStreamId });
       if (result) endError = result;
     } else {
@@ -340,6 +355,8 @@ export function useLiveStream(userId: string) {
     remoteVideoRef,
     connected,
     error,
+    recording,
+    clearRecording: () => setRecording(null),
     startBroadcast,
     joinBroadcast,
     leaveBroadcast,

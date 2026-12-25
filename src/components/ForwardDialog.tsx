@@ -60,7 +60,7 @@ export function ForwardDialog({ content, userId, onClose }: { content: string | 
   const [names, setNames] = useState<Record<string, string>>({});
   const rows = useMemo(() => [
     ...groups.filter((group) => group.name.toLowerCase().includes(text.trim().toLowerCase())).map((group) => ({ key: `group:${group.id}`, name: group.name, note: tr("Group chat"), avatar: group.avatar_url ?? null, group: true })),
-    ...people.map((person) => ({ key: `person:${person.id}`, name: person.full_name || person.username, note: `@${person.username}`, avatar: person.avatar_url, group: false })),
+    ...people.map((person) => ({ key: `person:${person.id}`, name: person.full_name || person.username, note: `\u200e@${person.username}`, avatar: person.avatar_url, group: false })),
   ], [groups, people, text]);
 
   const close = () => { if (sending.current) return; setPicked([]); setText(""); onClose(); };
@@ -93,13 +93,13 @@ export function ForwardDialog({ content, userId, onClose }: { content: string | 
       <DialogContent className="glass flex max-h-[80vh] flex-col">
         <DialogHeader><DialogTitle>{tr("Forward message")}</DialogTitle><DialogDescription className="line-clamp-2 break-words">{content && messagePreview(content)}</DialogDescription></DialogHeader>
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-          <Input value={text} onChange={(event) => setText(event.target.value)} placeholder={tr("Search people and groups")} aria-label={tr("Search people and groups")} className="pl-9" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <Input value={text} onChange={(event) => setText(event.target.value)} placeholder={tr("Search people and groups")} aria-label={tr("Search people and groups")} className="ps-9" />
         </label>
         <ul className="min-h-[120px] flex-1 space-y-1 overflow-y-auto">
           {rows.map((row) => (
             <li key={row.key}>
-              <button type="button" role="checkbox" aria-checked={picked.includes(row.key)} disabled={busy} onClick={() => toggle(row.key, row.name)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/[0.06]">
+              <button type="button" role="checkbox" aria-checked={picked.includes(row.key)} disabled={busy} onClick={() => toggle(row.key, row.name)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-white/[0.06]">
                 <Avatar className="h-10 w-10"><AvatarImage src={row.avatar ?? undefined} alt="" className="object-cover" /><AvatarFallback>{row.group ? <Users className="h-5 w-5" /> : row.name[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.note}</span></span>
                 <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${picked.includes(row.key) ? "border-primary bg-primary text-white" : "border-white/30"}`}>{picked.includes(row.key) && <Check className="h-3.5 w-3.5" />}</span>

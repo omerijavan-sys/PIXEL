@@ -136,7 +136,7 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
         onWheel={(e) => setZoomKeep(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08))}>
         {img && frame.w > 0 && (
           <>
-            <img src={url} alt="" draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
+            <img src={url} alt="" draggable={false} className="pointer-events-none absolute start-1/2 top-1/2 max-w-none"
               style={{ width: dispW, height: dispH, transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` }} />
             {/* Everything outside the frame is dimmed. */}
             <div className={`pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-2 border-white/90 ${shape === "circle" ? "rounded-full" : "rounded-md"}`}

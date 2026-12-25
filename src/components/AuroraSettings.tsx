@@ -27,7 +27,7 @@ export function AuroraSettings() {
     <section className="mb-6" aria-labelledby="aurora-settings-title">
       <h2 id="aurora-settings-title" className="flex items-center gap-2 px-1 text-base font-semibold"><AuroraOrb size={18} /> {tr("Aurora")}</h2>
       <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-        <button onClick={() => openAuroraVoice()} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/10">
+        <button onClick={() => openAuroraVoice()} className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-accent/10">
           <Mic className="h-4 w-4 text-primary" />
           <span className="flex-1">
             <span className="block text-sm font-medium">{tr("Talk to Aurora")}</span>

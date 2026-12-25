@@ -1,6 +1,7 @@
 // Swahili for the notices the database writes, which are stored in English and shown in the
 // language of whoever reads them. Shared by pixel-push and the app (src/locales/sw-setup.ts).
-// When a migration adds a notice, add it here too.
+// When a migration adds a notice, add it here too; the other languages take the English from here
+// (see SERVER_TEXTS) and keep their words in public/languages.
 
 const MONTHS: Record<string, string> = {
   January: "Januari", February: "Februari", March: "Machi", April: "Aprili", May: "Mei", June: "Juni",
@@ -10,7 +11,7 @@ const REMOVED: Record<string, string> = {
   post: "chapisho lako", reel: "reel yako", story: "stori yako", comment: "maoni yako", "reel comment": "maoni yako",
   message: "ujumbe wako", "group message": "ujumbe wako", listing: "bidhaa yako", job: "tangazo lako la kazi",
   fundraiser: "mchango wako", event: "tukio lako", page: "ukurasa wako", group: "kikundi chako", crew: "kikosi chako",
-  "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live message": "ujumbe wako",
+  "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live replay": "marudio ya matangazo yako", "live message": "ujumbe wako",
 };
 // Why Aurora AI (or the team) removed something, as the moderation check writes it.
 const REASONS: Record<string, string> = {
@@ -103,38 +104,84 @@ const NOTICES: [string, string][] = [
   ["A gift from the PIXEL team. Spend them in the shop.", "Zawadi kutoka kwa timu ya PIXEL. Zitumie dukani."],
 ];
 
-const patterns = NOTICES.map(([english, swahili]) => ({
-  names: [...english.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
-  test: new RegExp(`^${english.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, "(.+?)")}$`, "s"),
-  swahili,
-}));
+type Said = (name: string, value: string) => string;
+/** Finds which notice a text is, and gives it back in another language. */
+function matcher(notices: [english: string, other: string][], inside: Said) {
+  const patterns = notices.map(([english, other]) => ({
+    names: [...english.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
+    test: new RegExp(`^${english.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, "(.+?)")}$`, "s"),
+    other,
+  }));
+  return (text: string): string | null => {
+    for (const { names, test, other } of patterns) {
+      const found = test.exec(text);
+      if (found) return other.replace(/\{(\w+)\}/g, (_, name) => inside(name, found[names.indexOf(name) + 1]));
+    }
+    return null;
+  };
+}
 
-const inside = (name: string, value: string) => {
+/** The Swahili of a notice, or null when it isn't one of the database's own. */
+export const swahiliNotice = matcher(NOTICES, (name, value) => {
   if (name === "thing") return REMOVED[value] ?? value;
   if (name === "role") return ROLES[value] ?? value;
   if (name === "why") return value.split(" and ").map((part) => REASONS[part] ?? part).join(" na ");
   if (name === "month" || name === "date") return value.replace(/[A-Z][a-z]+/, (month) => MONTHS[month] ?? month);
   return value === "Someone" ? "Mtu" : value;
+});
+
+/** Database errors with a number in them. */
+export const NUMBERED: [english: string, swahili: string][] = [
+  ["This call is full. {count} people is the most for a video call.", "Simu hii imejaa. Simu ya video inaweza kuwa na watu {count} tu."],
+  ["This call is full. {count} people is the most for a voice call.", "Simu hii imejaa. Simu ya sauti inaweza kuwa na watu {count} tu."],
+  ["You need {count} more tokens", "Unahitaji tokeni {count} zaidi"],
+  ["For security purposes, you can only request this after {count} seconds.", "Kwa usalama, subiri sekunde {count} kabla ya kuomba tena."],
+];
+export const swahiliNumbered = matcher(NUMBERED, (_, value) => value);
+
+/** What phone notifications add themselves. */
+export const PUSH_WORDS: Record<string, string> = {
+  Someone: "Mtu", "Sent you a message": "Amekutumia ujumbe", Photo: "Picha", "Voice message": "Ujumbe wa sauti", Call: "Simu",
+  "tap to answer": "gusa ili upokee", "tap to join": "gusa ili ujiunge", "mentioned you": "amekutaja",
+  "replied to your story": "amejibu stori yako", "reacted to your story": "ameonyesha hisia kwenye stori yako",
+  From: "Kutoka kwa", "You have a new notification": "Una arifa mpya", "Push notifications are working ✅": "Arifa za simu zinafanya kazi ✅",
 };
 
-/** The Swahili of a notice, or null when it isn't one of the database's own. */
-export function swahiliNotice(text: string): string | null {
-  for (const { names, test, swahili } of patterns) {
-    const found = test.exec(text);
-    if (found) return swahili.replace(/\{(\w+)\}/g, (_, name) => inside(name, found[names.indexOf(name) + 1]));
-  }
-  return null;
+/** English that only the server writes. Every file in public/languages has these as well as the app's own texts. */
+export const SERVER_TEXTS = [
+  ...NOTICES.map(([english]) => english), ...NUMBERED.map(([english]) => english), ...Object.keys(PUSH_WORDS),
+  ...Object.keys(REMOVED).map((thing) => `your ${thing}`), ...Object.keys(REASONS), ...Object.keys(ROLES),
+];
+
+export type Words = Record<string, string>;
+const monthIn = (language: string, english: string) => {
+  const month = Object.keys(MONTHS).indexOf(english);
+  try { return month < 0 ? english : new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC" }).format(Date.UTC(2026, month, 1)); } catch { return english; }
+};
+
+/** The same as swahiliNotice(), for a language whose words come from public/languages. */
+export function noticeMatcher(language: string, words: Words) {
+  const notices = [...NOTICES, ...NUMBERED].filter(([english]) => words[english]).map(([english]): [string, string] => [english, words[english]]);
+  return matcher(notices, (name, value) => {
+    if (name === "thing") return words[`your ${value}`] ?? value;
+    if (name === "role") return words[value] ?? value;
+    if (name === "why") return value.split(" and ").map((part) => words[part] ?? part).join(", ");
+    if (name === "month" || name === "date") return value.replace(/[A-Z][a-z]+/, (month) => monthIn(language, month));
+    return value === "Someone" ? words.Someone ?? value : value;
+  });
 }
 
 // In these, the text is what somebody wrote; for the group ones the title is the group's name.
 const WRITTEN = new Set(["message", "mention", "story_reply", "story_reaction", "like", "comment", "comment_reply", "comment_reaction",
   "reel_like", "reel_comment", "reel_comment_reply", "tag", "event_invite", "group_message", "community_comment", "community_reaction", "event_reminder"]);
 
+type Notice = { type: string; title: string; body: string | null };
 /** Translates what PIXEL wrote in a notification and leaves people's own words alone. */
-export function noticeInSwahili<T extends { type: string; title: string; body: string | null }>(notice: T): T {
+export function noticeWith<T extends Notice>(notice: T, say: (text: string) => string | null): T {
   return {
     ...notice,
-    title: notice.type === "group_message" || notice.type === "group_call" ? notice.title : swahiliNotice(notice.title) ?? notice.title,
-    body: notice.body && !WRITTEN.has(notice.type) ? swahiliNotice(notice.body) ?? notice.body : notice.body,
+    title: notice.type === "group_message" || notice.type === "group_call" ? notice.title : say(notice.title) ?? notice.title,
+    body: notice.body && !WRITTEN.has(notice.type) ? say(notice.body) ?? notice.body : notice.body,
   };
 }
+export const noticeInSwahili = <T extends Notice>(notice: T): T => noticeWith(notice, swahiliNotice);

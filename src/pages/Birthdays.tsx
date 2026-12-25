@@ -7,8 +7,9 @@ import { PostCard } from "@/components/PostCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/DateInput";
 import { useAuth } from "@/contexts/AuthContext";
+import { todayIso } from "@/lib/dates";
 import { db, errMessage } from "@/lib/db";
 import { normalizePosts, queryPosts, type FeedPost } from "@/lib/posts";
 import { tr } from "@/lib/i18n";
@@ -65,7 +66,7 @@ export default function Birthdays() {
       {memories.map((p) => <PostCard key={p.id} post={p} />)}
       <h2 className="font-semibold">{tr("Your birthday")}</h2>
       <Card className="space-y-3 p-4">
-        <label className="block text-sm">{tr("Birthday")}<Input type="date" value={mine.birthday} onChange={(e) => setMine({ ...mine, birthday: e.target.value })} /></label>
+        <DateInput id="my-birthday" label={tr("Birthday")} min="1905-01-01" max={todayIso()} value={mine.birthday ?? ""} onChange={(birthday) => setMine((current) => ({ ...current, birthday }))} />
         <label className="block text-sm">{tr("Who is told about your birthday")}
           <select className="mt-1 w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={mine.visibility} onChange={(e) => setMine({ ...mine, visibility: e.target.value })}>
             <option value="friends" className="text-black">{tr("Friends")}</option><option value="public" className="text-black">{tr("Everyone")}</option><option value="hidden" className="text-black">{tr("Only me")}</option>

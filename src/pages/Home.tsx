@@ -2,6 +2,7 @@ import { IS_LITE } from "@/lib/lite";
 import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 import { AuraCard } from "@/components/AuraCard";
 import { PlanReminder } from "@/components/PlanReminder";
+import { PushNudge } from "@/components/PushNudge";
 import { useState, useEffect, useCallback, useRef, memo, ComponentProps } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -271,6 +272,7 @@ const Home = () => {
             <StoriesExperience />
             <AnnouncementBanner />
             <PlanReminder />
+            {user && <PushNudge />}
             <AuraCard />
             {user && (
               <div role="tablist" aria-label={tr("Whose posts to show")} className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 lg:mt-6">

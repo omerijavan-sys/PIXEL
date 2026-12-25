@@ -12,6 +12,14 @@ const REMOVED: Record<string, string> = {
   fundraiser: "mchango wako", event: "tukio lako", page: "ukurasa wako", group: "kikundi chako", crew: "kikosi chako",
   "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live message": "ujumbe wako",
 };
+// Why Aurora AI (or the team) removed something, as the moderation check writes it.
+const REASONS: Record<string, string> = {
+  "content that may sexualise a child": "maudhui yanayoweza kumdhalilisha mtoto kingono",
+  "instructions for self-harm": "maelekezo ya kujidhuru", "help with weapons or violent crime": "msaada wa silaha au uhalifu wa vurugu",
+  "graphic violence or gore": "vurugu au damu kali", "threatening hate speech": "matamshi ya chuki yenye vitisho",
+  "threats against someone": "vitisho dhidi ya mtu", "sexual content or nudity": "maudhui ya ngono au uchi", "hate speech": "matamshi ya chuki",
+  "threats of violence": "vitisho vya vurugu", "harassment or bullying": "unyanyasaji au uonevu", "it breaks the community rules": "inavunja kanuni za jumuiya",
+};
 const ROLES: Record<string, string> = { owner: "mmiliki", admin: "msimamizi mkuu", moderator: "msimamizi" };
 
 /** English as the database writes it, and the Swahili. {thing}, {month}, {date} and {role} are translated as well. */
@@ -53,6 +61,12 @@ const NOTICES: [string, string][] = [
   ["Open it to join or decline", "Ifungue ili ujiunge au ukatae"],
   ["They think you deserve some extra glow.", "Anaona unastahili kung'aa zaidi."],
   ["We removed your {thing}", "Tumeondoa {thing}"],
+  ["Aurora AI removed your {thing}", "Aurora AI imeondoa {thing}"],
+  ["Why: {why}. If this is a mistake, open Settings, then Privacy & security, then Removed content, to ask for a review.", "Sababu: {why}. Ikiwa ni kosa, fungua Mipangilio, kisha Faragha na usalama, kisha Maudhui yaliyoondolewa, ili uombe ukaguzi."],
+  ["Your {thing} is back", "Tumerudisha {thing}"],
+  ["We checked it again and it's fine.", "Tumeikagua tena na iko sawa."],
+  ["Your review is done", "Ukaguzi wako umekamilika"],
+  ["We checked again and the removal stands.", "Tumekagua tena na uamuzi wa kuiondoa unabaki."],
   ["It broke the Community Rules. Repeated breaches can lead to suspension.", "Imevunja Kanuni za Jumuiya. Kurudia kunaweza kusababisha akaunti kusimamishwa."],
   ["New sign-in to your account", "Mtu ameingia upya kwenye akaunti yako"],
   ["{device}. Not you? Sign that device out in Privacy & Security and change your password.", "{device}. Si wewe? Ondoa kifaa hicho kwenye Faragha na Usalama na ubadilishe nenosiri lako."],
@@ -94,6 +108,7 @@ const patterns = NOTICES.map(([english, swahili]) => ({
 const inside = (name: string, value: string) => {
   if (name === "thing") return REMOVED[value] ?? value;
   if (name === "role") return ROLES[value] ?? value;
+  if (name === "why") return value.split(" and ").map((part) => REASONS[part] ?? part).join(" na ");
   if (name === "month" || name === "date") return value.replace(/[A-Z][a-z]+/, (month) => MONTHS[month] ?? month);
   return value === "Someone" ? "Mtu" : value;
 };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildPush, parseRequest, safeEqual, type NotificationRow } from "./payload.ts";
+import { androidChannel, buildPush, parseRequest, safeEqual, type NotificationRow } from "./payload.ts";
 
 const id = "4f1c2a3b-1d2e-4f50-8a9b-0c1d2e3f4a5b";
 const row = (patch: Partial<NotificationRow>): NotificationRow => ({
@@ -40,6 +40,13 @@ describe("pixel-push message text", () => {
   test("calls ring once and don't arrive late", () => {
     expect(buildPush(row({ type: "call", title: "@amina called you", body: "Voice call" }), "Amina"))
       .toEqual({ title: "Amina", body: "Voice call: tap to answer", url: "/messages?with=u2", tag: "call-u2", ttl: 40 });
+  });
+
+  test("calls and the rest use the channels the app makes", async () => {
+    const app = await Bun.file(new URL("../../../src/lib/push.ts", import.meta.url)).text();
+    const channels = ["call", "group_call", "message"].map((type) => androidChannel(buildPush(row({ type }), "Amina")));
+    expect(channels).toEqual(["pixel-calls", "pixel-calls", "pixel-activity"]);
+    for (const channel of channels) expect(app).toContain(`id: "${channel}"`);
   });
 
   test("messages show the sender and text, and open the chat", () => {

@@ -14,6 +14,8 @@
 - [x] Post reactions (Like, Love, Haha, Wow, Sad, Angry), comment replies, per-post audience, and direct-message reactions — needs the `20261216090000_pixel_reactions_replies_audience` migration applied to the live database
 - [x] Push notifications for messages, mentions and story replies/reactions on web (Settings switch, `pixel-push` function, service worker)
 - [x] Apply `20261217130000_pixel_push_notifications` to the live `pixel` schema and deploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
+- [x] Notifications switch on by themselves once allowed, and again after signing in; Home suggests them to people never asked; calls have their own Android channel (2.8.1)
+- [ ] Put that live: redeploy `pixel-push`, merge to `main`, new APKs in Prime Store
 - [ ] Confirm a real push end to end: merge to `main` so the site redeploys, then turn on Settings → Push notifications and send a test
 - [x] Android push goes through Primegram X's Firebase project (v2.5.0); confirm once on a real phone
 - [x] Notifications (and pushes) for reactions and comments on posts and reels, including replies (`20261217150000_pixel_like_comment_notifications`)
@@ -58,7 +60,6 @@
 - [x] Went live: `20270103090000_pixel_group_calls`, `pixel-push`, PIXEL 2.7.0 and PIXEL Lite 1.2.0 (2026-12-25)
 - [ ] Test a group call between three phones on mobile data
 - [x] Swahili: the whole app, dates, database notices and phone notifications, chosen per device
-- [ ] Put Swahili live: `20270104090000_pixel_push_language` first, then `pixel-push`, then the site, PIXEL and PIXEL Lite
 - [ ] Have a fluent Swahili speaker read it through; translate the legal pages properly
 - [x] Everyday extras: Friends and Following feeds, text backgrounds, who can comment, drafts, editing and pinning comments, chat search, forwarding, muting and archiving, photos/comments/reactions on group and Page posts, Marketplace filters and saved items, event covers, guest lists and reminders, wider search, themes and text size
-- [ ] Put the everyday extras live together with Swahili: `20270105090000_pixel_everyday_extras` after `20270104090000`, then `pixel-push`, then the site, PIXEL and PIXEL Lite
+- [x] Went live: `20270104090000_pixel_push_language`, `20270105090000_pixel_everyday_extras`, `pixel-push`, PIXEL 2.8.0 and PIXEL Lite 1.3.0, with Swahili (2026-12-25)

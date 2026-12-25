@@ -37,3 +37,4 @@
 - Upload photos through `withPhotos()`, which removes them again when saving fails.
 - Themes change only `--brand-*`, `--primary` and the other variables under `data-theme` in `index.css`; use those, not fixed pink or orange. The theme, text size, calm mode and post drafts stay on the device.
 - Event reminders are sent by `send_event_reminders()` from pg_cron; each guest gets each reminder once (`event_reminders`).
+- `keepPushOn()` registers a device whenever notifications are already allowed; it never asks. Only `turnOffPush()` (the Settings switch) keeps them off; signing out uses `disablePush()`, so signing in brings them back. Android channel ids live in `src/lib/push.ts` and `androidChannel()` and must match.

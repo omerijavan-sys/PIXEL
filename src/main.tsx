@@ -5,6 +5,16 @@ import { installNativeMediaPicker } from "./lib/pick-media";
 import { DirectionProvider } from "@radix-ui/react-direction";
 import { loadLanguage } from "@/lib/i18n";
 import { applyAppearance } from "@/lib/appearance";
+import { IS_LITE } from "@/lib/lite";
+
+// GitHub Pages answers every unknown address with full PIXEL, links into /lite/ included. Those go to Lite's own
+// front page, which puts the address back.
+const base = import.meta.env.BASE_URL;
+const { pathname, search, hash } = window.location;
+const toLite = !IS_LITE && pathname.startsWith(`${base}lite/`) && pathname.length > base.length + 5;
+if (toLite) window.location.replace(`${base}lite/?open=${encodeURIComponent(pathname.slice(base.length + 5) + search + hash)}`);
+const open = IS_LITE ? new URLSearchParams(search).get("open") : null;
+if (open && /^[\w-]/.test(open)) window.history.replaceState(null, "", base + open);
 
 applyAppearance();
 installNativeMediaPicker();
@@ -106,4 +116,4 @@ async function boot() {
   }
 }
 
-boot();
+if (!toLite) boot();

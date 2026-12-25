@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { byArtist, interleave, toSong, SHELVES } from "./shelves";
+import { byArtist, interleave, pickArtist, toSong, SHELVES } from "./shelves";
 
 const t = (id: number, title: string, artist: string, extra: Record<string, unknown> = {}) =>
   ({ type: "track", id, title, title_short: title, readable: true, duration: 200, artist: { name: artist }, album: { cover_medium: "c.jpg" }, ...extra });
@@ -14,6 +14,12 @@ describe("pixel-music shelves", () => {
   test("byArtist drops songs that only feature the artist", () => {
     const items = [t(1, "Time Flies", "Burna Boy"), t(2, "Melanin", "Sauti Sol"), t(3, "Suzanna", "sauti sol")];
     expect(byArtist(items, "Sauti Sol", 3).map((s) => s.title)).toEqual(["Melanin", "Suzanna"]);
+  });
+
+  test("pickArtist takes the artist whose name matches, ignoring case and spacing", () => {
+    const found = [{ type: "artist", id: 9, name: "Nviiri" }, { type: "artist", id: 7, name: "Nviiri The Storyteller" }];
+    expect(pickArtist(found, "Nviiri the Storyteller")).toBe(7);
+    expect(pickArtist(found, "Someone Else")).toBeNull();
   });
 
   test("interleave takes one song per artist in turn and drops repeats", () => {

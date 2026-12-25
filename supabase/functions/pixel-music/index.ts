@@ -1,4 +1,4 @@
-import { SHELVES, type Song, byArtist, interleave, toSong } from "./shelves.ts";
+import { SHELVES, type Song, byArtist, interleave, pickArtist, toSong } from "./shelves.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -30,8 +30,15 @@ async function deezer(path: string): Promise<any[]> {
   }
 }
 
-const artistSongs = (name: string, take = 3) =>
-  deezer(`/search?q=${encodeURIComponent(`artist:"${name}"`)}&order=RANKING&limit=12`).then((items) => byArtist(items, name, take)).catch(() => [] as Song[]);
+async function artistSongs(name: string, take = 3): Promise<Song[]> {
+  try {
+    const id = pickArtist(await deezer(`/search/artist?q=${encodeURIComponent(name)}&limit=5`), name);
+    if (!id) return [];
+    return byArtist(await deezer(`/artist/${id}/top?limit=8`), name, take);
+  } catch {
+    return [];
+  }
+}
 
 async function shelf(id: string): Promise<Song[]> {
   const s = SHELVES.find((x) => x.id === id);
@@ -40,7 +47,7 @@ async function shelf(id: string): Promise<Song[]> {
   const lists: Song[][] = [];
   // Deezer allows about 50 requests in 5 seconds, so ask a few artists at a time.
   const artists = s.artists ?? [];
-  for (let i = 0; i < artists.length; i += 6) lists.push(...await Promise.all(artists.slice(i, i + 6).map((a) => artistSongs(a))));
+  for (let i = 0; i < artists.length; i += 5) lists.push(...await Promise.all(artists.slice(i, i + 5).map((a) => artistSongs(a))));
   if (s.query) lists.push((await deezer(`/search?q=${encodeURIComponent(s.query)}&order=RANKING&limit=30`).catch(() => [])).map(toSong).filter((x): x is Song => !!x));
   return interleave(lists);
 }

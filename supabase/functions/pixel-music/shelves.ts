@@ -31,6 +31,14 @@ export function toSong(t: any): Song | null {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g, "");
 
+/** The artist from Deezer's artist search whose name matches; Deezer's "artist:" track filter no longer works. */
+// deno-lint-ignore no-explicit-any
+export function pickArtist(items: any[], artist: string): number | null {
+  const want = norm(artist);
+  const hit = items.find((a) => a?.type === "artist" && norm(String(a.name ?? "")) === want);
+  return hit?.id ? Number(hit.id) : null;
+}
+
 /** Keeps only songs by that artist (Deezer's artist search also returns songs that merely feature them). */
 // deno-lint-ignore no-explicit-any
 export function byArtist(items: any[], artist: string, take: number): Song[] {

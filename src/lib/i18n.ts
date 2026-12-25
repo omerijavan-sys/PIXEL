@@ -1,7 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { createElement, Fragment, type ReactNode } from "react";
 import { closestLanguage, LANGUAGES } from "@/lib/languages";
-import { IS_LITE } from "@/lib/lite";
 
 /**
  * PIXEL's languages. The English text in the code is also the key: tr("Save") shows the Swahili
@@ -46,7 +45,7 @@ export function setWords(next: Record<string, string> | null, server: typeof fro
 }
 
 // The apps leave these files out to stay small, so they read the website's.
-const files = Capacitor.isNativePlatform() || IS_LITE ? "https://omerijavan-sys.github.io/PIXEL/languages/" : `${import.meta.env?.BASE_URL ?? "/"}languages/`;
+const files = Capacitor.isNativePlatform() || import.meta.env?.VITE_LITE === "true" ? "https://omerijavan-sys.github.io/PIXEL/languages/" : `${import.meta.env?.BASE_URL ?? "/"}languages/`;
 
 async function download(code: Language): Promise<Words> {
   const stop = new AbortController();

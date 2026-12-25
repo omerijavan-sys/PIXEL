@@ -28,6 +28,11 @@ describe("other languages", () => {
     expect(wrong).toEqual([]);
   });
 
+  test("the words load before everything else, so they lean on nothing that needs them", () => {
+    // lite.ts uses tr(): importing it from i18n.ts stopped Lite from starting.
+    expect([...readFileSync(`${import.meta.dir}/../lib/i18n.ts`, "utf8").matchAll(/^import .* from "@\/(.*)"/gm)].map((match) => match[1])).toEqual(["lib/languages"]);
+  });
+
   test("dates work in all of them", () => {
     const now = new Date(2026, 11, 25, 15);
     for (const code of files) {

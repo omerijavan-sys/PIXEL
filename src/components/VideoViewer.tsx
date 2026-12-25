@@ -39,7 +39,7 @@ const Slide = ({ post, active, near, muted, onMute }: { post: FeedPost; active: 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-white">
         <Link to={`/profile/${post.profiles.id}`} className="pointer-events-auto flex w-fit items-center gap-2 font-semibold">
           <Avatar className="h-8 w-8"><AvatarImage src={post.profiles.avatar_url || undefined} alt="" /><AvatarFallback>{post.profiles.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
-          @{post.profiles.username}
+          &lrm;@{post.profiles.username}
         </Link>
         {post.caption && <p className="mt-2 line-clamp-3 max-w-xl whitespace-pre-wrap text-sm text-white/90">{post.caption}</p>}
         <Link to={`/post/${post.id}`} className="pointer-events-auto mt-2 inline-block text-xs text-white/70 underline">{tr("Open post")}</Link>

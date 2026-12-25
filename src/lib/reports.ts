@@ -18,7 +18,7 @@ export const REPORT_TYPES = {
   profile: "profile", post: "post", reel: "reel", story: "story", comment: "comment", reel_comment: "comment", community_comment: "comment",
   message: "message", group_message: "message", listing: "listing", job: "job", fundraiser: "fundraiser",
   event: "event", page: "page", group: "group", crew: "crew", group_post: "post", page_post: "post",
-  live_stream: "live stream", live_replay: "live replay", live_message: "message", series: "series",
+  live_stream: "live stream", live_replay: "live replay", live_message: "message", series: "series", song: "song",
 } as const;
 export type ReportType = keyof typeof REPORT_TYPES;
 

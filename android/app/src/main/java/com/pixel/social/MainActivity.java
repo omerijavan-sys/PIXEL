@@ -7,6 +7,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppPermissionsPlugin.class);
+        // Plays Audius and PIXEL songs in a media service, so they go on with the app closed.
+        registerPlugin(PixelAudioPlugin.class);
         // "Hey Aurora" is only in full PIXEL; Lite is built without it.
         try {
             @SuppressWarnings("unchecked")

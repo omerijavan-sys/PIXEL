@@ -2141,4 +2141,9 @@ export const sw: Record<string, string> = {
   "{tokens} Aura Tokens": "Tokeni {tokens} za Aura",
   "Verified by the PIXEL team": "Imethibitishwa na timu ya PIXEL",
   "Free. The PIXEL team checks that you are who you say, and the badge stays.": "Bure. Timu ya PIXEL inakagua kuwa wewe ni yule unayesema, na beji inabaki.",
+  "Paused": "Imesimamishwa",
+  "Videos": "Video",
+  "Video by {username}": "Video ya {username}",
+  "You've seen the newest videos": "Umeona video za karibuni",
+  "Watch full screen": "Tazama kwenye skrini nzima",
 };

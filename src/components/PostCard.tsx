@@ -1,3 +1,4 @@
+import { VideoViewer } from "@/components/VideoViewer";
 import { deleteMyContent } from "@/lib/delete-content";
 import { BLANK_POSTER } from "@/lib/video-poster";
 import { IS_LITE, useAutoLoad } from "@/lib/lite";
@@ -91,6 +92,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const longPressed = useRef(false);
   const [loading, setLoading] = useState(false);
   const [muted, setMuted] = useGlobalMute();
+  const [viewing, setViewing] = useState(false);
   const [videoLoading, setVideoLoading] = useState(true);
   const [imageLoading, setImageLoading] = useState(true);
   const [imageFailed, setImageFailed] = useState(false);
@@ -550,6 +552,8 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             onWaiting={() => setVideoLoading(true)}
             onPlaying={() => setVideoLoading(false)}
             onError={() => { setVideoFailed(true); setVideoLoading(false); }}
+            onClick={() => { videoRef.current?.pause(); setViewing(true); }}
+            aria-label={tr("Watch full screen")}
           />
           {outroOverlay}
           <Button
@@ -588,6 +592,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       )}
       </div>}
+      {viewing && <VideoViewer start={post} onClose={() => setViewing(false)} />}
 
       <div className="space-y-2 p-3 sm:p-4">
         <div className="grid grid-cols-4 gap-0.5 sm:gap-1">

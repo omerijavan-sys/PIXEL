@@ -31,6 +31,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 const AUDIENCE_ICONS = { public: Globe, friends: Users, only_me: Lock } as const;
 import { Input } from "@/components/ui/input";
 import { tr, trRich } from "@/lib/i18n";
+import { ShareToPicker } from "@/components/ShareToPicker";
+import { crosspost, crosspostSummary, rememberPicks, targetKey, type ShareTarget } from "@/lib/accounts-center";
 
 /** A Date as the value of a datetime-local input, in the device's time zone. */
 const toLocalInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
@@ -59,6 +61,7 @@ const Create = () => {
   const current = media.find((item) => item.id === currentId) ?? media[0];
   const mediaType = current?.kind ?? "image";
   const [audience, setAudience] = useState<PostAudience>("public");
+  const [shareTo, setShareTo] = useState<ShareTarget[]>([]);
   const [commentsFrom, setCommentsFrom] = useState<CommentsFrom>("everyone");
   const [backdropKey, setBackdropKey] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -182,6 +185,10 @@ const Create = () => {
     if (!error && data && data.safe === false) throw new Error(data.reason || tr("This post looks like it breaks our community guidelines."));
   };
 
+  // Only plain public posts go to the other apps.
+  const shareBlock = audience !== "public" ? tr("Only public posts can be shared to other apps")
+    : pollOn ? tr("Polls stay on PIXEL") : scheduleOn && canSchedule ? tr("Scheduled posts aren't shared to other apps") : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -257,6 +264,13 @@ const Create = () => {
           console.error("[create] Could not tag people", tagError);
           toast.error(tr("Your post is up, but tagging didn't work. You can tag people from the post's menu."));
         }
+      }
+      if (!shareBlock) rememberPicks(shareTo.map(targetKey));
+      if (!scheduledFor && !shareBlock && shareTo.length) {
+        // Accounts Center: the server copies this post to the ticked apps as each account's own post.
+        const sum = crosspostSummary(await crosspost(postId, shareTo));
+        if (sum.ok) toast.success(sum.ok);
+        if (sum.failed) toast.error(sum.failed);
       }
       if (scheduledFor) {
         toast.success(tr("Post scheduled for {format}", { format: format(scheduledFor, "PPp") }));
@@ -419,6 +433,7 @@ const Create = () => {
                     </SelectContent>
                   </Select>
                 </div>
+                <ShareToPicker disabledReason={shareBlock} onChange={setShareTo} />
                 <div className="space-y-2">
                   <p className="text-sm font-medium text-muted-foreground">{tr("Who can comment?")}</p>
                   <Select value={commentsFrom} onValueChange={(value) => setCommentsFrom(value as CommentsFrom)}>

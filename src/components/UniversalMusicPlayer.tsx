@@ -1,70 +1,176 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ChevronRight, Heart, ListPlus, Music, Pause, Play, Plus, RotateCcw, SkipForward, X } from "lucide-react";
+import { toast } from "sonner";
 import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
-import { X, Music, Play, Pause, SkipForward } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { addToPlaylist, createPlaylist, isSaved, myPlaylists, savedSongsPlaylist, unsave, type Playlist } from "@/lib/playlists";
+import { tr } from "@/lib/i18n";
 
+const MINI_KEY = "pixel_player_mini";
+const formatTime = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
+
+/** A round play button that opens Music Hub, on the home screen while nothing is playing. */
+const FloatingMusicButton = () => {
+  const navigate = useNavigate();
+  return (
+    <button
+      onClick={() => navigate("/music")}
+      aria-label={tr("Open Music Hub")}
+      className="fixed right-4 bottom-[13.5rem] z-40 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 via-primary to-cyan-400 shadow-elevated ring-2 ring-white/20 transition-transform hover:scale-110 active:scale-95"
+    >
+      <Music className="h-5 w-5 text-white drop-shadow" />
+    </button>
+  );
+};
+
+/**
+ * The playing bar above the bottom tabs: replay, play or pause, next, save (heart), add to a playlist, and a
+ * button that tucks it into a small bubble on the right edge so it stays out of the way.
+ */
 export const UniversalMusicPlayer = () => {
-  const { currentTrack, isPlayerVisible, isPlaying, togglePlayPause, setCurrentTrack, progress, duration, playNext, queue, seekTo } = useMusicPlayer();
+  const { currentTrack, isPlaying, togglePlayPause, setCurrentTrack, progress, duration, playNext, queue, seekTo, replay } = useMusicPlayer();
+  const { user } = useAuth();
+  const location = useLocation();
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem(MINI_KEY) === "1"; } catch { return false; } });
+  const [saved, setSaved] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [lists, setLists] = useState<Playlist[]>([]);
+  const [newName, setNewName] = useState("");
 
-  if (!isPlayerVisible || !currentTrack) return null;
+  useEffect(() => { try { localStorage.setItem(MINI_KEY, mini ? "1" : "0"); } catch { /* private mode */ } }, [mini]);
+  useEffect(() => {
+    let live = true;
+    setSaved(false);
+    if (user && currentTrack) void isSaved(user.id, currentTrack.id).then((v) => { if (live) setSaved(v); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [user, currentTrack]);
+
+  if (!currentTrack) return location.pathname === "/home" ? <FloatingMusicButton /> : null;
 
   const pct = duration > 0 ? (progress / duration) * 100 : 0;
-  const currentIdx = queue.findIndex(t => t.id === currentTrack.id);
-  const hasNext = currentIdx >= 0 && currentIdx < queue.length - 1;
+  const idx = queue.findIndex((t) => t.id === currentTrack.id);
+  const hasNext = idx >= 0 && idx < queue.length - 1;
+  const needUser = () => { if (!user) toast.info(tr("Sign in to save songs and make playlists")); return !user; };
 
-  const formatTime = (s: number) => {
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${sec.toString().padStart(2, "0")}`;
+  const toggleSave = async () => {
+    if (needUser() || !user) return;
+    if (saved) {
+      if (await unsave(user.id, currentTrack.id)) { setSaved(false); toast.success(tr("Removed from Saved songs")); }
+      return;
+    }
+    const list = await savedSongsPlaylist(user.id);
+    const res = list ? await addToPlaylist(list.id, currentTrack) : "failed";
+    if (res === "failed") toast.error(tr("Couldn't save this song. Try again."));
+    else { setSaved(true); toast.success(tr("Saved to your Saved songs playlist")); }
+  };
+  const openPicker = async () => {
+    if (needUser() || !user) return;
+    setLists(await myPlaylists(user.id));
+    setPicking(true);
+  };
+  const addTo = async (list: Playlist) => {
+    const res = await addToPlaylist(list.id, currentTrack);
+    if (res === "failed") toast.error(tr("Failed to add"));
+    else toast.success(res === "already" ? tr("Already in playlist") : tr("Added to {name}", { name: list.name }));
+    setPicking(false);
+  };
+  const createAndAdd = async () => {
+    if (!user || !newName.trim()) return;
+    const list = await createPlaylist(user.id, newName);
+    setNewName("");
+    if (list) await addTo(list); else toast.error(tr("Failed to create playlist"));
   };
 
+  const art = currentTrack.albumArt
+    ? <img src={currentTrack.albumArt} alt="" className="h-full w-full object-cover" />
+    : <div className="flex h-full w-full items-center justify-center bg-primary/20"><Music className="h-5 w-5 text-primary" /></div>;
+
+  const picker = (
+    <Dialog open={picking} onOpenChange={setPicking}>
+      <DialogContent className="sm:max-w-xs">
+        <DialogHeader><DialogTitle>{tr("Add to Playlist")}</DialogTitle></DialogHeader>
+        <div className="max-h-64 space-y-2 overflow-y-auto">
+          {lists.map((pl) => (
+            <button key={pl.id} onClick={() => void addTo(pl)} className="w-full rounded-lg border border-border p-3 text-left text-sm font-medium hover:bg-accent/10">
+              {pl.name}
+            </button>
+          ))}
+          {lists.length === 0 && <p className="py-2 text-center text-sm text-muted-foreground">{tr("No playlists yet. Create one!")}</p>}
+        </div>
+        <div className="flex gap-2">
+          <Input placeholder={tr("New playlist name...")} value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void createAndAdd()} />
+          <Button size="icon" onClick={() => void createAndAdd()} disabled={!newName.trim()} aria-label={tr("Create playlist")}><Plus className="h-4 w-4" /></Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (mini) {
+    return (
+      <>
+        <div className="fixed right-0 bottom-[38%] z-50 flex items-center gap-1 rounded-l-full border border-r-0 border-white/15 bg-card/90 py-1 pl-1 pr-1.5 shadow-elevated backdrop-blur-xl">
+          <button onClick={() => setMini(false)} aria-label={tr("Show the music player")} className="relative h-11 w-11 overflow-hidden rounded-full ring-2 ring-primary/60">
+            <span className={`block h-full w-full ${isPlaying ? "animate-[spin_8s_linear_infinite]" : ""}`}>{art}</span>
+            <svg viewBox="0 0 36 36" className="pointer-events-none absolute inset-0 -rotate-90" aria-hidden="true">
+              <circle cx="18" cy="18" r="16.5" fill="none" stroke="hsl(var(--primary))" strokeWidth="2.5" strokeDasharray={`${(pct / 100) * 103.7} 103.7`} />
+            </svg>
+          </button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={togglePlayPause} aria-label={isPlaying ? tr("Pause") : tr("Play")}>
+            {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </Button>
+        </div>
+        {picker}
+      </>
+    );
+  }
+
+  const icon = "h-9 w-9";
   return (
-    <div className="fixed bottom-16 left-0 right-0 z-50 bg-card/95 backdrop-blur-xl border-t border-border shadow-elevated">
+    <div className="fixed bottom-16 left-0 right-0 z-50 border-t border-border bg-card/95 shadow-elevated backdrop-blur-xl">
       <div
-        className="h-1 bg-muted cursor-pointer relative"
+        className="relative h-1 cursor-pointer bg-muted"
         onClick={(e) => {
           if (duration <= 0) return;
           const rect = e.currentTarget.getBoundingClientRect();
-          const x = e.clientX - rect.left;
-          const pctClick = x / rect.width;
-          seekTo(pctClick * duration);
+          seekTo(((e.clientX - rect.left) / rect.width) * duration);
         }}
       >
         <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
       </div>
-      <div className="flex items-center gap-3 px-3 py-2 max-w-2xl mx-auto">
-        {currentTrack.albumArt ? (
-          <img
-            src={currentTrack.albumArt}
-            alt={currentTrack.title}
-            className="w-10 h-10 rounded object-cover flex-shrink-0"
-          />
-        ) : (
-          <div className="w-10 h-10 rounded bg-primary/20 flex items-center justify-center flex-shrink-0">
-            <Music className="h-5 w-5 text-primary" />
+      <div className="mx-auto max-w-2xl px-3 pb-1.5 pt-2">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded">{art}</div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{currentTrack.title}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {currentTrack.artist}
+              {duration > 0 && ` • ${formatTime(progress)} / ${formatTime(duration)}`}
+            </p>
           </div>
-        )}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">{currentTrack.title}</p>
-          <p className="text-xs text-muted-foreground truncate">
-            {currentTrack.artist}
-            {duration > 0 && ` • ${formatTime(progress)} / ${formatTime(duration)}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-1 flex-shrink-0">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={togglePlayPause}>
-            {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMini(true)} aria-label={tr("Tuck the player to the side")}>
+            <ChevronRight className="h-4 w-4" />
           </Button>
-          {hasNext && (
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={playNext}>
-              <SkipForward className="h-4 w-4" />
-            </Button>
-          )}
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentTrack(null)}>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentTrack(null)} aria-label={tr("Close the player")}>
             <X className="h-4 w-4" />
           </Button>
         </div>
+        <div className="mt-1 flex items-center justify-center gap-2">
+          <Button variant="ghost" size="icon" className={icon} onClick={replay} aria-label={tr("Replay")}><RotateCcw className="h-4 w-4" /></Button>
+          <Button size="icon" className="h-10 w-10 rounded-full" onClick={togglePlayPause} aria-label={isPlaying ? tr("Pause") : tr("Play")}>
+            {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+          </Button>
+          <Button variant="ghost" size="icon" className={icon} onClick={playNext} disabled={!hasNext} aria-label={tr("Next song")}><SkipForward className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className={icon} onClick={() => void toggleSave()} aria-label={saved ? tr("Remove from Saved songs") : tr("Save song")} aria-pressed={saved}>
+            <Heart className={`h-4 w-4 ${saved ? "fill-primary text-primary" : ""}`} />
+          </Button>
+          <Button variant="ghost" size="icon" className={icon} onClick={() => void openPicker()} aria-label={tr("Add to Playlist")}><ListPlus className="h-4 w-4" /></Button>
+        </div>
       </div>
+      {picker}
     </div>
   );
 };

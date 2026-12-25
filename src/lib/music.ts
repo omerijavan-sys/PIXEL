@@ -92,3 +92,8 @@ export async function loadHubSongs(body: { shelf?: string; q?: string }): Promis
   const json = (await res.json()) as { songs?: HubSong[] };
   return json.songs ?? [];
 }
+
+/** A Music Hub song as a player track. Full songs are found on YouTube when played. */
+export const hubTrack = (m: HubSong): import("@/contexts/MusicPlayerContext").Track => ({
+  id: m.id, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "deezer", previewUrl: "",
+});

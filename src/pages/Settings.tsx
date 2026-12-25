@@ -20,6 +20,7 @@ import { PushSettings } from "@/components/PushSettings";
 import { disablePush } from "@/lib/push";
 import { legalLinks } from "@/lib/legal";
 import { IS_LITE } from "@/lib/lite";
+import { AuroraSettings } from "@/components/AuroraSettings";
 import { DataSaverSettings } from "@/components/DataSaverSettings";
 import { LanguageChoice } from "@/components/LanguageChoice";
 import { tr, trText } from "@/lib/i18n";
@@ -205,6 +206,8 @@ const Settings = () => {
         )}
 
         {(!needle || "language lugha english kiswahili swahili".includes(needle)) && <LanguageChoice />}
+
+        {user && (!needle || `aurora ai voice hey dj ${tr("Aurora").toLowerCase()}`.includes(needle) || needle.includes("voice")) && <AuroraSettings />}
 
         {IS_LITE && (!needle || `data saver videos photos ${tr("Data saver").toLowerCase()}`.includes(needle) || needle.includes("data")) && <DataSaverSettings />}
 

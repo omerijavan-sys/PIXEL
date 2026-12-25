@@ -1,17 +1,18 @@
 apply plugin: 'com.android.application'
 
+// PIXEL Lite is built from the same project with its own app id, so it installs beside PIXEL
+// (see .github/workflows/android-lite-apk.yml). Plain builds are full PIXEL.
+def lite = System.getenv("PIXEL_LITE") == "true"
+
 android {
     namespace "com.pixel.social"
     compileSdk rootProject.ext.compileSdkVersion
-    // PIXEL Lite is built from the same project with its own app id, so it installs beside PIXEL
-    // (see .github/workflows/android-lite-apk.yml). Plain builds are full PIXEL.
-    def lite = System.getenv("PIXEL_LITE") == "true"
     defaultConfig {
         applicationId lite ? "com.pixel.lite" : "com.pixel.social"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode lite ? 6 : 25
-        versionName lite ? "1.4.0" : "2.9.0"
+        versionCode lite ? 6 : 26
+        versionName lite ? "1.4.0" : "2.10.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -29,6 +30,17 @@ android {
                 storePassword System.getenv("PIXEL_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("PIXEL_KEY_ALIAS")
                 keyPassword System.getenv("PIXEL_KEY_PASSWORD")
+            }
+        }
+    }
+    // Lite leaves out "Hey Aurora" (and its speech library) to stay small.
+    sourceSets {
+        main {
+            java {
+                if (lite) {
+                    exclude '**/VoskWake.java'
+                    exclude '**/AuroraWakePlugin.java'
+                }
             }
         }
     }
@@ -53,6 +65,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // "Hey Aurora": offline keyword spotting (the small English model downloads on first use). Full PIXEL only:
+    // Lite leaves it out to stay small, and its sources skip the Aurora wake files (see sourceSets above).
+    if (!lite) implementation 'com.alphacephei:vosk-android:0.3.47'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

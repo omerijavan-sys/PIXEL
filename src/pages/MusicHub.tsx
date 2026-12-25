@@ -304,7 +304,7 @@ const MusicHub = () => {
           </Button>
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4 scrollbar-none" role="tablist" aria-label={tr("Music shelves")}>
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4 scrollbar-hide" role="tablist" aria-label={tr("Music shelves")}>
           {MUSIC_SHELVES.map((id) => (
             <button
               key={id}

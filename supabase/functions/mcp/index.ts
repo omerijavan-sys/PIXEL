@@ -3,13 +3,13 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // src/lib/mcp/index.ts
-import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.1.0";
 
 // src/lib/mcp/tools/get-my-profile.ts
-import { defineTool, ToolError } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { defineTool, ToolError } from "npm:@lovable.dev/mcp-js@3.1.0";
 
 // src/lib/mcp/supabase.ts
-import { createClient } from "npm:@supabase/supabase-js@2.76.1";
+import { createClient } from "npm:@supabase/supabase-js@^2.76.1";
 function runtimeEnv(name) {
   const runtime = globalThis;
   return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
@@ -82,7 +82,7 @@ var get_my_profile_default = defineTool({
 });
 
 // src/lib/mcp/tools/list-my-posts.ts
-import { defineTool as defineTool2, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { defineTool as defineTool2, ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@3.1.0";
 import { z } from "npm:zod@^3.25.76";
 var list_my_posts_default = defineTool2({
   name: "list_my_posts",
@@ -107,7 +107,7 @@ var list_my_posts_default = defineTool2({
 });
 
 // src/lib/mcp/tools/list-my-notifications.ts
-import { defineTool as defineTool3, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@3.7.1";
+import { defineTool as defineTool3, ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@3.1.0";
 import { z as z2 } from "npm:zod@^3.25.76";
 var list_my_notifications_default = defineTool3({
   name: "list_my_notifications",
@@ -153,5 +153,5 @@ var mcp_default = defineMcp({
 });
 
 // lovable-mcp-supabase-entry.ts
-import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@3.7.1/stacks/supabase";
+import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@3.1.0/stacks/supabase";
 Deno.serve(createSupabaseHandler(mcp_default, { functionName: "mcp" }));

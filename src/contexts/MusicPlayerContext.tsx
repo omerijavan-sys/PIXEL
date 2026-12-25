@@ -25,6 +25,10 @@ interface MusicPlayerContextType {
   setQueue: (tracks: Track[]) => void;
   playNext: () => void;
   seekTo: (seconds: number) => void;
+  /** Starts the current song again from the beginning. */
+  replay: () => void;
+  pause: () => void;
+  resume: () => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType>({
@@ -38,6 +42,9 @@ const MusicPlayerContext = createContext<MusicPlayerContextType>({
   queue: [],
   setQueue: () => {},
   playNext: () => {},
+  replay: () => {},
+  pause: () => {},
+  resume: () => {},
   seekTo: () => {},
 });
 
@@ -242,6 +249,18 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  const replay = useCallback(() => {
+    const p = ytPlayerRef.current;
+    try { p?.seekTo?.(0, true); p?.playVideo?.(); setProgress(0); setIsPlaying(true); } catch { /* no song loaded yet */ }
+  }, []);
+  const pause = useCallback(() => {
+    try { ytPlayerRef.current?.pauseVideo?.(); } catch { /* nothing playing */ }
+    setIsPlaying(false);
+  }, []);
+  const resume = useCallback(() => {
+    try { ytPlayerRef.current?.playVideo?.(); setIsPlaying(true); } catch { /* nothing loaded */ }
+  }, []);
+
   return (
     <MusicPlayerContext.Provider
       value={{
@@ -256,6 +275,9 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
         setQueue,
         playNext,
         seekTo,
+        replay,
+        pause,
+        resume,
       }}
     >
       {children}

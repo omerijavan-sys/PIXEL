@@ -8,6 +8,7 @@ import { LiquidBackground } from "@/components/LiquidBackground";
 import { GroupCallProvider } from "@/contexts/GroupCallContext";
 import { RealtimeNotifications } from "@/components/RealtimeNotifications";
 import { UniversalMusicPlayer } from "@/components/UniversalMusicPlayer";
+import { AuroraHost } from "@/components/AuroraHost";
 import { HelmetProvider } from "react-helmet-async";
 import { RouteMetadata } from "@/components/RouteMetadata";
 import { lazy, Suspense, useEffect } from "react";
@@ -108,9 +109,10 @@ const App = () => (
       <MusicPlayerProvider>
         <LiquidBackground />
         <Sonner />
-        <UniversalMusicPlayer />
         <BrowserRouter basename={routerBasename}>
           <RouteMetadata />
+          <UniversalMusicPlayer />
+          <AuroraHost />
           <AccountGate>
           <GroupCallProvider>
           <PermissionsPrompt />

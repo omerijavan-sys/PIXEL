@@ -15,7 +15,7 @@
 - [x] Push notifications for messages, mentions and story replies/reactions on web (Settings switch, `pixel-push` function, service worker)
 - [x] Apply `20261217130000_pixel_push_notifications` to the live `pixel` schema and deploy `pixel-push` (applied and deployed 2026-12-17 with owner confirmation)
 - [x] Notifications switch on by themselves once allowed, and again after signing in; Home suggests them to people never asked; calls have their own Android channel (2.8.1)
-- [ ] Put that live: redeploy `pixel-push`, merge to `main`, new APKs in Prime Store
+- [x] Put that live: `pixel-push` redeployed, merged to `main`, PIXEL 2.8.1 and Lite 1.3.1 in Prime Store (2026-12-25)
 - [ ] Confirm a real push end to end: merge to `main` so the site redeploys, then turn on Settings → Push notifications and send a test
 - [x] Android push goes through Primegram X's Firebase project (v2.5.0); confirm once on a real phone
 - [x] Notifications (and pushes) for reactions and comments on posts and reels, including replies (`20261217150000_pixel_like_comment_notifications`)

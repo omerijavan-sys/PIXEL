@@ -70,7 +70,7 @@
 - [x] Series: videos as numbered episodes with a page of their own, the next one plays by itself
 - [x] Dubbing: a video's speech in another language, said by the viewer's device, with subtitles
 - [x] Blue Verified has everything the plans have
-- [ ] Put replays, languages, series, dubbing and Blue Verified live: `20270109090000_pixel_live_replays_and_languages`, `20270110090000_pixel_series_dubs_blue`, then `pixel-push` and `pixel-dub`, then the app
+- [x] Went live: `20270109090000_pixel_live_replays_and_languages` and `20270110090000_pixel_series_dubs_blue` (applied together as `pixel_replays_languages_series_dubs_blue`), `pixel-push`, `pixel-dub`, PIXEL 2.10.0 and PIXEL Lite 1.5.0 (2026-12-25)
 - [ ] Listen to a dub on a real Android phone and an iPhone
 - [ ] Have native speakers read the languages, the most used first; finish the ones marked `partial` in `src/lib/languages.ts`
 - [ ] Record a Live on a real Android phone and an iPhone and watch its replay

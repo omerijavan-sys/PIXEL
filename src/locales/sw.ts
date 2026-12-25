@@ -2180,4 +2180,9 @@ export const sw: Record<string, string> = {
   "Main buttons only": "Vitufe vikuu tu",
   "Only the main buttons so far; the rest is in English.": "Vitufe vikuu tu kwa sasa; mengine yako kwa Kiingereza.",
   "More languages": "Lugha zaidi",
+  "Paused": "Imesimamishwa",
+  "Videos": "Video",
+  "Video by {username}": "Video ya {username}",
+  "You've seen the newest videos": "Umeona video za karibuni",
+  "Watch full screen": "Tazama kwenye skrini nzima",
 };

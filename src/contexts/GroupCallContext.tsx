@@ -96,6 +96,16 @@ export const GroupCallProvider = ({ children }: { children: ReactNode }) => {
   const groupId = target?.groupId ?? null;
   const state = useMemo(() => ({ groupId, join, leave }), [groupId, join, leave]);
 
+  const share = () => {
+    const call = engine.current;
+    if (!call) return;
+    (view?.sharing ? call.stopSharing() : call.shareScreen()).catch((error: unknown) => {
+      if (wasRefused(error)) return; // they chose not to share
+      console.error("[group-calls] Screen", error);
+      toast.error(tr("Couldn't share your screen"));
+    });
+  };
+
   const cameraStep = (step: "toggleCamera" | "flipCamera") => {
     engine.current?.[step]().catch((error: unknown) => {
       console.error("[group-calls] Camera", error);
@@ -108,7 +118,7 @@ export const GroupCallProvider = ({ children }: { children: ReactNode }) => {
       {children}
       {target && userId && (
         <GroupCallScreen name={target.name} type={view?.type ?? target.type} view={view} userId={userId} small={small} mirrored={engine.current?.mirrored ?? true}
-          onSmall={setSmall} onMute={() => engine.current?.toggleMute()} onCamera={() => cameraStep("toggleCamera")} onFlip={() => cameraStep("flipCamera")} onLeave={leave} />
+          onSmall={setSmall} onMute={() => engine.current?.toggleMute()} onCamera={() => cameraStep("toggleCamera")} onFlip={() => cameraStep("flipCamera")} onShare={share} onLeave={leave} />
       )}
     </GroupCallContext.Provider>
   );

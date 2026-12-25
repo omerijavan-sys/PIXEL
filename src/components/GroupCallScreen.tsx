@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Loader2, Mic, MicOff, Phone, PhoneOff, SwitchCamera, Users, Video, VideoOff } from "lucide-react";
+import { ChevronDown, Loader2, Mic, MicOff, MonitorOff, MonitorUp, Phone, PhoneOff, SwitchCamera, Users, Video, VideoOff } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { CallPerson, CallView } from "@/lib/group-call-engine";
 import { formatDuration, type CallType } from "@/lib/group-calls";
@@ -17,9 +17,16 @@ const Voice = ({ stream }: { stream: MediaStream }) => {
   return <audio ref={ref} autoPlay />;
 };
 
+/** A wide picture (most often a shared screen) is shown whole, not cropped to the tile. */
 const Picture = ({ stream, mirrored }: { stream: MediaStream; mirrored?: boolean }) => {
   const ref = useMedia<HTMLVideoElement>(stream);
-  return <video ref={ref} autoPlay playsInline muted className={`absolute inset-0 h-full w-full object-cover ${mirrored ? "-scale-x-100" : ""}`} />;
+  const [wide, setWide] = useState(false);
+  const measure = (event: React.SyntheticEvent<HTMLVideoElement>) => {
+    const { videoWidth, videoHeight } = event.currentTarget;
+    setWide(!!videoWidth && !!videoHeight && videoWidth / videoHeight > 1.5);
+  };
+  return <video ref={ref} autoPlay playsInline muted onLoadedMetadata={measure} onResize={measure}
+    className={`absolute inset-0 h-full w-full bg-black ${wide ? "object-contain" : "object-cover"} ${mirrored ? "-scale-x-100" : ""}`} />;
 };
 
 const Tile = ({ person, you, stream, camera, muted, speaking, connected, mirrored }: {
@@ -58,9 +65,11 @@ const Clock = ({ since }: { since: number }) => {
 /** Rows and columns that give every tile a fair share of the screen. */
 const gridFor = (tiles: number) => tiles === 1 ? "grid-cols-1" : tiles === 2 ? "grid-cols-1 sm:grid-cols-2" : tiles <= 4 ? "grid-cols-2" : tiles <= 6 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4";
 
-export const GroupCallScreen = ({ name, type, view, userId, small, mirrored, onSmall, onMute, onCamera, onFlip, onLeave }: {
+const canShareScreen = () => typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function";
+
+export const GroupCallScreen = ({ name, type, view, userId, small, mirrored, onSmall, onMute, onCamera, onFlip, onShare, onLeave }: {
   name: string; type: CallType; view: CallView | null; userId: string; small: boolean; mirrored: boolean;
-  onSmall: (small: boolean) => void; onMute: () => void; onCamera: () => void; onFlip: () => void; onLeave: () => void;
+  onSmall: (small: boolean) => void; onMute: () => void; onCamera: () => void; onFlip: () => void; onShare: () => void; onLeave: () => void;
 }) => {
   const [cameras, setCameras] = useState(1);
   const hasPicture = !!view?.camera;
@@ -104,20 +113,21 @@ export const GroupCallScreen = ({ name, type, view, userId, small, mirrored, onS
       </header>
 
       <div className={`mx-auto grid min-h-0 w-full max-w-5xl flex-1 auto-rows-fr gap-2 px-3 ${gridFor(others.length + 1)} ${others.length > 1 && others.length % 2 === 0 ? "max-sm:[&>:last-child]:col-span-2" : ""} ${others.length === 2 ? "sm:grid-cols-3" : ""}`}>
-        <Tile person={me ?? { username: tr("You"), full_name: null, avatar_url: null }} you stream={view?.local} camera={!!view?.camera} muted={!!view?.muted} speaking={false} connected={joined} mirrored={mirrored} />
+        <Tile person={me ?? { username: tr("You"), full_name: null, avatar_url: null }} you stream={view?.local} camera={!!view?.camera || !!view?.sharing} muted={!!view?.muted} speaking={false} connected={joined} mirrored={mirrored && !view?.sharing} />
         {others.map((person) => (
           <Tile key={person.session} person={person} stream={view?.media[person.session]} camera={person.camera && type === "video"} muted={person.muted}
             speaking={!person.muted && !!view?.speaking.includes(person.session)} connected={!!view?.connected.includes(person.session)} />
         ))}
       </div>
       <p role="status" className="min-h-9 shrink-0 px-6 pt-3 text-center text-sm text-white/60">
-        {!joined ? tr("Joining...") : others.length === 0 ? tr("Waiting for others. Anyone in the group can join.") : ""}
+        {!joined ? tr("Joining...") : others.length === 0 ? tr("Waiting for others. Anyone in the group can join.") : view?.sharing ? tr("You're sharing your screen") : ""}
       </p>
 
       <div className="flex shrink-0 items-center justify-center gap-4 px-4 pb-6 pt-2">
         <Control label={view?.muted ? tr("Unmute") : tr("Mute")} off={view?.muted} onClick={onMute}>{view?.muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}</Control>
         {type === "video" && <Control label={view?.camera ? tr("Turn camera off") : tr("Turn camera on")} off={joined && !view?.camera} onClick={onCamera}>{view?.camera ? <Video className="h-6 w-6" /> : <VideoOff className="h-6 w-6" />}</Control>}
-        {type === "video" && view?.camera && cameras > 1 && <Control label={tr("Switch camera")} onClick={onFlip}><SwitchCamera className="h-6 w-6" /></Control>}
+        {type === "video" && view?.camera && !view?.sharing && cameras > 1 && <Control label={tr("Switch camera")} onClick={onFlip}><SwitchCamera className="h-6 w-6" /></Control>}
+        {type === "video" && joined && canShareScreen() && <Control label={view?.sharing ? tr("Stop sharing") : tr("Share screen")} off={view?.sharing} onClick={onShare}>{view?.sharing ? <MonitorOff className="h-6 w-6" /> : <MonitorUp className="h-6 w-6" />}</Control>}
         <button type="button" aria-label={tr("Leave call")} title={tr("Leave call")} onClick={onLeave} className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-600 text-white hover:bg-rose-500"><PhoneOff className="h-6 w-6" /></button>
       </div>
     </div>

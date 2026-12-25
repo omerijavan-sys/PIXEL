@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { AccountData } from "@/components/AccountData";
 import { HiddenPosts } from "@/components/HiddenPosts";
+import { RemovedContent } from "@/components/RemovedContent";
 import { CallPrivacy } from "@/components/CallPrivacy";
 import { Devices } from "@/components/Devices";
 import { useAuth } from "@/contexts/AuthContext";
@@ -244,6 +245,7 @@ const PrivacySecurity = () => {
             </div>
             <CallPrivacy />
             <HiddenPosts />
+            <RemovedContent />
           </CardContent></Card>
 
           {settings.is_private && (

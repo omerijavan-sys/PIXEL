@@ -17,7 +17,7 @@ export function notificationUrl(n: NotificationTarget): string | null {
   if (["message", "message_request", "call"].includes(n.type)) return n.from_user_id ? `/messages?with=${n.from_user_id}` : "/messages";
   if ((n.type === "group_message" || n.type === "group_call") && n.chat_group_id) return `/messages?group=${n.chat_group_id}`;
   if (n.type === "group_invite") return "/messages?groups=1";
-  if (n.type === "follow_request" || n.type === "sign_in") return "/settings/privacy";
+  if (n.type === "follow_request" || n.type === "sign_in" || n.type === "moderation") return "/settings/privacy";
   if (n.type === "membership") return "/premium";
   if (n.type === "crew") return "/aura/crew";
   if (n.type === "aura" && !n.from_user_id) return "/aura";

@@ -2,15 +2,16 @@ import { FormEvent, useCallback, useEffect, useState, type ReactNode } from "rea
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { AccountData } from "@/components/AccountData";
+import { DateInput } from "@/components/DateInput";
 import { Logo } from "@/components/Logo";
 import { PageLoader } from "@/components/PageLoader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { setDeactivated, type AccountStatus } from "@/lib/account";
+import { ageOn, spellDate, todayIso } from "@/lib/dates";
 import { db, errMessage } from "@/lib/db";
 import { legalPaths, MINIMUM_AGE, TERMS_VERSION } from "@/lib/legal";
 import { reasonLabel } from "@/lib/reports";
@@ -106,11 +107,14 @@ function ConfirmScreen({ needsBirthDate, onChange }: { needsBirthDate: boolean; 
       description={needsBirthDate ? `Enter your date of birth. You must be at least ${MINIMUM_AGE} to use PIXEL. Nobody else will see it.` : "Read the new terms and agree to keep using PIXEL."}>
       <form onSubmit={submit} className="space-y-4">
         {needsBirthDate && (
-          <label className="block space-y-2 text-sm font-medium">
-            <span>Date of birth</span>
-            <Input type="date" required autoComplete="bday" min="1905-01-01" max={new Date().toISOString().slice(0, 10)}
-              value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
-          </label>
+          <div className="space-y-2">
+            <DateInput id="birth-date" label="Date of birth" required min="1905-01-01" max={todayIso()} value={birthDate} onChange={setBirthDate} />
+            {birthDate && (
+              <p className="rounded-lg bg-muted p-3 text-sm">
+                You were born on <strong>{spellDate(birthDate)}</strong>, so you're {ageOn(birthDate, todayIso())}. Check it before you continue: it can't be changed later.
+              </p>
+            )}
+          </div>
         )}
         <div className="flex items-start gap-3 text-sm">
           <Checkbox id="agree-terms" checked={agreed} onCheckedChange={(value) => setAgreed(value === true)} className="mt-0.5" />

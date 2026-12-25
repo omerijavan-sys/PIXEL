@@ -16,6 +16,8 @@ export type CallView = {
   local: MediaStream | null;
   muted: boolean;
   camera: boolean;
+  /** Our screen goes out in place of the camera. */
+  sharing: boolean;
   joinedAt: number | null;
 };
 type Signal = { id: number; from_session: string; payload: SignalPayload };
@@ -64,7 +66,7 @@ export class GroupCallEngine {
     /** The call is over for this phone, other than by hanging up. */
     private onEnd: (message: string) => void,
   ) {
-    this.view = { type, people: [], media: {}, connected: [], speaking: [], local: null, muted: false, camera: type === "video", joinedAt: null };
+    this.view = { type, people: [], media: {}, connected: [], speaking: [], local: null, muted: false, camera: type === "video", sharing: false, joinedAt: null };
   }
 
   private update(change: Partial<CallView>) {
@@ -164,7 +166,7 @@ export class GroupCallEngine {
   private async checkInNow() {
     if (this.closed || !this.callId) return;
     void supabase.auth.getSession().then(({ data }) => { this.token = data.session?.access_token ?? ""; });
-    const { data, error } = await db.rpc("group_call_check_in", { _call: this.callId, _session: this.session, _muted: this.view.muted, _camera: this.view.camera });
+    const { data, error } = await db.rpc("group_call_check_in", { _call: this.callId, _session: this.session, _muted: this.view.muted, _camera: this.view.camera || this.view.sharing });
     if (this.closed) return;
     if (error) return console.error("[group-calls] Could not check in", error);
     if (!data) return this.finish(tr("You're no longer in this call."));
@@ -218,7 +220,41 @@ export class GroupCallEngine {
     this.update({ media, connected: this.view.connected.filter((session) => session !== peer.session), speaking: this.view.speaking.filter((session) => session !== peer.session) });
   }
 
-  private track = (kind: string) => this.local.getTracks().find((track) => track.kind === kind) ?? null;
+  private screen: MediaStreamTrack | null = null;
+  private track = (kind: string) => (kind === "video" && this.screen) || (this.local.getTracks().find((track) => track.kind === kind) ?? null);
+
+  /** Sends the picture we show now (the screen while sharing, else the camera) on every connection. */
+  private sendPicture() {
+    return Promise.all([...this.peers.values()].flatMap(({ pc }) => pc.getTransceivers())
+      .map(({ sender, receiver }) => receiver.track.kind === "video" && sender.replaceTrack(this.track("video"))))
+      .catch((cause) => console.error("[group-calls] Could not switch the picture", cause));
+  }
+
+  /** Shows the screen, a window or a tab in place of the camera, in video calls. Throws when it isn't allowed. */
+  async shareScreen() {
+    if (this.screen || this.view.type !== "video" || typeof navigator.mediaDevices?.getDisplayMedia !== "function") return;
+    const [track] = (await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false })).getVideoTracks();
+    if (!track) return;
+    if (this.closed) return void track.stop();
+    if ("contentHint" in track) track.contentHint = "detail";
+    this.screen = track;
+    // Stopped from the browser's own "Stop sharing" bar.
+    track.onended = () => void this.stopSharing();
+    await this.sendPicture();
+    this.update({ sharing: true, local: new MediaStream([...this.local.getAudioTracks(), track]) });
+    void this.checkIn();
+  }
+
+  async stopSharing() {
+    const track = this.screen;
+    if (!track) return;
+    this.screen = null;
+    track.onended = null;
+    track.stop();
+    await this.sendPicture();
+    this.update({ sharing: false, local: new MediaStream(this.local.getTracks()) });
+    void this.checkIn();
+  }
 
   /** Sends our sound and picture on this connection. */
   private giveTracks(peer: Peer) {
@@ -352,17 +388,18 @@ export class GroupCallEngine {
         else this.local.addTrack(track);
       } catch (cause) { failure = cause; }
     }
-    await Promise.all([...this.peers.values()].flatMap(({ pc }) => pc.getTransceivers())
-      .map(({ sender, receiver }) => receiver.track.kind === "video" && sender.replaceTrack(this.track("video"))))
-      .catch((cause) => console.error("[group-calls] Could not switch the picture", cause));
+    await this.sendPicture();
     this.switchingCamera = false;
-    this.update({ local: new MediaStream(this.local.getTracks()), camera: !!this.track("video") });
+    this.update({ local: this.screen ? new MediaStream([...this.local.getAudioTracks(), this.screen]) : new MediaStream(this.local.getTracks()), camera: !!this.local.getVideoTracks().length });
     if (failure) { void this.checkIn(); throw failure; }
   }
 
-  get mirrored() { return this.facing === "user"; }
+  get mirrored() { return this.facing === "user" && !this.screen; }
 
-  private stopMedia() { this.local.getTracks().forEach((track) => track.stop()); }
+  private stopMedia() {
+    this.local.getTracks().forEach((track) => track.stop());
+    if (this.screen) { this.screen.onended = null; this.screen.stop(); this.screen = null; }
+  }
 
   private tellLeft() {
     if (!this.callId) return;

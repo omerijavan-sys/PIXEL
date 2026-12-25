@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { compareWeeks, describeAction, describeNote, roleLabel, SUSPENSIONS, TEAM_ROLES, type TeamRole } from "@/lib/admin";
+import { atLeast, compareWeeks, describeAction, describeNote, roleLabel, SUSPENSIONS, TEAM_ROLES, type TeamRole } from "@/lib/admin";
 import { BadgeIcon } from "@/components/PixelBadge";
 import { monthName, stageOf, type StageId } from "@/lib/aura";
 import { db, errMessage } from "@/lib/db";
@@ -189,6 +189,9 @@ function Members({ role }: { role: TeamRole }) {
               <DialogTitle>{chosen.full_name || chosen.username}</DialogTitle>
               <DialogDescription>@{chosen.username}{chosen.role && ` · ${roleLabel(chosen.role)}`}</DialogDescription>
             </DialogHeader>
+            {atLeast(role, "admin") && !chosen.is_deactivated && (
+              <Button asChild variant="secondary" className="w-fit"><Link to={`/messages?with=${chosen.id}`}>Message @{chosen.username}</Link></Button>
+            )}
             {chosen.is_suspended ? (
               <div className="space-y-3 text-sm">
                 <p>Suspended for {reasonLabel(chosen.suspension_reason ?? "other").toLowerCase()}, {chosen.suspended_until ? `until ${new Date(chosen.suspended_until).toLocaleString()}` : "until someone lifts it"}.</p>

@@ -16,12 +16,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
+import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, PhoneOff, SwitchCamera, MonitorUp, MonitorOff, PictureInPicture2, Maximize2, Minimize2, SignalLow, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { useWebRTC } from "@/hooks/useWebRTC";
+import { useWebRTC, canShareScreen } from "@/hooks/useWebRTC";
 import { ReportButton } from "@/components/ReportDialog";
 import { GroupChat } from "@/components/GroupChat";
 import { useGroupCall } from "@/contexts/GroupCallContext";
@@ -85,15 +85,28 @@ const formatDuration = (seconds: number) => {
   return `${m}:${s}`;
 };
 
+const CallButton = ({ label, off, onClick, children }: { label: string; off?: boolean; onClick: () => void; children: React.ReactNode }) => (
+  <button type="button" aria-label={label} title={label} aria-pressed={off} onClick={(event) => { event.stopPropagation(); onClick(); }}
+    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition-colors ${off ? "bg-white text-black hover:bg-white/90" : "bg-white/15 text-white backdrop-blur hover:bg-white/25"}`}>{children}</button>
+);
+
 const CallOverlay = ({
   user, remoteUserId, callType, selectedProfile, isCaller, onEnd, onConnected,
 }: {
   user: { id: string }; remoteUserId: string; callType: "audio" | "video";
   selectedProfile: Profile | undefined; isCaller: boolean; onEnd: () => void; onConnected: () => void;
 }) => {
-  const { localVideoRef, remoteVideoRef, isConnected, isMuted, isVideoOff, callDuration, startCall, answerCall, hangup, toggleMute, toggleVideo } = useWebRTC({
-    userId: user.id, remoteUserId, callType, onCallEnded: onEnd,
-  });
+  const {
+    localVideoRef, remoteVideoRef, isConnected, isMuted, isVideoOff, callDuration, startCall, answerCall, hangup, toggleMute, toggleVideo,
+    isSharing, shareScreen, stopSharing, facing, flipCamera, remote, quality,
+  } = useWebRTC({ userId: user.id, remoteUserId, callType, onCallEnded: onEnd });
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [cameras, setCameras] = useState(1);
+  const [swapped, setSwapped] = useState(false);
+  const [controls, setControls] = useState(true);
+  const [fullScreen, setFullScreen] = useState(false);
+  const video = callType === "video";
+  const name = selectedProfile?.full_name || selectedProfile?.username || "";
 
   useEffect(() => {
     let closed = false;
@@ -116,46 +129,125 @@ const CallOverlay = ({
     return () => clearTimeout(timer);
   }, [isCaller, isConnected]);
 
+  useEffect(() => {
+    if (!video) return;
+    void navigator.mediaDevices?.enumerateDevices().then((devices) => setCameras(devices.filter((device) => device.kind === "videoinput").length)).catch(() => undefined);
+  }, [video, isConnected]);
+  // Keep the screen on during the call, as a sleeping screen can cut it off.
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null, over = false;
+    const keepAwake = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const next = await navigator.wakeLock?.request("screen");
+        if (over) void next?.release(); else lock = next ?? null;
+      } catch (error) { console.warn("[calls] The screen may turn off", error); }
+    };
+    void keepAwake();
+    document.addEventListener("visibilitychange", keepAwake);
+    return () => { over = true; document.removeEventListener("visibilitychange", keepAwake); void lock?.release(); };
+  }, []);
+  // In a video call the buttons step aside after a few seconds; a tap brings them back.
+  useEffect(() => {
+    if (!video || !isConnected || !controls) return;
+    const timer = setTimeout(() => setControls(false), 5000);
+    return () => clearTimeout(timer);
+  }, [video, isConnected, controls]);
+  useEffect(() => {
+    const changed = () => setFullScreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+      if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => undefined);
+    };
+  }, []);
+
+  const share = async () => {
+    try {
+      if (isSharing) await stopSharing();
+      else await shareScreen();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotAllowedError") return; // they chose not to share
+      console.error("[calls] Could not share the screen", error);
+      toast({ title: tr("Couldn't share your screen"), variant: "destructive" });
+    }
+  };
+  const flip = () => flipCamera().catch((error) => { console.error("[calls] Could not switch camera", error); toast({ title: tr("Couldn't switch camera") }); });
+  const toggleFullScreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void overlayRef.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  const pictureInPicture = () => {
+    const element = remoteVideoRef.current;
+    if (!element) return;
+    if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => undefined);
+    else void element.requestPictureInPicture?.().catch((error) => console.error("[calls] Picture in picture failed", error));
+  };
+  const canFullScreen = typeof document !== "undefined" && !!document.fullscreenEnabled;
+  const canPictureInPicture = video && typeof document !== "undefined" && !!document.pictureInPictureEnabled;
+
+  const remotePictureOff = video && isConnected && remote.videoOff && !remote.sharing;
+  const bigIsMine = video && swapped;
+  const remoteClass = bigIsMine
+    ? "absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl"
+    : `absolute inset-0 h-full w-full bg-black ${remote.sharing ? "object-contain" : "object-cover"}`;
+  const localClass = bigIsMine
+    ? `absolute inset-0 h-full w-full bg-black ${isSharing ? "object-contain" : "object-cover"} ${!isSharing && facing === "user" ? "-scale-x-100" : ""}`
+    : `absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl ${!isSharing && facing === "user" ? "-scale-x-100" : ""}`;
+
   return (
-    <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {callType === "video"
-        ? <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
+    <div ref={overlayRef} role="dialog" aria-modal="true" aria-label={video ? tr("Video call") : tr("Voice call")}
+      onClick={() => setControls(true)}
+      className="fixed inset-0 z-50 flex flex-col bg-black pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      {video
+        ? <video ref={remoteVideoRef} autoPlay playsInline className={remoteClass} onClick={(event) => { if (bigIsMine) { event.stopPropagation(); setSwapped(false); } }} />
         : <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />}
-      {callType === "video" && <video ref={localVideoRef} autoPlay playsInline muted className="absolute top-4 right-4 w-28 h-40 rounded-xl object-cover border-2 border-border z-10" />}
-      {(callType === "audio" || !isConnected) && (
-        <div className="flex-1 flex items-center justify-center z-10">
+      {video && <video ref={localVideoRef} autoPlay playsInline muted aria-label={tr("Your camera. Tap to swap.")} className={localClass}
+        onClick={(event) => { if (!bigIsMine) { event.stopPropagation(); setSwapped(true); } }} />}
+      {video && isVideoOff && !isSharing && <div className={`pointer-events-none z-20 flex items-center justify-center bg-zinc-900 ${bigIsMine ? "absolute inset-0" : "absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] h-40 w-28 rounded-2xl"}`}><VideoOffIcon className="h-6 w-6 text-white/60" /></div>}
+
+      {(!video || !isConnected || (remotePictureOff && !bigIsMine)) && (
+        <div className="z-10 flex flex-1 items-center justify-center">
           <div className="text-center text-white">
-            <Avatar className="w-32 h-32 mx-auto mb-4">
+            <Avatar className="mx-auto mb-4 h-32 w-32">
               <AvatarImage src={selectedProfile?.avatar_url || undefined} />
               <AvatarFallback className="text-4xl">{selectedProfile?.username?.[0]?.toUpperCase()}</AvatarFallback>
             </Avatar>
-            <p className="text-2xl font-semibold">{selectedProfile?.full_name || selectedProfile?.username}</p>
-            <p className="text-muted-foreground capitalize">{callType === "video" ? tr("Video call") : tr("Voice call")}</p>
+            <p className="text-2xl font-semibold">{name}</p>
+            <p className="text-white/60">{remotePictureOff ? tr("Camera off") : video ? tr("Video call") : tr("Voice call")}</p>
             {isConnected ? (
-              <p className="text-sm text-green-400 mt-2">{formatDuration(callDuration)}</p>
+              <p className="mt-2 text-sm text-green-400">{formatDuration(callDuration)}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-2 animate-pulse">{isCaller ? tr("Calling...") : tr("Connecting...")}</p>
+              <p className="mt-2 animate-pulse text-sm text-white/60">{isCaller ? tr("Calling...") : tr("Connecting...")}</p>
             )}
+            {isConnected && remote.muted && <p className="mt-2 inline-flex items-center gap-1 text-sm text-rose-300"><MicOff className="h-4 w-4" />{tr("{name} is muted", { name })}</p>}
           </div>
         </div>
       )}
-      {callType === "video" && isConnected && (
-        <div className="absolute top-4 left-4 z-10 bg-black/50 rounded-full px-3 py-1">
-          <p className="text-white text-sm font-mono">{formatDuration(callDuration)}</p>
+
+      {isConnected && (
+        <div className={`absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] z-30 flex max-w-[calc(100%-9rem)] flex-col gap-1.5 transition-opacity ${video && !controls ? "opacity-0" : "opacity-100"}`}>
+          {video && <div className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 text-sm text-white backdrop-blur">
+            <span className="truncate font-medium">{name}</span>
+            <span className="font-mono text-white/80">{formatDuration(callDuration)}</span>
+          </div>}
+          {video && remote.muted && <span className="inline-flex w-fit items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs text-rose-300"><MicOff className="h-3.5 w-3.5" />{tr("Muted")}</span>}
+          {isSharing && <span role="status" className="inline-flex w-fit items-center gap-1 rounded-full bg-fuchsia-600/90 px-2.5 py-1 text-xs font-medium text-white"><MonitorUp className="h-3.5 w-3.5" />{tr("You're sharing your screen")}</span>}
+          {remote.sharing && <span className="inline-flex w-fit items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white"><MonitorUp className="h-3.5 w-3.5" />{tr("{name} is sharing their screen", { name })}</span>}
+          {(quality === "poor" || quality === "bad") && <span role="status" className={`inline-flex w-fit items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-xs ${quality === "bad" ? "text-rose-300" : "text-amber-300"}`}><SignalLow className="h-3.5 w-3.5" />{quality === "bad" ? tr("Very weak connection") : tr("Weak connection")}</span>}
         </div>
       )}
-      <div className="p-8 flex justify-center gap-4 z-10">
-        <Button variant="secondary" size="icon" className="h-14 w-14 rounded-full" onClick={toggleMute}>
-          {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-        </Button>
-        {callType === "video" && (
-          <Button variant="secondary" size="icon" className="h-14 w-14 rounded-full" onClick={toggleVideo}>
-            {isVideoOff ? <VideoOffIcon className="h-6 w-6" /> : <Video className="h-6 w-6" />}
-          </Button>
-        )}
-        <Button variant="destructive" size="icon" className="h-14 w-14 rounded-full" onClick={hangup}>
-          <X className="h-6 w-6" />
-        </Button>
+
+      <div className={`z-30 mt-auto flex flex-wrap justify-center gap-3 p-6 transition-opacity sm:gap-4 ${video && !controls ? "pointer-events-none opacity-0" : "opacity-100"}`}>
+        <CallButton label={isMuted ? tr("Unmute") : tr("Mute")} off={isMuted} onClick={toggleMute}>{isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}</CallButton>
+        {video && <CallButton label={isVideoOff ? tr("Turn camera on") : tr("Turn camera off")} off={isVideoOff} onClick={toggleVideo}>{isVideoOff ? <VideoOffIcon className="h-6 w-6" /> : <Video className="h-6 w-6" />}</CallButton>}
+        {video && cameras > 1 && !isSharing && <CallButton label={tr("Switch camera")} onClick={() => void flip()}><SwitchCamera className="h-6 w-6" /></CallButton>}
+        {video && canShareScreen() && <CallButton label={isSharing ? tr("Stop sharing") : tr("Share screen")} off={isSharing} onClick={() => void share()}>{isSharing ? <MonitorOff className="h-6 w-6" /> : <MonitorUp className="h-6 w-6" />}</CallButton>}
+        {canPictureInPicture && isConnected && <CallButton label={tr("Picture in picture")} onClick={pictureInPicture}><PictureInPicture2 className="h-6 w-6" /></CallButton>}
+        {canFullScreen && <CallButton label={fullScreen ? tr("Exit full screen") : tr("Full screen")} onClick={toggleFullScreen}>{fullScreen ? <Minimize2 className="h-6 w-6" /> : <Maximize2 className="h-6 w-6" />}</CallButton>}
+        <button type="button" aria-label={tr("End call")} title={tr("End call")} onClick={(event) => { event.stopPropagation(); hangup(); }}
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white hover:bg-rose-500"><PhoneOff className="h-6 w-6" /></button>
       </div>
       {callType === "audio" && (
         <>

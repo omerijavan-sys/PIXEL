@@ -54,3 +54,6 @@
 - [ ] Before a Google Play release: decide how plans are sold in the Android app, because Google requires its own billing
 - [x] Several photos per post, tagging people, reactions on comments, hiding posts, editing messages, photos/voice notes/GIFs in groups, choosing notifications, deactivated people out of the Messages list
 - [x] Went live: `20270102090000_pixel_posts_and_chat_extras`, `pixel-push`, `post-safety-check` (2026-12-24)
+- [x] Group calls in group chats: 8 people by voice, 4 by video (built and tested; not live yet)
+- [ ] Put group calls live: apply `20270103090000_pixel_group_calls`, deploy `pixel-push`, merge to `main`, new Android versions
+- [ ] Test a group call between three phones on mobile data

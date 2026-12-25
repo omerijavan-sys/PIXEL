@@ -18,6 +18,8 @@ import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useWebRTC } from "@/hooks/useWebRTC";
 import { ReportButton } from "@/components/ReportDialog";
 import { GroupChat } from "@/components/GroupChat";
+import { useGroupCall } from "@/contexts/GroupCallContext";
+import { setInDirectCall } from "@/lib/group-calls";
 import { useGroupInvites } from "@/lib/group-invites";
 import { useChatGroups, useWatchChatGroups } from "@/lib/chat-groups";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
@@ -166,6 +168,9 @@ const Messages = () => {
   const [messageText, setMessageText] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeCall, setActiveCall] = useState<{ type: "audio" | "video"; isCaller: boolean; sessionId?: string } | null>(null);
+  const groupCall = useGroupCall();
+  const inDirectCall = !!activeCall;
+  useEffect(() => { setInDirectCall(inDirectCall); return () => setInDirectCall(false); }, [inDirectCall]);
   const [peerTyping, setPeerTyping] = useState(false);
   const typingChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSent = useRef(0);
@@ -624,6 +629,7 @@ const Messages = () => {
 
   const startCall = async (type: "audio" | "video") => {
     if (!selectedChat || !user) return;
+    if (groupCall.groupId) { toast({ title: "You're in a group call", description: "Leave it first, then call." }); return; }
     const sessionId = crypto.randomUUID();
     currentCallId.current = sessionId;
     callConnected.current = false;

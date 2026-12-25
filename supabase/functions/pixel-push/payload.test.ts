@@ -54,6 +54,12 @@ describe("pixel-push message text", () => {
     });
   });
 
+  test("group calls open the group and expire with the ringing", () => {
+    expect(buildPush(row({ type: "group_call", title: "Picnic", body: "@amina started a voice call", chat_group_id: "g1" }), "Amina")).toEqual({
+      title: "Picnic", body: "@amina started a voice call: tap to join", url: "/messages?group=g1", tag: "group-call-g1", ttl: 40,
+    });
+  });
+
   test("mentions and story activity name the person", () => {
     expect(buildPush(row({ type: "mention", body: "look @[Amina]" }), "Ben").body).toBe("Ben mentioned you: look @[Amina]");
     expect(buildPush(row({ type: "story_reaction", body: "🔥" }), "Ben").body).toBe("Ben reacted to your story 🔥");

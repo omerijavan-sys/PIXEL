@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Bell, BellOff, Loader2, Mic, Paperclip, Plus, Send, Users, X } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Loader2, Mic, Paperclip, Phone, Plus, Send, Users, Video, X } from "lucide-react";
 import { GroupPeople, PeoplePicker } from "@/components/GroupPeople";
 import { db, errMessage } from "@/lib/db";
 import { useChatGroups, type ChatGroup } from "@/lib/chat-groups";
 import { canEdit, messagePreview } from "@/lib/messages";
 import { useGroupInvites, type GroupInvite } from "@/lib/group-invites";
+import { useGroupCall } from "@/contexts/GroupCallContext";
+import { useGroupCalls, type CallType } from "@/lib/group-calls";
 import { useChatMedia } from "@/hooks/useChatMedia";
 import { GifPicker } from "@/components/GifPicker";
 import { MessageContent, keepAtEnd } from "@/components/MessageContent";
@@ -40,6 +42,8 @@ interface Profile {
 export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const { user } = useAuth();
   const { data: groups = [], isError: failed, isPending, isFetching, isFetchedAfterMount, refetch: refetchGroups } = useChatGroups(user?.id);
+  const { data: calls = [], refetch: refetchCalls } = useGroupCalls(user?.id);
+  const groupCall = useGroupCall();
   // The open group is in the address, so notifications can link to it and the phone's back button leaves it.
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedGroup = searchParams.get("group");
@@ -226,16 +230,38 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
 
   if (selectedGroup) {
     const group = groups.find(g => g.id === selectedGroup);
+    const call = calls.find(c => c.group_id === selectedGroup);
+    const inCall = groupCall.groupId === selectedGroup;
+    const startCall = async (type: CallType) => {
+      if (!group) return;
+      const { data } = await refetchCalls(); // someone may have just started one
+      const running = data?.find(c => c.group_id === group.id);
+      groupCall.join({ groupId: group.id, name: group.name, type: running?.call_type ?? type }, !running);
+    };
     return (
       <div className="h-full flex flex-col">
-        <div className="p-3 border-b border-border flex items-center gap-3 shrink-0">
-          <Button variant="ghost" size="icon" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
+        <div className="p-3 border-b border-border flex items-center gap-1 sm:gap-3 shrink-0">
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
           <h3 className="min-w-0 flex-1 truncate font-semibold">{group?.name}</h3>
-          {group && <Button variant="ghost" size="icon" disabled={muting} aria-label={group.muted ? "Turn on notifications" : "Mute notifications"} title={group.muted ? "Turn on notifications" : "Mute notifications"} onClick={() => void toggleMute(group)}>
+          {group && !call && !inCall && <>
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Start voice call" title="Start voice call" onClick={() => void startCall("audio")}><Phone className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Start video call" title="Start video call" onClick={() => void startCall("video")}><Video className="h-5 w-5" /></Button>
+          </>}
+          {group && <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={muting} aria-label={group.muted ? "Turn on notifications" : "Mute notifications"} title={group.muted ? "Turn on notifications" : "Mute notifications"} onClick={() => void toggleMute(group)}>
             {group.muted ? <BellOff className="h-5 w-5 text-muted-foreground" /> : <Bell className="h-5 w-5" />}
           </Button>}
-          <Button variant="outline" size="sm" onClick={() => setShowPeople(true)}><Users className="mr-1.5 h-4 w-4" />People</Button>
+          <Button variant="outline" size="sm" className="shrink-0 px-2.5 sm:px-3" aria-label="People" onClick={() => setShowPeople(true)}><Users className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">People</span></Button>
         </div>
+        {group && call && !inCall && (
+          <div className="flex shrink-0 items-center gap-3 border-b border-fuchsia-300/20 bg-fuchsia-500/10 px-4 py-2.5">
+            {call.call_type === "video" ? <Video className="h-5 w-5 shrink-0 text-fuchsia-300" /> : <Phone className="h-5 w-5 shrink-0 text-fuchsia-300" />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{call.call_type === "video" ? "Video call" : "Voice call"}</p>
+              <p className="truncate text-xs text-muted-foreground">{call.people} {call.people === 1 ? "person" : "people"} · started by @{call.started_by}</p>
+            </div>
+            <Button size="sm" onClick={() => groupCall.join({ groupId: group.id, name: group.name, type: call.call_type })}>Join</Button>
+          </div>
+        )}
         <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
           onLeft={() => { setShowPeople(false); setSelectedGroup(null); void refetchGroups(); }} />
         <div data-thread onLoadCapture={keepAtEnd} className="flex-1 overflow-y-auto p-4 space-y-3">
@@ -323,6 +349,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
               <p className={`truncate text-sm ${group.unread ? "font-bold" : "font-medium"}`}>{group.name}</p>
               <p className={`truncate text-xs ${group.unread ? "text-foreground" : "text-muted-foreground"}`}>{group.last_message ? `${group.last_from ?? "Someone"}: ${messagePreview(group.last_message)}` : "No messages yet"}</p>
             </div>
+            {calls.some(c => c.group_id === group.id) && <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-1 text-[10px] font-semibold text-fuchsia-300"><Phone className="h-3 w-3" />Call on now</span>}
             {group.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
             {group.unread > 0 && <span aria-label={`${group.unread} unread`} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${group.muted ? "bg-zinc-600" : "bg-fuchsia-500"}`}>{group.unread > 99 ? "99+" : group.unread}</span>}
           </button>

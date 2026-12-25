@@ -7,6 +7,8 @@ interface IncomingCallOverlayProps {
   callerName: string;
   callerAvatar?: string | null;
   callType: string;
+  /** Shown instead of "Incoming voice call". */
+  note?: string;
   onAccept: () => void;
   onDecline: () => void;
 }
@@ -15,6 +17,7 @@ export const IncomingCallOverlay = ({
   callerName,
   callerAvatar,
   callType,
+  note,
   onAccept,
   onDecline,
 }: IncomingCallOverlayProps) => {
@@ -118,11 +121,11 @@ export const IncomingCallOverlay = ({
 
       {/* Caller info */}
       <div className="text-center mb-2">
-        <p className="text-white text-3xl font-bold">{callerName}</p>
+        <p className="line-clamp-2 break-words px-6 text-3xl font-bold text-white">{callerName}</p>
       </div>
       <div className="flex items-center gap-2 mb-12">
         <PhoneIncoming className="h-5 w-5 text-green-400 animate-pulse" />
-        <p className="text-white/70 text-lg capitalize">Incoming {callType} call</p>
+        <p className="px-4 text-center text-lg text-white/70">{note ?? `Incoming ${callType === "video" ? "video" : "voice"} call`}</p>
       </div>
 
       {/* Accept / Decline buttons */}

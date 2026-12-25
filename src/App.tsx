@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { MusicPlayerProvider } from "@/contexts/MusicPlayerContext";
 import { LiquidBackground } from "@/components/LiquidBackground";
+import { GroupCallProvider } from "@/contexts/GroupCallContext";
 import { RealtimeNotifications } from "@/components/RealtimeNotifications";
 import { UniversalMusicPlayer } from "@/components/UniversalMusicPlayer";
 import { HelmetProvider } from "react-helmet-async";
@@ -109,6 +110,7 @@ const App = () => (
         <BrowserRouter basename={routerBasename}>
           <RouteMetadata />
           <AccountGate>
+          <GroupCallProvider>
           <PermissionsPrompt />
           <RealtimeNotifications />
           <PreloadMainTabs />
@@ -173,6 +175,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </GroupCallProvider>
           </AccountGate>
         </BrowserRouter>
       </MusicPlayerProvider>

@@ -69,6 +69,9 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
     // Useless once the ringing stops; the call stays in Notifications.
     case "call":
       return { title: actor, body: `${text || "Call"}: tap to answer`, url, tag: `call-${n.from_user_id ?? n.id}`, ttl: 40 };
+    // "@name started a voice call" in the group's name.
+    case "group_call":
+      return { title: clip(n.title, 60), body: `${text}: tap to join`, url, tag: `group-call-${n.chat_group_id ?? n.id}`, ttl: 40 };
     case "mention":
       return { title: "PIXEL", body: withText(`${actor} mentioned you`), url, tag: `mention-${n.id}` };
     case "story_reply":

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db";
 import { getChatState } from "@/lib/chat-state";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { MessageCircle } from "lucide-react";
 import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useNavigate } from "react-router-dom";
+import { useGroupCall } from "@/contexts/GroupCallContext";
+import { fetchGroupCalls, isInDirectCall, type GroupCallInfo } from "@/lib/group-calls";
 import { listenForTaps } from "@/lib/push";
 
 export const RealtimeNotifications = () => {
@@ -22,6 +25,10 @@ export const RealtimeNotifications = () => {
     callerName: string;
     callerAvatar: string | null;
   } | null>(null);
+  const groupCall = useGroupCall();
+  const groupCallRef = useRef(groupCall);
+  groupCallRef.current = groupCall;
+  const [groupRing, setGroupRing] = useState<{ notice: string; call: GroupCallInfo } | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -39,6 +46,15 @@ export const RealtimeNotifications = () => {
         callerAvatar: caller?.avatar_url || null,
       });
       setTimeout(() => setIncomingCall((current) => (current?.sessionId === call.id ? null : current)), left);
+    };
+
+    // A group's call: the notice only comes to those it should ring for.
+    const ringForGroup = async (notice: { id: string; type: string; chat_group_id: string | null; read: boolean }, left = RING_MS) => {
+      if (notice.type !== "group_call" || notice.read || isInDirectCall() || groupCallRef.current.groupId === notice.chat_group_id) return;
+      const call = (await fetchGroupCalls().catch(() => [])).find((one) => one.group_id === notice.chat_group_id && !one.joined);
+      if (!call) return;
+      setGroupRing({ notice: notice.id, call });
+      setTimeout(() => setGroupRing((current) => (current?.notice === notice.id ? null : current)), left);
     };
 
     // Listen for incoming calls
@@ -63,12 +79,27 @@ export const RealtimeNotifications = () => {
           if (call.status !== "ringing") setIncomingCall((current) => (current?.sessionId === call.id ? null : current));
         }
       )
+      .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "notifications", filter: `user_id=eq.${userId}` },
+        (payload) => void ringForGroup(payload.new as Parameters<typeof ringForGroup>[0]))
+      // Answered or declined on another device, or the call is over.
+      .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "notifications", filter: `user_id=eq.${userId}` }, (payload) => {
+        const notice = payload.new as { id: string; read: boolean };
+        if (notice.read) setGroupRing((current) => (current?.notice === notice.id ? null : current));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_calls" }, (payload) => {
+        const { id } = payload.old as { id: string };
+        setGroupRing((current) => (current?.call.id === id ? null : current));
+      })
       .subscribe((state) => {
         if (state !== "SUBSCRIBED") return;
+        const leftOf = (since: string) => Math.min(RING_MS, Math.max(5000, RING_MS - (Date.now() - new Date(since).getTime())));
+        void db.from("notifications").select("id, type, chat_group_id, read, created_at").eq("user_id", userId).eq("type", "group_call").eq("read", false)
+          .gt("created_at", new Date(Date.now() - RING_MS).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+          .then(({ data }) => { if (data) void ringForGroup(data, leftOf(data.created_at)); });
         // PIXEL may have been opened from the call's notification, while it was already ringing.
         void supabase.from("call_sessions").select("id, caller_id, call_type, status, created_at").eq("receiver_id", userId).eq("status", "ringing")
           .gt("created_at", new Date(Date.now() - RING_MS).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
-          .then(({ data }) => { if (data) void ring(data, Math.min(RING_MS, Math.max(5000, RING_MS - (Date.now() - new Date(data.created_at).getTime())))); });
+          .then(({ data }) => { if (data) void ring(data, leftOf(data.created_at)); });
       });
 
     // Listen for incoming messages
@@ -114,13 +145,38 @@ export const RealtimeNotifications = () => {
     if (!incomingCall) return;
     const { sessionId, callerId, type } = incomingCall;
     setIncomingCall(null);
-    if (status === "active") navigate(`/messages?with=${callerId}&answer=${type}`);
+    if (status === "active") {
+      groupCall.leave();
+      navigate(`/messages?with=${callerId}&answer=${type}`);
+    }
     const { error } = await supabase.from("call_sessions").update({ status }).eq("id", sessionId).eq("status", "ringing");
     if (error) console.error("[calls] Could not update call", error);
   };
 
+  const answerGroup = (accept: boolean) => {
+    if (!groupRing) return;
+    const { notice, call } = groupRing;
+    setGroupRing(null);
+    if (accept) {
+      navigate(`/messages?group=${call.group_id}`);
+      groupCall.join({ groupId: call.group_id, name: call.group_name, type: call.call_type });
+    }
+    // Stops it ringing on your other devices too.
+    void supabase.from("notifications").update({ read: true }).eq("id", notice).then(({ error }) => { if (error) console.error("[group-calls] Could not stop the ringing", error); });
+  };
+
   return (
     <>
+      {groupRing && !incomingCall && (
+        <IncomingCallOverlay
+          key={groupRing.notice}
+          callerName={groupRing.call.group_name}
+          callType={groupRing.call.call_type}
+          note={`@${groupRing.call.started_by} started a ${groupRing.call.call_type === "video" ? "video" : "voice"} call`}
+          onAccept={() => answerGroup(true)}
+          onDecline={() => answerGroup(false)}
+        />
+      )}
       {incomingCall && (
         <IncomingCallOverlay
           callerName={incomingCall.callerName}

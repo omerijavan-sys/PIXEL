@@ -1,12 +1,13 @@
 import { X } from "lucide-react";
 import { messagePreview } from "@/lib/messages";
+import { tr } from "@/lib/i18n";
 
 /** The message being answered, inside a reply. Tapping it goes there. */
 export function ReplyQuote({ id, name, content }: { id: string; name?: string; content?: string }) {
   return (
     <button type="button" disabled={content === undefined} className="mb-1.5 block w-full min-w-0 rounded-lg border-l-2 border-current bg-black/20 px-2.5 py-1.5 text-left text-xs opacity-80"
       onClick={(event) => event.currentTarget.closest("[data-thread]")?.querySelector(`[data-message="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-      {content === undefined ? <i>Message unsent</i> : <><b className="block truncate">{name}</b><span className="line-clamp-2 break-words">{messagePreview(content)}</span></>}
+      {content === undefined ? <i>{tr("Message unsent")}</i> : <><b className="block truncate">{name}</b><span className="line-clamp-2 break-words">{messagePreview(content)}</span></>}
     </button>
   );
 }
@@ -21,6 +22,6 @@ function Bar({ title, cancel, content, onCancel }: { title: string; cancel: stri
 }
 
 /** Above the text box while you are answering a message. */
-export const ReplyBar = ({ name, ...rest }: { name: string; content: string; onCancel: () => void }) => <Bar title={`Replying to ${name}`} cancel="Cancel reply" {...rest} />;
+export const ReplyBar = ({ name, ...rest }: { name: string; content: string; onCancel: () => void }) => <Bar title={tr("Replying to {name}", { name })} cancel={tr("Cancel reply")} {...rest} />;
 /** Above the text box while you are changing one. */
-export const EditBar = (props: { content: string; onCancel: () => void }) => <Bar title="Editing your message" cancel="Cancel editing" {...props} />;
+export const EditBar = (props: { content: string; onCancel: () => void }) => <Bar title={tr("Editing your message")} cancel={tr("Cancel editing")} {...props} />;

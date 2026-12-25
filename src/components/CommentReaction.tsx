@@ -3,6 +3,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { toast } from "sonner";
 import { db, errMessage } from "@/lib/db";
 import { POST_REACTIONS, getPostReaction, topReactions, type PostReaction } from "@/lib/reactions";
+import { tr } from "@/lib/i18n";
 
 export interface Reaction { user_id: string; reaction: string }
 
@@ -30,7 +31,7 @@ export function CommentReaction({ type, id, userId, initial }: { type: "comment"
     if (!error) return;
     console.error("[comments] Could not react", error);
     setReactions(before);
-    toast.error(errMessage(error, "Couldn't save your reaction"));
+    toast.error(errMessage(error, tr("Couldn't save your reaction")));
   };
   const later = (ms: number, run: () => void) => { clearTimeout(timer.current); timer.current = setTimeout(run, ms); };
 
@@ -39,19 +40,19 @@ export function CommentReaction({ type, id, userId, initial }: { type: "comment"
       {userId && (
         <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
           <PopoverPrimitive.Anchor asChild>
-            <button type="button" aria-label={shown ? `Remove ${shown.label} reaction` : "Like comment (hold for more reactions)"} aria-pressed={!!shown}
+            <button type="button" aria-label={shown ? tr("Remove {label} reaction", { label: shown.label }) : tr("Like comment (hold for more reactions)")} aria-pressed={!!shown}
               className={`touch-manipulation select-none py-1 font-semibold hover:text-foreground ${shown?.color ?? ""}`}
               onMouseEnter={() => later(450, () => setOpen(true))} onMouseLeave={() => later(300, () => setOpen(false))}
               onTouchStart={() => { held.current = false; later(400, () => { held.current = true; setOpen(true); }); }} onTouchEnd={() => { if (!held.current) clearTimeout(timer.current); }}
               onContextMenu={(event) => event.preventDefault()}
               onClick={() => { if (held.current) { held.current = false; return; } clearTimeout(timer.current); void react(shown ? null : "like"); }}>
-              {shown ? shown.label : "Like"}
+              {shown ? shown.label : tr("Like")}
             </button>
           </PopoverPrimitive.Anchor>
           <PopoverPrimitive.Portal>
             <PopoverPrimitive.Content side="top" align="start" sideOffset={4} collisionPadding={8} onOpenAutoFocus={(event) => event.preventDefault()}
               onMouseEnter={() => clearTimeout(timer.current)} onMouseLeave={() => later(300, () => setOpen(false))}
-              aria-label="Choose a reaction" className="z-[100] flex gap-0.5 rounded-full border border-white/10 bg-[#15131a] px-2 py-1 shadow-xl">
+              aria-label={tr("Choose a reaction")} className="z-[100] flex gap-0.5 rounded-full border border-white/10 bg-[#15131a] px-2 py-1 shadow-xl">
               {POST_REACTIONS.map((reaction) => (
                 <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => void react(reaction.key)}
                   className={`rounded-full p-1 text-2xl leading-none transition-transform hover:scale-125 ${shown?.key === reaction.key ? "bg-white/15" : ""}`}>{reaction.emoji}</button>
@@ -60,7 +61,7 @@ export function CommentReaction({ type, id, userId, initial }: { type: "comment"
           </PopoverPrimitive.Portal>
         </PopoverPrimitive.Root>
       )}
-      {reactions.length > 0 && <span className="flex items-center gap-0.5" aria-label={`${reactions.length} ${reactions.length === 1 ? "reaction" : "reactions"}`}><span aria-hidden className="tracking-tighter">{topReactions(reactions).map((reaction) => reaction.emoji).join("")}</span><span aria-hidden>{reactions.length}</span></span>}
+      {reactions.length > 0 && <span className="flex items-center gap-0.5" aria-label={reactions.length === 1 ? tr("{count} reaction", { count: reactions.length }) : tr("{count} reactions", { count: reactions.length })}><span aria-hidden className="tracking-tighter">{topReactions(reactions).map((reaction) => reaction.emoji).join("")}</span><span aria-hidden>{reactions.length}</span></span>}
     </>
   );
 }

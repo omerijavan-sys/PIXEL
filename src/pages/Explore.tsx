@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Images, Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { tr, trText } from "@/lib/i18n";
 
 /** Words that put a post under each topic, matched whole, with or without a # in front. */
 const TOPICS: Record<string, string> = {
@@ -96,16 +97,16 @@ const Explore = () => {
         <div className="mb-4">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Sparkles className="h-6 w-6 text-primary" />
-            Discover
+            {tr("Discover")}
           </h1>
-          <p className="text-sm text-muted-foreground">Fresh posts, people, and ideas</p>
+          <p className="text-sm text-muted-foreground">{tr("Fresh posts, people, and ideas")}</p>
         </div>
 
         <div className="relative mb-3">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
-            placeholder={searchMode === "people" ? "Search people..." : "Search posts, captions, tags..."}
+            placeholder={searchMode === "people" ? tr("Search people...") : tr("Search posts, captions, tags...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-11 h-12 rounded-full liquid-glass border-none"
@@ -121,7 +122,7 @@ const Explore = () => {
                 : "liquid-glass text-muted-foreground"
             }`}
           >
-            <ImageIcon className="inline h-4 w-4 mr-1" /> Posts
+            <ImageIcon className="inline h-4 w-4 mr-1" /> {tr("Posts")}
           </button>
           <button
             onClick={() => setSearchMode("people")}
@@ -131,7 +132,7 @@ const Explore = () => {
                 : "liquid-glass text-muted-foreground"
             }`}
           >
-            <Users className="inline h-4 w-4 mr-1" /> People
+            <Users className="inline h-4 w-4 mr-1" /> {tr("People")}
           </button>
         </div>
 
@@ -148,7 +149,7 @@ const Explore = () => {
                 }`}
               >
                 {tag === "Trending" && <TrendingUp className="inline h-3 w-3 mr-1" />}
-                {tag}
+                {trText(tag)}
               </button>
             ))}
           </div>
@@ -159,9 +160,9 @@ const Explore = () => {
         {searchMode === "people" ? (
           <div className="space-y-2">
             {people.length === 0 && searchQuery.trim() ? (
-              <p className="text-center text-muted-foreground py-12">No people found</p>
+              <p className="text-center text-muted-foreground py-12">{tr("No people found")}</p>
             ) : !searchQuery.trim() ? (
-              <p className="text-center text-muted-foreground py-12">Type a name to search</p>
+              <p className="text-center text-muted-foreground py-12">{tr("Type a name to search")}</p>
             ) : (
               people.map((person) => (
                 <Link
@@ -192,7 +193,7 @@ const Explore = () => {
             ) : (
               <div className="grid grid-cols-3 auto-rows-[110px] sm:auto-rows-[140px] gap-1.5">
                 {filteredPosts.map((post, i) => (
-                  <Link key={post.id} to={`/post/${post.id}`} aria-label={`Open post by ${post.profiles?.username ?? "user"}`} className={tileClass(i)}>
+                  <Link key={post.id} to={`/post/${post.id}`} aria-label={tr("Open post by {username}", { username: post.profiles?.username ?? tr("user") })} className={tileClass(i)}>
                   <Card className="h-full w-full overflow-hidden group relative border-none">
                     {post.media_type === "video" && post.video_url ? (
                       <>
@@ -201,23 +202,23 @@ const Explore = () => {
                       </>
                     ) : !post.image_url ? (
                       <span className="flex h-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
-                        <span className="line-clamp-4">{post.caption || "Post"}</span>
+                        <span className="line-clamp-4">{post.caption || tr("Post")}</span>
                       </span>
                     ) : (
                       <>
                         <ProtectedImage
                           src={post.image_url}
                           bucket="posts"
-                          alt={post.caption || "Post"}
+                          alt={post.caption || tr("Post")}
                           loading="lazy"
                           className="w-full h-full object-cover transition-transform group-hover:scale-105"
                         />
-                        {post.photos?.length > 1 && <Images aria-label={`${post.photos.length} photos`} className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />}
+                        {post.photos?.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-1.5 right-1.5 h-4 w-4 text-white drop-shadow" />}
                       </>
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <p className="text-[10px] text-white truncate">
-                        @{post.profiles?.username || "user"}
+                        @{post.profiles?.username || tr("user")}
                       </p>
                     </div>
                   </Card>
@@ -226,7 +227,7 @@ const Explore = () => {
               </div>
             )}
             {!loading && filteredPosts.length === 0 && (
-              <div className="text-center py-12 text-muted-foreground">No posts found</div>
+              <div className="text-center py-12 text-muted-foreground">{tr("No posts found")}</div>
             )}
           </>
         )}

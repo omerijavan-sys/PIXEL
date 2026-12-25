@@ -22,6 +22,7 @@ import { deleteMyContent } from "@/lib/delete-content";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
+import { tr } from "@/lib/i18n";
 
 interface GroupMessage {
   id: string;
@@ -92,7 +93,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const missing = !!selectedGroup && isFetchedAfterMount && !isFetching && !failed && !groups.some((group) => group.id === selectedGroup);
   useEffect(() => {
     if (!missing) return;
-    toast.error("You're not in that group any more");
+    toast.error(tr("You're not in that group any more"));
     setSelectedGroup(null);
   }, [missing, setSelectedGroup]);
 
@@ -107,8 +108,8 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const toggleMute = async (group: ChatGroup) => {
     setMuting(true);
     const { error } = await db.rpc("mute_chat_group", { _group: group.id, _muted: !group.muted });
-    if (error) toast.error(errMessage(error, "That didn't work. Try again."));
-    else toast.success(group.muted ? "You'll get notifications from this group" : "Muted. You won't get notifications from this group");
+    if (error) toast.error(errMessage(error, tr("That didn't work. Try again.")));
+    else toast.success(group.muted ? tr("You'll get notifications from this group") : tr("Muted. You won't get notifications from this group"));
     await refetchGroups();
     setMuting(false);
   };
@@ -116,12 +117,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const answerInvite = async (invite: GroupInvite, accept: boolean) => {
     setAnswering(true);
     const { error } = await db.rpc("answer_group_invite", { _group: invite.group_id, _accept: accept });
-    if (error) toast.error(errMessage(error, "That didn't work. Try again."));
+    if (error) toast.error(errMessage(error, tr("That didn't work. Try again.")));
     await Promise.all([refetchInvites(), refetchGroups()]);
     setAnswering(false);
     if (error) return;
     if (accept) setSelectedGroup(invite.group_id);
-    else toast.success("Invite declined");
+    else toast.success(tr("Invite declined"));
   };
 
   const dropMessage = (id: string) => {
@@ -163,9 +164,9 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     const { data, error } = await db.rpc("create_chat_group", { _name: groupName, _people: selectedMembers });
     if (error) {
       console.error("[groups] Could not create", error);
-      toast.error(errMessage(error, "Couldn't create the group. Try again."));
+      toast.error(errMessage(error, tr("Couldn't create the group. Try again.")));
     } else {
-      toast.success(selectedMembers.length ? "Group created and invites sent" : "Group created");
+      toast.success(selectedMembers.length ? tr("Group created and invites sent") : tr("Group created"));
       setShowCreate(false);
       setGroupName("");
       setSelectedMembers([]);
@@ -181,7 +182,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     const { data: sent, error } = await supabase.from("group_messages").insert({ group_id: selectedGroup, sender_id: user.id, content, reply_to: replyTo?.id ?? null }).select().single();
     if (error) {
       console.error("[groups] Could not send", error);
-      toast.error("Couldn't send your message. Try again.");
+      toast.error(tr("Couldn't send your message. Try again."));
       return false;
     }
     setReplyTo(null);
@@ -200,7 +201,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
       const { data, error } = await db.rpc("edit_message", { _type: "group_message", _id: editing.id, _text: text });
       if (error) {
         console.error("[groups] Could not edit", error);
-        toast.error(errMessage(error, "Couldn't change your message. Try again."));
+        toast.error(errMessage(error, tr("Couldn't change your message. Try again.")));
       } else {
         applyUpdate({ id: editing.id, content: text, edited_at: data as string });
         stopEditing();
@@ -213,19 +214,19 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   };
 
   const unsend = async (id: string) => {
-    if (!window.confirm("Unsend this message? It disappears for everyone, but some may have already read it.")) return;
+    if (!window.confirm(tr("Unsend this message? It disappears for everyone, but some may have already read it."))) return;
     try {
       await deleteMyContent("group_message", id);
       dropMessage(id);
     } catch (error) {
       console.error("[groups] Could not unsend", error);
-      toast.error("Couldn't unsend that message. Try again.");
+      toast.error(tr("Couldn't unsend that message. Try again."));
     }
   };
 
   const getSenderName = (senderId: string) => {
-    if (senderId === user?.id) return "You";
-    return profiles?.find(p => p.id === senderId)?.username || "Unknown";
+    if (senderId === user?.id) return tr("You");
+    return profiles?.find(p => p.id === senderId)?.username || tr("Unknown");
   };
 
   if (selectedGroup) {
@@ -241,25 +242,25 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     return (
       <div className="h-full flex flex-col">
         <div className="p-3 border-b border-border flex items-center gap-1 sm:gap-3 shrink-0">
-          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Back to groups" onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" className="shrink-0" aria-label={tr("Back to groups")} onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
           <h3 className="min-w-0 flex-1 truncate font-semibold">{group?.name}</h3>
           {group && !call && !inCall && <>
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Start voice call" title="Start voice call" onClick={() => void startCall("audio")}><Phone className="h-5 w-5" /></Button>
-            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label="Start video call" title="Start video call" onClick={() => void startCall("video")}><Video className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("Start voice call")} title={tr("Start voice call")} onClick={() => void startCall("audio")}><Phone className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("Start video call")} title={tr("Start video call")} onClick={() => void startCall("video")}><Video className="h-5 w-5" /></Button>
           </>}
-          {group && <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={muting} aria-label={group.muted ? "Turn on notifications" : "Mute notifications"} title={group.muted ? "Turn on notifications" : "Mute notifications"} onClick={() => void toggleMute(group)}>
+          {group && <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={muting} aria-label={group.muted ? tr("Turn on notifications") : tr("Mute notifications")} title={group.muted ? tr("Turn on notifications") : tr("Mute notifications")} onClick={() => void toggleMute(group)}>
             {group.muted ? <BellOff className="h-5 w-5 text-muted-foreground" /> : <Bell className="h-5 w-5" />}
           </Button>}
-          <Button variant="outline" size="sm" className="shrink-0 px-2.5 sm:px-3" aria-label="People" onClick={() => setShowPeople(true)}><Users className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">People</span></Button>
+          <Button variant="outline" size="sm" className="shrink-0 px-2.5 sm:px-3" aria-label={tr("People")} onClick={() => setShowPeople(true)}><Users className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{tr("People")}</span></Button>
         </div>
         {group && call && !inCall && (
           <div className="flex shrink-0 items-center gap-3 border-b border-fuchsia-300/20 bg-fuchsia-500/10 px-4 py-2.5">
             {call.call_type === "video" ? <Video className="h-5 w-5 shrink-0 text-fuchsia-300" /> : <Phone className="h-5 w-5 shrink-0 text-fuchsia-300" />}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{call.call_type === "video" ? "Video call" : "Voice call"}</p>
-              <p className="truncate text-xs text-muted-foreground">{call.people} {call.people === 1 ? "person" : "people"} · started by @{call.started_by}</p>
+              <p className="truncate text-sm font-medium">{call.call_type === "video" ? tr("Video call") : tr("Voice call")}</p>
+              <p className="truncate text-xs text-muted-foreground">{call.people === 1 ? tr("{people} person · started by @{started_by}", { people: call.people, started_by: call.started_by }) : tr("{people} people · started by @{started_by}", { people: call.people, started_by: call.started_by })}</p>
             </div>
-            <Button size="sm" onClick={() => groupCall.join({ groupId: group.id, name: group.name, type: call.call_type })}>Join</Button>
+            <Button size="sm" onClick={() => groupCall.join({ groupId: group.id, name: group.name, type: call.call_type })}>{tr("Join")}</Button>
           </div>
         )}
         <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
@@ -276,11 +277,11 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
                 <MessageContent content={msg.content} own={msg.sender_id === user?.id} />
                 <p className="text-[10px] opacity-60 mt-1 flex flex-wrap items-center gap-x-2">
                   {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  {msg.edited_at && <span>Edited</span>}
-                  <button type="button" className="py-1 hover:underline" onClick={() => { if (editing) stopEditing(); setReplyTo(msg); }}>Reply</button>
-                  {msg.sender_id === user?.id && canEdit(msg) && <button type="button" className="py-1 hover:underline" onClick={() => startEditing(msg)}>Edit</button>}
-                  {msg.sender_id === user?.id && <button type="button" className="py-1 hover:underline" onClick={() => void unsend(msg.id)}>Unsend</button>}
-                  <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">Report</ReportButton>
+                  {msg.edited_at && <span>{tr("Edited")}</span>}
+                  <button type="button" className="py-1 hover:underline" onClick={() => { if (editing) stopEditing(); setReplyTo(msg); }}>{tr("Reply")}</button>
+                  {msg.sender_id === user?.id && canEdit(msg) && <button type="button" className="py-1 hover:underline" onClick={() => startEditing(msg)}>{tr("Edit")}</button>}
+                  {msg.sender_id === user?.id && <button type="button" className="py-1 hover:underline" onClick={() => void unsend(msg.id)}>{tr("Unsend")}</button>}
+                  <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">{tr("Report")}</ReportButton>
                 </p>
               </div>
             </div>
@@ -292,19 +293,19 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
           {editing && <EditBar content={editing.content} onCancel={() => stopEditing()} />}
           {isRecording ? (
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="icon" aria-label="Cancel recording" onClick={cancelRecording}><X className="h-5 w-5" /></Button>
-              <span className="flex flex-1 items-center gap-2 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-rose-500" />Recording... {recordingTime}s</span>
-              <Button size="icon" aria-label="Send voice message" onClick={stopRecording}><Send className="h-5 w-5" /></Button>
+              <Button variant="ghost" size="icon" aria-label={tr("Cancel recording")} onClick={cancelRecording}><X className="h-5 w-5" /></Button>
+              <span className="flex flex-1 items-center gap-2 text-sm"><span className="h-3 w-3 animate-pulse rounded-full bg-rose-500" />{tr("Recording... {recordingTime}s", { recordingTime })}</span>
+              <Button size="icon" aria-label={tr("Send voice message")} onClick={stopRecording}><Send className="h-5 w-5" /></Button>
             </div>
           ) : (
             <div className="flex items-center gap-1">
               {!editing && <>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label="Attach photo or video" onClick={() => fileInput.current?.click()}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</Button>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-[10px] font-semibold" aria-label="GIF" onClick={() => setGifOpen(true)}>GIF</Button>
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label="Record voice message" onClick={() => void startRecording()}><Mic className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label={tr("Attach photo or video")} onClick={() => fileInput.current?.click()}>{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-[10px] font-semibold" aria-label={tr("GIF")} onClick={() => setGifOpen(true)}>{tr("GIF")}</Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={uploading} aria-label={tr("Record voice message")} onClick={() => void startRecording()}><Mic className="h-4 w-4" /></Button>
               </>}
-              <Input value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void sendMessage(); }} placeholder="Type a message..." aria-label="Type a message" className="min-w-0 flex-1" />
-              <Button onClick={() => void sendMessage()} size="icon" className="shrink-0" disabled={!messageText.trim()} aria-label={editing ? "Save changes" : "Send message"}><Send className="h-5 w-5" /></Button>
+              <Input value={messageText} onChange={e => setMessageText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void sendMessage(); }} placeholder={tr("Type a message...")} aria-label={tr("Type a message")} className="min-w-0 flex-1" />
+              <Button onClick={() => void sendMessage()} size="icon" className="shrink-0" disabled={!messageText.trim()} aria-label={editing ? tr("Save changes") : tr("Send message")}><Send className="h-5 w-5" /></Button>
             </div>
           )}
           <input ref={fileInput} type="file" accept="image/*,video/*" className="hidden" onChange={e => void handleFileSelect(e)} />
@@ -318,10 +319,10 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     <div className="h-full flex flex-col">
       <div className="p-3 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" aria-label="Back to messages" onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
-          <h3 className="font-semibold">Group chats</h3>
+          <Button variant="ghost" size="icon" aria-label={tr("Back to messages")} onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
+          <h3 className="font-semibold">{tr("Group chats")}</h3>
         </div>
-        <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> New</Button>
+        <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> {tr("New")}</Button>
       </div>
       <div className="flex-1 overflow-y-auto">
         {invites.map((invite) => (
@@ -329,17 +330,17 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10"><AvatarImage src={invite.from_avatar ?? undefined} alt="" className="object-cover" /><AvatarFallback>{invite.from_username[0]?.toUpperCase()}</AvatarFallback></Avatar>
               <div className="min-w-0"><p className="break-words text-sm font-medium">{invite.name}</p>
-                <p className="text-xs text-muted-foreground"><Link to={`/profile/${invite.from_id}`} className="underline">@{invite.from_username}</Link> invited you · {invite.members} {invite.members === 1 ? "person" : "people"}</p></div>
+                <p className="text-xs text-muted-foreground"><Link to={`/profile/${invite.from_id}`} className="underline">@{invite.from_username}</Link> {invite.members === 1 ? tr("invited you · {members} person", { members: invite.members }) : tr("invited you · {members} people", { members: invite.members })}</p></div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button size="sm" variant="outline" disabled={answering} onClick={() => void answerInvite(invite, false)}>Decline</Button>
-              <Button size="sm" disabled={answering} onClick={() => void answerInvite(invite, true)}>Join</Button>
+              <Button size="sm" variant="outline" disabled={answering} onClick={() => void answerInvite(invite, false)}>{tr("Decline")}</Button>
+              <Button size="sm" disabled={answering} onClick={() => void answerInvite(invite, true)}>{tr("Join")}</Button>
             </div>
           </div>
         ))}
-        {failed && <p className="py-12 text-center text-sm text-muted-foreground">Couldn't load your groups. <button type="button" className="underline" onClick={() => void refetchGroups()}>Try again</button></p>}
-        {isPending && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin" aria-label="Loading" />}
-        {!failed && !isPending && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">No groups yet. Create one!</p>}
+        {failed && <p className="py-12 text-center text-sm text-muted-foreground">{tr("Couldn't load your groups.")} <button type="button" className="underline" onClick={() => void refetchGroups()}>{tr("Try again")}</button></p>}
+        {isPending && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin" aria-label={tr("Loading")} />}
+        {!failed && !isPending && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">{tr("No groups yet. Create one!")}</p>}
         {groups.map(group => (
           <button type="button" key={group.id} onClick={() => setSelectedGroup(group.id)} className="w-full p-4 text-left hover:bg-accent/10 transition-colors flex items-center gap-3">
             <div className="h-10 w-10 shrink-0 rounded-full bg-primary/20 flex items-center justify-center">
@@ -347,23 +348,23 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             </div>
             <div className="min-w-0 flex-1">
               <p className={`truncate text-sm ${group.unread ? "font-bold" : "font-medium"}`}>{group.name}</p>
-              <p className={`truncate text-xs ${group.unread ? "text-foreground" : "text-muted-foreground"}`}>{group.last_message ? `${group.last_from ?? "Someone"}: ${messagePreview(group.last_message)}` : "No messages yet"}</p>
+              <p className={`truncate text-xs ${group.unread ? "text-foreground" : "text-muted-foreground"}`}>{group.last_message ? `${group.last_from ?? tr("Someone")}: ${messagePreview(group.last_message)}` : tr("No messages yet")}</p>
             </div>
-            {calls.some(c => c.group_id === group.id) && <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-1 text-[10px] font-semibold text-fuchsia-300"><Phone className="h-3 w-3" />Call on now</span>}
-            {group.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Muted" />}
-            {group.unread > 0 && <span aria-label={`${group.unread} unread`} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${group.muted ? "bg-zinc-600" : "bg-fuchsia-500"}`}>{group.unread > 99 ? "99+" : group.unread}</span>}
+            {calls.some(c => c.group_id === group.id) && <span className="flex shrink-0 items-center gap-1 rounded-full bg-fuchsia-500/15 px-2 py-1 text-[10px] font-semibold text-fuchsia-300"><Phone className="h-3 w-3" />{tr("Call on now")}</span>}
+            {group.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={tr("Muted")} />}
+            {group.unread > 0 && <span aria-label={tr("{unread} unread", { unread: group.unread })} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${group.muted ? "bg-zinc-600" : "bg-fuchsia-500"}`}>{group.unread > 99 ? "99+" : group.unread}</span>}
           </button>
         ))}
       </div>
 
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="glass max-h-[80vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>New group chat</DialogTitle><DialogDescription>Everyone you pick gets an invite and chooses whether to join.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("New group chat")}</DialogTitle><DialogDescription>{tr("Everyone you pick gets an invite and chooses whether to join.")}</DialogDescription></DialogHeader>
           <div className="space-y-4">
-            <Input value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="Group name" aria-label="Group name" maxLength={60} />
+            <Input value={groupName} onChange={e => setGroupName(e.target.value)} placeholder={tr("Group name")} aria-label={tr("Group name")} maxLength={60} />
             <PeoplePicker people={profiles ?? []} picked={selectedMembers} onChange={setSelectedMembers} />
             <Button className="w-full" onClick={createGroup} disabled={!groupName.trim() || creating}>
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create group"}
+              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : tr("Create group")}
             </Button>
           </div>
         </DialogContent>

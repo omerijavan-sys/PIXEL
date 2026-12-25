@@ -1,15 +1,16 @@
 import { Gauge } from "lucide-react";
 import { type AutoLoad, type LiteSettings, setLiteSettings, useLiteSettings } from "@/lib/lite";
+import { tr } from "@/lib/i18n";
 
 const CHOICES: { value: AutoLoad; label: string }[] = [
-  { value: "never", label: "Tap to load" },
-  { value: "wifi", label: "On Wi-Fi" },
-  { value: "always", label: "Always" },
+  { value: "never", label: tr("Tap to load") },
+  { value: "wifi", label: tr("On Wi-Fi") },
+  { value: "always", label: tr("Always") },
 ];
 
 const ROWS: { key: keyof LiteSettings; label: string; description: string }[] = [
-  { key: "videos", label: "Videos and Reels", description: "When videos start downloading and playing by themselves" },
-  { key: "photos", label: "Photos in posts", description: "When photos in the feed load by themselves" },
+  { key: "videos", label: tr("Videos and Reels"), description: tr("When videos start downloading and playing by themselves") },
+  { key: "photos", label: tr("Photos in posts"), description: tr("When photos in the feed load by themselves") },
 ];
 
 /** PIXEL Lite's Data saver: choose what loads without a tap. Only shown in Lite. */
@@ -17,8 +18,8 @@ export function DataSaverSettings() {
   const settings = useLiteSettings();
   return (
     <section className="mb-6" aria-labelledby="data-saver-title">
-      <h2 id="data-saver-title" className="flex items-center gap-2 px-1 text-base font-semibold"><Gauge className="h-4 w-4" /> Data saver</h2>
-      <p className="mb-2 px-1 text-xs text-muted-foreground">PIXEL Lite downloads less. Photos you send and post are made smaller, and videos wait for a tap.</p>
+      <h2 id="data-saver-title" className="flex items-center gap-2 px-1 text-base font-semibold"><Gauge className="h-4 w-4" /> {tr("Data saver")}</h2>
+      <p className="mb-2 px-1 text-xs text-muted-foreground">{tr("PIXEL Lite downloads less. Photos you send and post are made smaller, and videos wait for a tap.")}</p>
       <div className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {ROWS.map((row) => (
           <div key={row.key} className="px-4 py-3">

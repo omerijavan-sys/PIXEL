@@ -1,5 +1,6 @@
 // Pure helpers for pixel-push: request validation and push text. Kept free of
 // Deno and network APIs so they can be unit-tested with Bun.
+import { noticeInSwahili } from "./notices-sw.ts";
 import { notificationUrl } from "./notification-url.ts";
 
 export type PushRequest =
@@ -55,29 +56,39 @@ const withStored = (n: NotificationRow, text: string, quote = false) => {
   return text ? `${lead}: ${quote ? `"${text}"` : text}` : lead;
 };
 
-export function buildPush(n: NotificationRow, actorName: string | null): PushMessage {
-  const actor = clip(actorName || "Someone", 40);
+const SWAHILI: Record<string, string> = {
+  Someone: "Mtu", "Sent you a message": "Amekutumia ujumbe", Photo: "Picha", "Voice message": "Ujumbe wa sauti", Call: "Simu",
+  "tap to answer": "gusa ili upokee", "tap to join": "gusa ili ujiunge", "mentioned you": "amekutaja",
+  "replied to your story": "amejibu stori yako", "reacted to your story": "ameonyesha hisia kwenye stori yako",
+  From: "Kutoka kwa", "You have a new notification": "Una arifa mpya",
+};
+
+/** `language` is the one PIXEL is set to on the phone that gets it. */
+export function buildPush(notice: NotificationRow, actorName: string | null, language = "en"): PushMessage {
+  const say = (text: string) => (language === "sw" ? SWAHILI[text] ?? text : text);
+  const n = language === "sw" ? noticeInSwahili(notice) : notice;
+  const actor = clip(actorName || say("Someone"), 40);
   const text = clip(n.body ?? "", 140);
   const withText = (lead: string, sep = ": ") => (text ? `${lead}${sep}${text}` : lead);
   const url = notificationUrl(n) ?? "/notifications";
   switch (n.type) {
     case "message":
-      return { title: actor, body: text || "Sent you a message", url, tag: `dm-${n.from_user_id ?? n.id}` };
+      return { title: actor, body: ["Photo", "Voice message"].includes(text) ? say(text) : text || say("Sent you a message"), url, tag: `dm-${n.from_user_id ?? n.id}` };
     // The group's name, then "@name: text". One per group on the phone, showing the newest.
     case "group_message":
       return { title: clip(n.title, 60), body: text, url, tag: `group-${n.chat_group_id ?? n.id}` };
     // Useless once the ringing stops; the call stays in Notifications.
     case "call":
-      return { title: actor, body: `${text || "Call"}: tap to answer`, url, tag: `call-${n.from_user_id ?? n.id}`, ttl: 40 };
+      return { title: actor, body: `${text || say("Call")}: ${say("tap to answer")}`, url, tag: `call-${n.from_user_id ?? n.id}`, ttl: 40 };
     // "@name started a voice call" in the group's name.
     case "group_call":
-      return { title: clip(n.title, 60), body: `${text}: tap to join`, url, tag: `group-call-${n.chat_group_id ?? n.id}`, ttl: 40 };
+      return { title: clip(n.title, 60), body: `${text}: ${say("tap to join")}`, url, tag: `group-call-${n.chat_group_id ?? n.id}`, ttl: 40 };
     case "mention":
-      return { title: "PIXEL", body: withText(`${actor} mentioned you`), url, tag: `mention-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} ${say("mentioned you")}`), url, tag: `mention-${n.id}` };
     case "story_reply":
-      return { title: "PIXEL", body: withText(`${actor} replied to your story`), url, tag: `story-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} ${say("replied to your story")}`), url, tag: `story-${n.id}` };
     case "story_reaction":
-      return { title: "PIXEL", body: withText(`${actor} reacted to your story`, " "), url, tag: `story-${n.id}` };
+      return { title: "PIXEL", body: withText(`${actor} ${say("reacted to your story")}`, " "), url, tag: `story-${n.id}` };
     // Likes and comments are written by database triggers with the person's name
     // already in the title ("Amina commented on your post"); the body is the text.
     case "like":
@@ -108,7 +119,7 @@ export function buildPush(n: NotificationRow, actorName: string | null): PushMes
     default:
       return {
         title: clip(n.title || "PIXEL", 80),
-        body: text || (n.from_user_id ? `From ${actor}` : "You have a new notification"),
+        body: text || (n.from_user_id ? `${say("From")} ${actor}` : say("You have a new notification")),
         url,
         tag: `n-${n.id}`,
       };

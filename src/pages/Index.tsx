@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
+import { LanguageLinks } from "@/components/LanguageChoice";
 import { useAuth } from "@/contexts/AuthContext";
+import { tr } from "@/lib/i18n";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -22,11 +24,11 @@ const Index = () => {
         </div>
         
         <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] bg-clip-text text-transparent">
-          Share Your Moments
+          {tr("Share Your Moments")}
         </h1>
         
         <p className="text-xl text-muted-foreground max-w-md mx-auto">
-          Connect with friends and share your life through photos on PIXEL
+          {tr("Connect with friends and share your life through photos on PIXEL")}
         </p>
 
         <div className="flex gap-4 justify-center">
@@ -35,10 +37,11 @@ const Index = () => {
             className="bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity px-8"
             size="lg"
           >
-            Get Started
+            {tr("Get Started")}
           </Button>
         </div>
-        <Button asChild variant="link"><Link to="/about">About PIXEL</Link></Button>
+        <Button asChild variant="link"><Link to="/about">{tr("About PIXEL")}</Link></Button>
+        <LanguageLinks />
       </div>
     </div>
   );

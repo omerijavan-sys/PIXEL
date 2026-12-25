@@ -1,5 +1,6 @@
 import { useLocation } from "react-router-dom";
 import { useEffect } from "react";
+import { tr } from "@/lib/i18n";
 
 const NotFound = () => {
   const location = useLocation();
@@ -12,9 +13,9 @@ const NotFound = () => {
     <div className="flex min-h-screen items-center justify-center relative z-10">
       <div className="text-center glass rounded-2xl p-12">
         <h1 className="mb-4 text-4xl font-bold text-foreground">404</h1>
-        <p className="mb-4 text-xl text-muted-foreground">Oops! Page not found</p>
+        <p className="mb-4 text-xl text-muted-foreground">{tr("Oops! Page not found")}</p>
         <a href="/" className="text-primary underline hover:text-accent">
-          Return to Home
+          {tr("Return to Home")}
         </a>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { tr } from "@/lib/i18n";
 
 /**
  * PIXEL Lite: the same app built with VITE_LITE=true, for low-end phones and small data plans.
@@ -6,7 +7,7 @@ import { useEffect, useSyncExternalStore } from "react";
  */
 export const IS_LITE = import.meta.env.VITE_LITE === "true";
 
-export const APP_NAME = IS_LITE ? "PIXEL Lite" : "PIXEL";
+export const APP_NAME = IS_LITE ? tr("PIXEL Lite") : "PIXEL";
 
 /** "wifi" means only while on Wi-Fi; Android tells the app which network it is on. */
 export type AutoLoad = "always" | "wifi" | "never";

@@ -16,6 +16,7 @@ import { Devices } from "@/components/Devices";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { setDeactivated } from "@/lib/account";
+import { tr, trRich, trText } from "@/lib/i18n";
 
 type AccountSettings = { is_private: boolean; profile_locked: boolean; show_activity: boolean };
 type UserSummary = { id: string; username: string; avatar_url: string | null };
@@ -79,7 +80,7 @@ const PrivacySecurity = () => {
     void Promise.all([loadAccountSettings(), loadSocialSettings()])
       .catch((error: unknown) => {
         console.error("[privacy-settings] Could not load settings", error);
-        if (active) toast.error("Could not load privacy settings.");
+        if (active) toast.error(tr("Could not load privacy settings."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -95,15 +96,15 @@ const PrivacySecurity = () => {
     if (error) {
       setSettings(previous);
       console.error("[privacy-settings] Could not save preference", error);
-      toast.error("Could not save this setting.");
+      toast.error(tr("Could not save this setting."));
       return;
     }
     if (field === "is_private") {
-      toast.success(value ? "Your account is now private" : "Your account is now public");
+      toast.success(value ? tr("Your account is now private") : tr("Your account is now public"));
     } else if (field === "profile_locked") {
-      toast.success(value ? "Profile lock enabled. Only friends can view your posts and stories." : "Profile lock disabled.");
+      toast.success(value ? tr("Profile lock enabled. Only friends can view your posts and stories.") : tr("Profile lock disabled."));
     } else {
-      toast.success(value ? "Activity status is visible" : "Activity status is hidden");
+      toast.success(value ? tr("Activity status is visible") : tr("Activity status is hidden"));
     }
   };
 
@@ -114,22 +115,22 @@ const PrivacySecurity = () => {
     });
     if (error) {
       console.error("[privacy-settings] Could not respond to follow request", error);
-      toast.error("Could not update follow request.");
+      toast.error(tr("Could not update follow request."));
       return;
     }
     setRequests((current) => current.filter((request) => request.requester_id !== requesterId));
-    toast.success(accept ? "Follow request approved" : "Follow request declined");
+    toast.success(accept ? tr("Follow request approved") : tr("Follow request declined"));
   };
 
   const unblock = async (targetId: string) => {
     const { error } = await supabase.rpc("unblock_user", { p_target_id: targetId });
     if (error) {
       console.error("[privacy-settings] Could not unblock account", error);
-      toast.error("Could not unblock this account.");
+      toast.error(tr("Could not unblock this account."));
       return;
     }
     setBlockedAccounts((current) => current.filter((account) => account.blocked_id !== targetId));
-    toast.success("Account unblocked");
+    toast.success(tr("Account unblocked"));
   };
 
   const beginMfaSetup = async () => {
@@ -148,7 +149,7 @@ const PrivacySecurity = () => {
       setEnrollment(data);
     } catch (error) {
       console.error("[privacy-settings] Could not enroll authenticator", error);
-      toast.error(error instanceof Error ? error.message : "Could not start two-factor setup.");
+      toast.error(error instanceof Error ? trText(error.message) : tr("Could not start two-factor setup."));
     } finally {
       setMfaLoading(false);
     }
@@ -170,10 +171,10 @@ const PrivacySecurity = () => {
       setFactorId(enrollment.id);
       setEnrollment(null);
       setVerificationCode("");
-      toast.success("Two-factor authentication enabled");
+      toast.success(tr("Two-factor authentication enabled"));
     } catch (error) {
       console.error("[privacy-settings] Could not verify authenticator", error);
-      toast.error(error instanceof Error ? error.message : "The code could not be verified.");
+      toast.error(error instanceof Error ? trText(error.message) : tr("The code could not be verified."));
     } finally {
       setMfaLoading(false);
     }
@@ -186,21 +187,21 @@ const PrivacySecurity = () => {
     setMfaLoading(false);
     if (error) {
       console.error("[privacy-settings] Could not disable authenticator", error);
-      toast.error(error.message);
+      toast.error(trText(error.message));
       return;
     }
     setFactorId(null);
-    toast.success("Two-factor authentication disabled");
+    toast.success(tr("Two-factor authentication disabled"));
   };
 
   const deactivate = async () => {
-    if (!window.confirm("Deactivate your account? People won't see your profile, posts or comments. Messages you've already sent stay in their chats with your name. Open PIXEL and choose Reactivate to come back.")) return;
+    if (!window.confirm(tr("Deactivate your account? People won't see your profile, posts or comments. Messages you've already sent stay in their chats with your name. Open PIXEL and choose Reactivate to come back."))) return;
     try {
       await setDeactivated(true);
       window.location.assign(`${import.meta.env.BASE_URL}home`);
     } catch (error) {
       console.error("[privacy-settings] Could not deactivate", error);
-      toast.error("Could not deactivate your account. Try again.");
+      toast.error(tr("Could not deactivate your account. Try again."));
     }
   };
 
@@ -214,30 +215,30 @@ const PrivacySecurity = () => {
       <main className="container mx-auto max-w-lg px-4 py-6">
         <div className="mb-6 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate("/settings")}><ArrowLeft className="h-5 w-5" /></Button>
-          <h1 className="text-2xl font-bold">Privacy & Security</h1>
+          <h1 className="text-2xl font-bold">{tr("Privacy & Security")}</h1>
         </div>
 
         <div className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Privacy</h2>
+          <h2 className="text-sm font-semibold uppercase text-muted-foreground">{tr("Privacy")}</h2>
           <Card><CardContent className="space-y-5 p-4">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Lock className="h-5 w-5 text-muted-foreground" />
-                <div><p className="text-sm font-medium">Private account</p><p className="text-xs text-muted-foreground">New followers need your approval to see your posts</p></div>
+                <div><p className="text-sm font-medium">{tr("Private account")}</p><p className="text-xs text-muted-foreground">{tr("New followers need your approval to see your posts")}</p></div>
               </div>
               <Switch checked={settings.is_private} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("is_private", value)} />
             </div>
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Shield className="h-5 w-5 text-muted-foreground" />
-                <div><p className="text-sm font-medium">Profile lock</p><p className="text-xs text-muted-foreground">Only friends can view your posts, stories, and full-size social media</p></div>
+                <div><p className="text-sm font-medium">{tr("Profile lock")}</p><p className="text-xs text-muted-foreground">{tr("Only friends can view your posts, stories, and full-size social media")}</p></div>
               </div>
               <Switch checked={settings.profile_locked} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("profile_locked", value)} />
             </div>
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 {settings.show_activity ? <Eye className="h-5 w-5 text-muted-foreground" /> : <EyeOff className="h-5 w-5 text-muted-foreground" />}
-                <div><p className="text-sm font-medium">Activity status</p><p className="text-xs text-muted-foreground">Show a green dot when you’re active. When off, you don’t see others’ either</p></div>
+                <div><p className="text-sm font-medium">{tr("Activity status")}</p><p className="text-xs text-muted-foreground">{tr("Show a green dot when you’re active. When off, you don’t see others’ either")}</p></div>
               </div>
               <Switch checked={settings.show_activity} disabled={savingPreference} onCheckedChange={(value) => void updatePreference("show_activity", value)} />
             </div>
@@ -247,71 +248,71 @@ const PrivacySecurity = () => {
 
           {settings.is_private && (
             <Card><CardContent className="p-4">
-              <h3 className="mb-3 flex items-center gap-2 font-semibold"><UserCheck className="h-4 w-4" /> Follow requests</h3>
+              <h3 className="mb-3 flex items-center gap-2 font-semibold"><UserCheck className="h-4 w-4" /> {tr("Follow requests")}</h3>
               {requests.length ? <div className="space-y-3">
                 {requests.map(({ requester_id, profile }) => (
                   <div key={requester_id} className="flex items-center gap-3">
                     <Avatar className="h-9 w-9"><AvatarImage src={profile?.avatar_url ?? undefined} /><AvatarFallback>{profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? "PIXEL user"}</span>
-                    <Button size="sm" onClick={() => void respondToRequest(requester_id, true)}>Approve</Button>
-                    <Button size="sm" variant="outline" onClick={() => void respondToRequest(requester_id, false)}>Decline</Button>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? tr("PIXEL user")}</span>
+                    <Button size="sm" onClick={() => void respondToRequest(requester_id, true)}>{tr("Approve")}</Button>
+                    <Button size="sm" variant="outline" onClick={() => void respondToRequest(requester_id, false)}>{tr("Decline")}</Button>
                   </div>
                 ))}
-              </div> : <p className="text-sm text-muted-foreground">No pending requests.</p>}
+              </div> : <p className="text-sm text-muted-foreground">{tr("No pending requests.")}</p>}
             </CardContent></Card>
           )}
 
-          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Blocked accounts</h2>
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">{tr("Blocked accounts")}</h2>
           <Card><CardContent className="p-4">
             {blockedAccounts.length ? <div className="space-y-3">
               {blockedAccounts.map(({ blocked_id, profile }) => (
                 <div key={blocked_id} className="flex items-center gap-3">
                   <Avatar className="h-9 w-9"><AvatarImage src={profile?.avatar_url ?? undefined} /><AvatarFallback>{profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? "PIXEL user"}</span>
-                  <Button size="sm" variant="outline" onClick={() => void unblock(blocked_id)}>Unblock</Button>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{profile?.username ?? tr("PIXEL user")}</span>
+                  <Button size="sm" variant="outline" onClick={() => void unblock(blocked_id)}>{tr("Unblock")}</Button>
                 </div>
               ))}
-            </div> : <p className="text-sm text-muted-foreground">You haven’t blocked anyone.</p>}
+            </div> : <p className="text-sm text-muted-foreground">{tr("You haven’t blocked anyone.")}</p>}
           </CardContent></Card>
 
-          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Security</h2>
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">{tr("Security")}</h2>
           <Card><CardContent className="space-y-4 p-4">
             <div className="flex items-center gap-3">
               <Shield className="h-5 w-5 text-muted-foreground" />
-              <div><p className="text-sm font-medium">Two-factor authentication</p><p className="text-xs text-muted-foreground">Use an authenticator app to protect your account</p></div>
+              <div><p className="text-sm font-medium">{tr("Two-factor authentication")}</p><p className="text-xs text-muted-foreground">{tr("Use an authenticator app to protect your account")}</p></div>
             </div>
             {factorId ? (
               <Button variant="outline" className="w-full" disabled={mfaLoading} onClick={() => void disableMfa()}>
-                {mfaLoading ? "Working…" : "Turn off two-factor authentication"}
+                {mfaLoading ? tr("Working…") : tr("Turn off two-factor authentication")}
               </Button>
             ) : enrollment ? (
               <form onSubmit={verifyMfa} className="space-y-3">
-                <img src={enrollment.totp.qr_code} alt="Scan this QR code with your authenticator app" className="mx-auto max-h-48 rounded bg-white p-2" />
-                <p className="break-all text-center text-xs text-muted-foreground">Manual key: {enrollment.totp.secret}</p>
-                <Input value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit authenticator code" aria-label="Authenticator code" />
-                <Button className="w-full" type="submit" disabled={mfaLoading || verificationCode.trim().length < 6}>{mfaLoading ? "Verifying…" : "Verify and enable"}</Button>
-                <Button className="w-full" type="button" variant="ghost" onClick={() => setEnrollment(null)}>Cancel setup</Button>
+                <img src={enrollment.totp.qr_code} alt={tr("Scan this QR code with your authenticator app")} className="mx-auto max-h-48 rounded bg-white p-2" />
+                <p className="break-all text-center text-xs text-muted-foreground">{tr("Manual key: {secret}", { secret: enrollment.totp.secret })}</p>
+                <Input value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder={tr("6-digit authenticator code")} aria-label={tr("Authenticator code")} />
+                <Button className="w-full" type="submit" disabled={mfaLoading || verificationCode.trim().length < 6}>{mfaLoading ? tr("Verifying…") : tr("Verify and enable")}</Button>
+                <Button className="w-full" type="button" variant="ghost" onClick={() => setEnrollment(null)}>{tr("Cancel setup")}</Button>
               </form>
             ) : (
               <Button variant="outline" className="w-full" disabled={mfaLoading} onClick={() => void beginMfaSetup()}>
-                <KeyRound className="mr-2 h-4 w-4" /> {mfaLoading ? "Starting setup…" : "Set up authenticator"}
+                <KeyRound className="mr-2 h-4 w-4" /> {mfaLoading ? tr("Starting setup…") : tr("Set up authenticator")}
               </Button>
             )}
-            <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>Change password</Button>
+            <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>{tr("Change password")}</Button>
           </CardContent></Card>
           <Card><CardContent className="p-4"><Devices /></CardContent></Card>
-          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">Your account and data</h2>
+          <h2 className="mt-6 text-sm font-semibold uppercase text-muted-foreground">{tr("Your account and data")}</h2>
           <Card><CardContent className="space-y-3 p-4">
-            <Button variant="outline" className="w-full" onClick={() => void deactivate()}>Take a break (deactivate)</Button>
-            <p className="text-xs text-muted-foreground">Hides your profile, posts and comments until you come back. Nothing is deleted.</p>
+            <Button variant="outline" className="w-full" onClick={() => void deactivate()}>{tr("Take a break (deactivate)")}</Button>
+            <p className="text-xs text-muted-foreground">{tr("Hides your profile, posts and comments until you come back. Nothing is deleted.")}</p>
             <AccountData />
             <p className="text-xs text-muted-foreground">
-              Read <Link to="/delete-account" className="underline">what gets deleted</Link> and our <Link to="/privacy" className="underline">Privacy Policy</Link>.
+              {trRich("Read <deleted>what gets deleted</deleted> and our <privacy>Privacy Policy</privacy>.", { deleted: (t) => <Link to="/delete-account" className="underline">{t}</Link>, privacy: (t) => <Link to="/privacy" className="underline">{t}</Link> })}
             </p>
           </CardContent></Card>
           <div className="flex items-start gap-2 rounded-lg border p-3 text-xs text-muted-foreground">
             <UserX className="mt-0.5 h-4 w-4 shrink-0" />
-            Blocking removes both follow relationships and any pending follow requests. A blocked account cannot see your posts or interact with you.
+            {tr("Blocking removes both follow relationships and any pending follow requests. A blocked account cannot see your posts or interact with you.")}
           </div>
         </div>
       </main>

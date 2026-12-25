@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { tr } from "@/lib/i18n";
 
 type Profile = Pick<Tables<"profiles">, "id" | "username" | "full_name" | "avatar_url">;
 type Person = { id: string; profile: Profile | null; mutual: number; since?: string };
@@ -31,10 +32,10 @@ const readDismissed = (): Set<string> => {
   }
 };
 
-const displayName = (person: Person) => person.profile?.full_name || person.profile?.username || "PIXEL user";
+const displayName = (person: Person) => person.profile?.full_name || person.profile?.username || tr("PIXEL user");
 
 const mutualLabel = (count: number) =>
-  count > 0 ? `${count} mutual ${count === 1 ? "friend" : "friends"}` : null;
+  count > 0 ? (count === 1 ? tr("{count} mutual friend", { count }) : tr("{count} mutual friends", { count })) : null;
 
 const Friends = () => {
   const { user, loading: authLoading } = useAuth();
@@ -131,7 +132,7 @@ const Friends = () => {
       .then(({ incomingCount }) => { if (active && incomingCount === 0) setTab("suggestions"); })
       .catch((error: unknown) => {
         console.error("[friends] Could not load social graph", error);
-        if (active) toast.error("Could not load friends.");
+        if (active) toast.error(tr("Could not load friends."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -142,7 +143,7 @@ const Friends = () => {
       await loadFriends();
     } catch (error) {
       console.error("[friends] Could not refresh social graph", error);
-      toast.error("Could not refresh friends.");
+      toast.error(tr("Could not refresh friends."));
     }
   };
 
@@ -153,7 +154,7 @@ const Friends = () => {
     setBusyId(null);
     if (error) {
       console.error(`[friends] ${failure}`, error);
-      toast.error(error.message.includes("unavailable") ? "This account is unavailable." : failure);
+      toast.error(error.message.includes("unavailable") ? tr("This account is unavailable.") : failure);
       return false;
     }
     return true;
@@ -162,35 +163,35 @@ const Friends = () => {
   const respond = async (person: Person, accept: boolean) => {
     const ok = await run(person.id, async () => supabase.rpc("respond_to_friend_request", {
       p_sender_id: person.id, p_accept: accept,
-    }), "Could not update friend request.");
+    }), tr("Could not update friend request."));
     if (!ok) return;
-    toast.success(accept ? `You and ${displayName(person)} are now friends.` : "Request deleted.");
+    toast.success(accept ? tr("You and {displayName} are now friends.", { displayName: displayName(person) }) : tr("Request deleted."));
     await refresh();
   };
 
   const addFriend = async (person: Person) => {
     const ok = await run(person.id, async () => {
       const result = await supabase.rpc("send_friend_request", { p_target_id: person.id });
-      if (!result.error && result.data === "incoming") toast.info(`${displayName(person)} already sent you a request.`);
+      if (!result.error && result.data === "incoming") toast.info(tr("{displayName} already sent you a request.", { displayName: displayName(person) }));
       return result;
-    }, "Could not send friend request.");
+    }, tr("Could not send friend request."));
     if (!ok) return;
-    toast.success("Friend request sent.");
+    toast.success(tr("Friend request sent."));
     await refresh();
   };
 
   const cancel = async (person: Person) => {
     const ok = await run(person.id, async () => supabase.rpc("cancel_friend_request", { p_target_id: person.id }),
-      "Could not cancel friend request.");
+      tr("Could not cancel friend request."));
     if (ok) await refresh();
   };
 
   const unfriend = async (person: Person) => {
-    if (!window.confirm(`Remove ${displayName(person)} from your friends?`)) return;
+    if (!window.confirm(tr("Remove {displayName} from your friends?", { displayName: displayName(person) }))) return;
     const ok = await run(person.id, async () => supabase.rpc("remove_friend", { p_target_id: person.id }),
-      "Could not remove friend.");
+      tr("Could not remove friend."));
     if (!ok) return;
-    toast.success("Friend removed.");
+    toast.success(tr("Friend removed."));
     await refresh();
   };
 
@@ -264,24 +265,24 @@ const Friends = () => {
       <main className="container mx-auto max-w-3xl space-y-4 px-4 py-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold">Friends</h1>
+            <h1 className="text-2xl font-bold">{tr("Friends")}</h1>
             <p className="text-sm text-muted-foreground">
-              {friends.length} {friends.length === 1 ? "friend" : "friends"}
-              {incoming.length > 0 && ` · ${incoming.length} ${incoming.length === 1 ? "request" : "requests"}`}
+              {friends.length === 1 ? tr("{count} friend", { count: friends.length }) : tr("{count} friends", { count: friends.length })}
+              {incoming.length > 0 && (incoming.length === 1 ? tr(" · {count} request", { count: incoming.length }) : tr(" · {count} requests", { count: incoming.length }))}
             </p>
           </div>
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search people" className="pl-9" aria-label="Search people" />
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search people")} className="pl-9" aria-label={tr("Search people")} />
           </div>
         </div>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as FriendsTab)}>
           <TabsList className="grid h-auto w-full grid-cols-4">
-            <TabsTrigger value="requests" className="px-1 text-xs sm:text-sm">Requests{count(incoming.length)}</TabsTrigger>
-            <TabsTrigger value="suggestions" className="px-1 text-xs sm:text-sm">Suggestions</TabsTrigger>
-            <TabsTrigger value="friends" className="px-1 text-xs sm:text-sm">All friends</TabsTrigger>
-            <TabsTrigger value="sent" className="px-1 text-xs sm:text-sm">Sent{count(outgoing.length)}</TabsTrigger>
+            <TabsTrigger value="requests" className="px-1 text-xs sm:text-sm">{tr("Requests")}{count(incoming.length)}</TabsTrigger>
+            <TabsTrigger value="suggestions" className="px-1 text-xs sm:text-sm">{tr("Suggestions")}</TabsTrigger>
+            <TabsTrigger value="friends" className="px-1 text-xs sm:text-sm">{tr("All friends")}</TabsTrigger>
+            <TabsTrigger value="sent" className="px-1 text-xs sm:text-sm">{tr("Sent##requests")}{count(outgoing.length)}</TabsTrigger>
           </TabsList>
 
           {loading ? (
@@ -294,44 +295,44 @@ const Friends = () => {
             <TabsContent value="requests" className="mt-4">
               {visibleIncoming.length ? <div className="space-y-2">
                 {visibleIncoming.map((person) => row(person, <>
-                  <Button size="sm" disabled={busyId === person.id} onClick={() => void respond(person, true)}>Confirm</Button>
-                  <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void respond(person, false)}>Delete</Button>
+                  <Button size="sm" disabled={busyId === person.id} onClick={() => void respond(person, true)}>{tr("Confirm")}</Button>
+                  <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void respond(person, false)}>{tr("Delete")}</Button>
                 </>, about(person), true))}
-              </div> : empty(<UserCheck className="h-8 w-8" />, query ? "No matching requests" : "No new requests",
-                "When people send you friend requests, they'll show up here.",
-                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}>See suggestions</Button>)}
+              </div> : empty(<UserCheck className="h-8 w-8" />, query ? tr("No matching requests") : tr("No new requests"),
+                tr("When people send you friend requests, they'll show up here."),
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}>{tr("See suggestions")}</Button>)}
             </TabsContent>
 
             <TabsContent value="suggestions" className="mt-4">
-              <h2 className="mb-3 font-semibold">People you may know</h2>
+              <h2 className="mb-3 font-semibold">{tr("People you may know")}</h2>
               {visibleSuggestions.length ? <div className="space-y-2">
                 {visibleSuggestions.map((person) => row(person, <>
-                  <Button size="sm" disabled={busyId === person.id} onClick={() => void addFriend(person)}><UserPlus className="mr-1.5 h-4 w-4" />Add friend</Button>
-                  <Button size="sm" variant="secondary" onClick={() => dismiss(person)}>Remove</Button>
+                  <Button size="sm" disabled={busyId === person.id} onClick={() => void addFriend(person)}><UserPlus className="mr-1.5 h-4 w-4" />{tr("Add friend")}</Button>
+                  <Button size="sm" variant="secondary" onClick={() => dismiss(person)}>{tr("Remove")}</Button>
                 </>, about(person), true))}
-              </div> : empty(<UsersRound className="h-8 w-8" />, "No suggestions right now",
-                "Follow more people on PIXEL and we'll suggest friends you may know.",
-                <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/people">Discover people</Link></Button>)}
+              </div> : empty(<UsersRound className="h-8 w-8" />, tr("No suggestions right now"),
+                tr("Follow more people on PIXEL and we'll suggest friends you may know."),
+                <Button asChild size="sm" variant="outline" className="mt-2"><Link to="/people">{tr("Discover people")}</Link></Button>)}
             </TabsContent>
 
             <TabsContent value="friends" className="mt-4 space-y-2">
               {visibleFriends.length ? visibleFriends.map((person) => row(person,
-                <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void unfriend(person)} aria-label={`Unfriend ${displayName(person)}`}>
-                  <UserMinus className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">Unfriend</span>
+                <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void unfriend(person)} aria-label={tr("Unfriend {displayName}", { displayName: displayName(person) })}>
+                  <UserMinus className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{tr("Unfriend")}</span>
                 </Button>,
                 person.profile?.username ? `@${person.profile.username}` : null,
-              )) : empty(<UsersRound className="h-8 w-8" />, query ? "No matching friends" : "No friends yet",
-                "Friends see your friends-only posts and profile details. Following someone doesn't make them a friend.",
-                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}><UserPlus className="mr-2 h-4 w-4" />Find friends</Button>)}
+              )) : empty(<UsersRound className="h-8 w-8" />, query ? tr("No matching friends") : tr("No friends yet"),
+                tr("Friends see your friends-only posts and profile details. Following someone doesn't make them a friend."),
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}><UserPlus className="mr-2 h-4 w-4" />{tr("Find friends")}</Button>)}
             </TabsContent>
 
             <TabsContent value="sent" className="mt-4 space-y-2">
               {visibleOutgoing.length ? visibleOutgoing.map((person) => row(person,
                 <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void cancel(person)}>
-                  <X className="mr-1 h-4 w-4" />Cancel
+                  <X className="mr-1 h-4 w-4" />{tr("Cancel")}
                 </Button>,
-                "Request sent",
-              )) : empty(<UserPlus className="h-8 w-8" />, "No sent requests", "Friend requests you send will wait here until they're answered.")}
+                tr("Request sent"),
+              )) : empty(<UserPlus className="h-8 w-8" />, tr("No sent requests"), tr("Friend requests you send will wait here until they're answered."))}
             </TabsContent>
           </>}
         </Tabs>

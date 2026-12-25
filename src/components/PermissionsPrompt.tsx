@@ -3,14 +3,15 @@ import { Bell, Camera, Image as ImageIcon, MapPin, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { checkPermissions, isNativeApp, requestPermissions } from "@/lib/permissions";
+import { tr } from "@/lib/i18n";
 
 const SEEN = "pixel-permissions-asked-v1";
 const ROWS = [
-  { icon: ImageIcon, title: "Photos and videos", why: "Pick media from your gallery to post, and save what you create." },
-  { icon: Camera, title: "Camera", why: "Take photos and videos, and go live." },
-  { icon: Mic, title: "Microphone", why: "Record sound for videos, reels and calls." },
-  { icon: Bell, title: "Notifications", why: "Get told about messages, likes and friend requests." },
-  { icon: MapPin, title: "Location", why: "Tag where you are and find people nearby (optional)." },
+  { icon: ImageIcon, title: tr("Photos and videos"), why: tr("Pick media from your gallery to post, and save what you create.") },
+  { icon: Camera, title: tr("Camera"), why: tr("Take photos and videos, and go live.") },
+  { icon: Mic, title: tr("Microphone"), why: tr("Record sound for videos, reels and calls.") },
+  { icon: Bell, title: tr("Notifications"), why: tr("Get told about messages, likes and friend requests.") },
+  { icon: MapPin, title: tr("Location"), why: tr("Tag where you are and find people nearby (optional).") },
 ];
 
 /** On first launch of the Android app, explains what PIXEL needs and asks Android for it. */
@@ -37,7 +38,7 @@ export function PermissionsPrompt() {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { localStorage.setItem(SEEN, "1"); setOpen(false); } }}>
       <DialogContent className="bg-zinc-950 text-white">
-        <DialogHeader><DialogTitle>Allow PIXEL to access</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tr("Allow PIXEL to access")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           {ROWS.map(({ icon: Icon, title, why }) => (
             <div key={title} className="flex items-start gap-3">
@@ -46,8 +47,8 @@ export function PermissionsPrompt() {
             </div>
           ))}
         </div>
-        <Button onClick={() => void allow()} disabled={busy}>{busy ? "Asking…" : "Allow access"}</Button>
-        <button type="button" className="text-center text-sm text-zinc-400" onClick={() => { localStorage.setItem(SEEN, "1"); setOpen(false); }}>Not now</button>
+        <Button onClick={() => void allow()} disabled={busy}>{busy ? tr("Asking…") : tr("Allow access")}</Button>
+        <button type="button" className="text-center text-sm text-zinc-400" onClick={() => { localStorage.setItem(SEEN, "1"); setOpen(false); }}>{tr("Not now")}</button>
       </DialogContent>
     </Dialog>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { photoForUpload } from "@/lib/media-edit";
 import { mediaStorage } from "@/lib/media-storage";
+import { tr } from "@/lib/i18n";
 
 const MAX_FILE = 25 * 1024 * 1024;
 
@@ -21,7 +22,7 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
     const path = `${userId}/messages/${crypto.randomUUID()}.${ext}`;
     const { error } = await mediaStorage.from("posts").upload(path, blob, { contentType: blob.type, upsert: false });
     setUploading(false);
-    if (error) { toast.error("Upload failed", { description: error.message }); return null; }
+    if (error) { toast.error(tr("Upload failed"), { description: error.message }); return null; }
     return mediaStorage.from("posts").getPublicUrl(path).data.publicUrl;
   };
 
@@ -29,7 +30,7 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !userId) return;
-    if (file.size > MAX_FILE) return void toast.error("File too large", { description: "Max 25MB" });
+    if (file.size > MAX_FILE) return void toast.error(tr("File too large"), { description: tr("Max 25MB") });
     const video = file.type.startsWith("video");
     const url = await upload(file, file.name.split(".").pop() || (video ? "mp4" : "jpg"));
     if (url) await send(`${video ? "[video]" : "[image]"}${url}`);
@@ -50,7 +51,7 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
   useEffect(() => () => finish(false), [finish]);
 
   const startRecording = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) return void toast.error("Mic unavailable");
+    if (!navigator.mediaDevices?.getUserMedia) return void toast.error(tr("Mic unavailable"));
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(type));
@@ -71,7 +72,7 @@ export function useChatMedia(userId: string | undefined, send: (content: string)
       setRecordingTime(0);
       interval.current = setInterval(() => setRecordingTime((time) => time + 1), 1000);
     } catch {
-      toast.error("Microphone permission denied");
+      toast.error(tr("Microphone permission denied"));
     }
   };
 

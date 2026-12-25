@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Phone, X, PhoneIncoming } from "lucide-react";
+import { tr } from "@/lib/i18n";
 
 interface IncomingCallOverlayProps {
   callerName: string;
@@ -125,7 +126,7 @@ export const IncomingCallOverlay = ({
       </div>
       <div className="flex items-center gap-2 mb-12">
         <PhoneIncoming className="h-5 w-5 text-green-400 animate-pulse" />
-        <p className="px-4 text-center text-lg text-white/70">{note ?? `Incoming ${callType === "video" ? "video" : "voice"} call`}</p>
+        <p className="px-4 text-center text-lg text-white/70">{note ?? (callType === "video" ? tr("Incoming video call") : tr("Incoming voice call"))}</p>
       </div>
 
       {/* Accept / Decline buttons */}
@@ -139,7 +140,7 @@ export const IncomingCallOverlay = ({
           >
             <X className="h-10 w-10" />
           </Button>
-          <span className="text-white/60 text-sm">Decline</span>
+          <span className="text-white/60 text-sm">{tr("Decline")}</span>
         </div>
         <div className="flex flex-col items-center gap-2">
           <Button
@@ -149,7 +150,7 @@ export const IncomingCallOverlay = ({
           >
             <Phone className="h-10 w-10" />
           </Button>
-          <span className="text-white/60 text-sm">Accept</span>
+          <span className="text-white/60 text-sm">{tr("Accept")}</span>
         </div>
       </div>
     </div>

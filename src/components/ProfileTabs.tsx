@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
 import { db } from "@/lib/db";
+import { dateLocale, tr, trRich } from "@/lib/i18n";
 
 type Tab = "posts" | "about" | "friends" | "photos" | "reels";
 type Exp = { id: string; experience_type: string; title: string; organization: string; start_date: string | null; end_date: string | null };
@@ -25,8 +26,8 @@ interface Props {
 }
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "posts", label: "Posts" }, { id: "about", label: "About" }, { id: "friends", label: "Friends" },
-  { id: "photos", label: "Photos" }, { id: "reels", label: "Reels" },
+  { id: "posts", label: tr("Posts") }, { id: "about", label: tr("About") }, { id: "friends", label: tr("Friends") },
+  { id: "photos", label: tr("Photos") }, { id: "reels", label: tr("Reels") },
 ];
 
 type Person = { id: string; username: string; full_name: string | null; avatar_url: string | null };
@@ -59,25 +60,25 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
   }, [profileId]);
 
   const photos = posts.filter((p) => p.image_url && p.media_type !== "video");
-  const joinedText = new Date(joined).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const joinedText = new Date(joined).toLocaleDateString(dateLocale, { month: "long", year: "numeric" });
 
   const intro = (
     <Card className="space-y-2.5 p-4 text-sm">
-      <h2 className="text-base font-bold">Intro</h2>
+      <h2 className="text-base font-bold">{tr("Intro")}</h2>
       {bio && <p className="text-center">{bio}</p>}
       {experiences.slice(0, 3).map((e) => (
         <p key={e.id} className="flex items-center gap-2">
           {e.experience_type === "work" ? <BriefcaseBusiness className="h-4 w-4 text-muted-foreground" /> : <GraduationCap className="h-4 w-4 text-muted-foreground" />}
-          <span>{e.experience_type === "work" ? "Works as" : "Studied"} <b>{e.title}</b> at <b>{e.organization}</b></span>
+          <span>{trRich(e.experience_type === "work" ? "Works as <b>{title}</b> at <b>{place}</b>" : "Studied <b>{title}</b> at <b>{place}</b>", { b: (t) => <b>{t}</b> }, { title: e.title, place: e.organization })}</span>
         </p>
       ))}
-      {details?.current_city && <p className="flex items-center gap-2"><Home className="h-4 w-4 text-muted-foreground" />Lives in <b>{details.current_city}</b></p>}
-      {details?.hometown && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" />From <b>{details.hometown}</b></p>}
+      {details?.current_city && <p className="flex items-center gap-2"><Home className="h-4 w-4 text-muted-foreground" /><span>{trRich("Lives in <b>{place}</b>", { b: (t) => <b>{t}</b> }, { place: details.current_city })}</span></p>}
+      {details?.hometown && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" /><span>{trRich("From <b>{place}</b>", { b: (t) => <b>{t}</b> }, { place: details.hometown })}</span></p>}
       {details && details.relationship_status !== "prefer_not_to_say" && (
         <p className="flex items-center gap-2 capitalize"><Heart className="h-4 w-4 text-muted-foreground" />{details.relationship_status.replace(/_/g, " ")}</p>
       )}
-      <p className="flex items-center gap-2"><Cake className="h-4 w-4 text-muted-foreground" />Joined {joinedText}</p>
-      <p className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" />Followed by <b>{followers}</b> · Following <b>{following}</b></p>
+      <p className="flex items-center gap-2"><Cake className="h-4 w-4 text-muted-foreground" />{tr("Joined {joinedText}", { joinedText })}</p>
+      <p className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" /><span>{trRich("Followed by <b>{followers}</b> · Following <b>{following}</b>", { b: (t) => <b>{t}</b> }, { followers, following })}</span></p>
       {website && <a href={website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-primary hover:underline"><Link2 className="h-4 w-4" />{website}</a>}
     </Card>
   );
@@ -127,15 +128,15 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
         <div className="space-y-4">
           {friends.length > 0 && (
             <Card className="space-y-3 p-4">
-              <div className="flex items-center justify-between"><h2 className="text-base font-bold">Friends <span className="text-xs font-normal text-muted-foreground">{friends.length}</span></h2>
-                <button className="text-sm text-primary" onClick={() => setTab("friends")}>See all</button></div>
+              <div className="flex items-center justify-between"><h2 className="text-base font-bold">{tr("Friends")} <span className="text-xs font-normal text-muted-foreground">{friends.length}</span></h2>
+                <button className="text-sm text-primary" onClick={() => setTab("friends")}>{tr("See all")}</button></div>
               {friendsList(friends.slice(0, 3))}
             </Card>
           )}
           {photos.length > 0 && canSee && (
             <Card className="space-y-3 p-4">
-              <div className="flex items-center justify-between"><h2 className="text-base font-bold">Photos</h2>
-                <button className="text-sm text-primary" onClick={() => setTab("photos")}>See all</button></div>
+              <div className="flex items-center justify-between"><h2 className="text-base font-bold">{tr("Photos")}</h2>
+                <button className="text-sm text-primary" onClick={() => setTab("photos")}>{tr("See all")}</button></div>
               <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-lg">
                 {photos.slice(0, 6).map((p) => <ProtectedImage key={p.id} src={p.image_url!} bucket="posts" alt="" className="aspect-square w-full object-cover" />)}
               </div>
@@ -150,20 +151,20 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           {intro}
           {experiences.length > 3 && (
             <Card className="space-y-2 p-4 text-sm">
-              <h2 className="text-base font-bold">Work and education</h2>
+              <h2 className="text-base font-bold">{tr("Work and education")}</h2>
               {experiences.map((e) => <p key={e.id}><b>{e.title}</b> · {e.organization}</p>)}
             </Card>
           )}
         </div>
       )}
 
-      {tab === "friends" && (friends.length ? <Card className="p-2">{friendsList(friends)}</Card> : <p className="py-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />No friends to show yet.</p>)}
+      {tab === "friends" && (friends.length ? <Card className="p-2">{friendsList(friends)}</Card> : <p className="py-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />{tr("No friends to show yet.")}</p>)}
 
       {tab === "photos" && (canSee && photos.length ? (
         <div className="grid grid-cols-3 gap-1">
           {photos.map((p) => <ProtectedImage key={p.id} src={p.image_url!} bucket="posts" alt="" className="aspect-square w-full object-cover" />)}
         </div>
-      ) : <p className="py-12 text-center text-muted-foreground"><ImageIcon className="mx-auto mb-2 h-8 w-8" />No photos yet.</p>)}
+      ) : <p className="py-12 text-center text-muted-foreground"><ImageIcon className="mx-auto mb-2 h-8 w-8" />{tr("No photos yet.")}</p>)}
 
       {tab === "reels" && (reels.length ? (
         <div className="grid grid-cols-3 gap-1">
@@ -174,7 +175,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
             </Link>
           ))}
         </div>
-      ) : <p className="py-12 text-center text-muted-foreground"><Clapperboard className="mx-auto mb-2 h-8 w-8" />No reels yet.</p>)}
+      ) : <p className="py-12 text-center text-muted-foreground"><Clapperboard className="mx-auto mb-2 h-8 w-8" />{tr("No reels yet.")}</p>)}
     </div>
   );
 }

@@ -20,6 +20,8 @@ import { disablePush } from "@/lib/push";
 import { legalLinks } from "@/lib/legal";
 import { IS_LITE } from "@/lib/lite";
 import { DataSaverSettings } from "@/components/DataSaverSettings";
+import { LanguageChoice } from "@/components/LanguageChoice";
+import { tr, trText } from "@/lib/i18n";
 
 type SettingsItem = {
   icon: LucideIcon;
@@ -66,75 +68,75 @@ const Settings = () => {
     // Stop this device getting the account's pushes before the session ends.
     await disablePush().catch(() => undefined);
     await supabase.auth.signOut();
-    toast.success("Logged out successfully");
+    toast.success(tr("Logged out successfully"));
     navigate("/auth");
   };
 
   const shortcuts: SettingsItem[] = [
-    { icon: Users, label: "Friends", to: "/friends" },
-    { icon: UsersRound, label: "Groups", to: "/groups" },
-    { icon: PlayCircle, label: "Watch", to: "/watch" },
-    { icon: Store, label: "Marketplace", to: "/marketplace" },
-    { icon: Bookmark, label: "Saved", to: "/saved" },
-    { icon: CalendarDays, label: "Events", to: "/events" },
-    { icon: Cake, label: "Birthdays & memories", to: "/birthdays" },
-    { icon: Flag, label: "Pages", to: "/pages" },
-    { icon: Briefcase, label: "Jobs", to: "/jobs" },
-    { icon: HeartHandshake, label: "Fundraisers", to: "/fundraisers" },
-    { icon: Radio, label: "Live", to: "/live" },
-    { icon: Music, label: "Music Hub", to: "/music" },
-    { icon: Search, label: "Explore", to: "/explore" },
-    { icon: UserPlus, label: "Find people", to: "/people" },
+    { icon: Users, label: tr("Friends"), to: "/friends" },
+    { icon: UsersRound, label: tr("Groups"), to: "/groups" },
+    { icon: PlayCircle, label: tr("Watch"), to: "/watch" },
+    { icon: Store, label: tr("Marketplace"), to: "/marketplace" },
+    { icon: Bookmark, label: tr("Saved"), to: "/saved" },
+    { icon: CalendarDays, label: tr("Events"), to: "/events" },
+    { icon: Cake, label: tr("Birthdays & memories"), to: "/birthdays" },
+    { icon: Flag, label: tr("Pages"), to: "/pages" },
+    { icon: Briefcase, label: tr("Jobs"), to: "/jobs" },
+    { icon: HeartHandshake, label: tr("Fundraisers"), to: "/fundraisers" },
+    { icon: Radio, label: tr("Live"), to: "/live" },
+    { icon: Music, label: tr("Music Hub"), to: "/music" },
+    { icon: Search, label: tr("Explore"), to: "/explore" },
+    { icon: UserPlus, label: tr("Find people"), to: "/people" },
   ];
 
   const sections: SettingsSection[] = [
     {
-      title: "Preferences",
-      description: "Customize your experience on PIXEL.",
+      title: tr("Preferences"),
+      description: tr("Customize your experience on PIXEL."),
       items: [
-        { icon: Bell, label: "Notifications", to: "/notifications" },
-        { icon: Palette, label: "Appearance", description: "Theme and display", to: "/settings/appearance" },
+        { icon: Bell, label: tr("Notifications"), to: "/notifications" },
+        { icon: Palette, label: tr("Appearance"), description: tr("Theme and display"), to: "/settings/appearance" },
       ],
     },
     {
-      title: "Audience and visibility",
-      description: "Control who can see what you share on PIXEL.",
+      title: tr("Audience and visibility"),
+      description: tr("Control who can see what you share on PIXEL."),
       items: [
-        { icon: User, label: "Profile details", description: "Name, photo and bio", to: user ? `/profile/${user.id}` : "/auth" },
-        { icon: Shield, label: "Privacy & security", description: "Blocking, password, download or delete your data", to: "/settings/privacy" },
-        { icon: Users, label: "Stories: Close Friends", description: "Who sees your Close Friends stories", to: "/home?stories=close-friends" },
+        { icon: User, label: tr("Profile details"), description: tr("Name, photo and bio"), to: user ? `/profile/${user.id}` : "/auth" },
+        { icon: Shield, label: tr("Privacy & security"), description: tr("Blocking, password, download or delete your data"), to: "/settings/privacy" },
+        { icon: Users, label: tr("Stories: Close Friends"), description: tr("Who sees your Close Friends stories"), to: "/home?stories=close-friends" },
       ],
     },
     {
-      title: "Your activity",
+      title: tr("Your activity"),
       items: [
-        { icon: Heart, label: "Story highlights", to: "/home?stories=highlights" },
-        { icon: Bookmark, label: "Saved posts", to: "/saved" },
-        { icon: Images, label: "Photo albums", to: user ? `/albums/${user.id}` : "/albums" },
-        { icon: BarChart3, label: "Insights", description: "Professional dashboard", to: "/insights" },
+        { icon: Heart, label: tr("Story highlights"), to: "/home?stories=highlights" },
+        { icon: Bookmark, label: tr("Saved posts"), to: "/saved" },
+        { icon: Images, label: tr("Photo albums"), to: user ? `/albums/${user.id}` : "/albums" },
+        { icon: BarChart3, label: tr("Insights"), description: tr("Professional dashboard"), to: "/insights" },
       ],
     },
     {
-      title: "Accounts and subscriptions",
+      title: tr("Accounts and subscriptions"),
       items: [
-        { icon: Link2, label: "Accounts Center", description: "Password, security and connected experiences", to: "/accounts" },
-        { icon: Sparkles, label: "Aura Season", description: "Your Aura, league, crew, shop and trophies", to: "/aura" },
-        { icon: BadgeCheck, label: "Plans and badges", description: "Spark, Nova, Eclipse and Verified", to: "/premium" },
+        { icon: Link2, label: tr("Accounts Center"), description: tr("Password, security and connected experiences"), to: "/accounts" },
+        { icon: Sparkles, label: tr("Aura Season"), description: tr("Your Aura, league, crew, shop and trophies"), to: "/aura" },
+        { icon: BadgeCheck, label: tr("Plans and badges"), description: tr("Spark, Nova, Eclipse and Verified"), to: "/premium" },
       ],
     },
     ...(isAdmin ? [{
-      title: "Admin",
-      description: "Tools only the PIXEL team can see.",
+      title: tr("Admin"),
+      description: tr("Tools only the PIXEL team can see."),
       items: [
-        { icon: ShieldAlert, label: "Admin", description: "Members, reports, plans and the team", to: "/admin" },
+        { icon: ShieldAlert, label: tr("Admin"), description: tr("Members, reports, plans and the team"), to: "/admin" },
       ],
     }] : []),
     {
-      title: "Tools and resources",
+      title: tr("Tools and resources"),
       items: [
-        { icon: Download, label: IS_LITE ? "Download PIXEL Lite for Android" : "Download the Android app", href: APK_URL },
-        { icon: Info, label: "About PIXEL", to: "/about" },
-        ...legalLinks.map(({ path, label }) => ({ icon: path === "/delete-account" ? Trash2 : FileText, label, to: path })),
+        { icon: Download, label: IS_LITE ? tr("Download PIXEL Lite for Android") : tr("Download the Android app"), href: APK_URL },
+        { icon: Info, label: tr("About PIXEL"), to: "/about" },
+        ...legalLinks.map(({ path, label }) => ({ icon: path === "/delete-account" ? Trash2 : FileText, label: trText(label), to: path })),
       ],
     },
   ];
@@ -170,17 +172,17 @@ const Settings = () => {
     );
   };
 
-  const displayName = profile?.full_name || profile?.username || user?.user_metadata?.username || "Your profile";
+  const displayName = profile?.full_name || profile?.username || user?.user_metadata?.username || tr("Your profile");
 
   return (
     <div className="relative z-10 min-h-screen pb-16">
       <Header />
       <main className="container mx-auto max-w-lg px-4 py-6">
-        <h1 className="mb-4 text-2xl font-bold">Settings &amp; privacy</h1>
+        <h1 className="mb-4 text-2xl font-bold">{tr("Settings & privacy")}</h1>
 
         <div className="relative mb-4">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search settings" aria-label="Search settings" className="rounded-full pl-9" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search settings")} aria-label={tr("Search settings")} className="rounded-full pl-9" />
         </div>
 
         {user && !needle && (
@@ -194,20 +196,22 @@ const Settings = () => {
             </Avatar>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{displayName}</span>
-              <span className="block text-xs text-muted-foreground">See your profile</span>
+              <span className="block text-xs text-muted-foreground">{tr("See your profile")}</span>
             </span>
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
         )}
 
-        {IS_LITE && (!needle || "data saver videos photos".includes(needle) || needle.includes("data")) && <DataSaverSettings />}
+        {(!needle || "language lugha english kiswahili swahili".includes(needle)) && <LanguageChoice />}
 
-        {(!needle || "push notifications".includes(needle) || needle.includes("push")) && <PushSettings />}
-        {user && (!needle || "choose your notifications reactions comments mentions".includes(needle) || needle.includes("notif")) && <NotificationChoices />}
+        {IS_LITE && (!needle || `data saver videos photos ${tr("Data saver").toLowerCase()}`.includes(needle) || needle.includes("data")) && <DataSaverSettings />}
+
+        {(!needle || `push notifications ${tr("Push notifications").toLowerCase()}`.includes(needle) || needle.includes("push")) && <PushSettings />}
+        {user && (!needle || `choose your notifications reactions comments mentions ${tr("Choose your notifications").toLowerCase()}`.includes(needle) || needle.includes("notif")) && <NotificationChoices />}
 
         {visibleShortcuts.length > 0 && (
           <section className="mb-6">
-            <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">Your shortcuts</h2>
+            <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{tr("Your shortcuts")}</h2>
             <div className="grid grid-cols-2 gap-2">
               {visibleShortcuts.map(({ icon: Icon, label, to }) => (
                 <button key={label} onClick={() => to && navigate(to)} className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-sm hover:bg-accent">
@@ -230,18 +234,18 @@ const Settings = () => {
         ))}
 
         {needle && !visibleSections.length && !visibleShortcuts.length && (
-          <p className="py-10 text-center text-sm text-muted-foreground">No settings match “{query}”.</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">{tr("No settings match “{query}”.", { query })}</p>
         )}
 
         {user && (
           <Button variant="destructive" className="w-full" onClick={handleLogout}>
             <LogOut className="mr-2 h-4 w-4" />
-            Log Out
+            {tr("Log Out")}
           </Button>
         )}
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Sponsored by <span className="font-semibold">JAVA PRIME</span> &amp; <span className="font-semibold">JP7 ULTRA</span>
+          {tr("Sponsored by")} <span className="font-semibold">JAVA PRIME</span> &amp; <span className="font-semibold">JP7 ULTRA</span>
         </p>
       </main>
       <BottomNav />

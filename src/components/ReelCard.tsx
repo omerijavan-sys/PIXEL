@@ -19,6 +19,7 @@ import type { PostMusic } from "@/lib/music";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { IS_LITE, useAutoLoad } from "@/lib/lite";
 import { TapToLoad } from "@/components/TapToLoad";
+import { tr } from "@/lib/i18n";
 
 export interface ReelCardReel {
   id: string;
@@ -67,14 +68,14 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
 
   const [deleting, setDeleting] = useState(false);
   const remove = async () => {
-    if (!window.confirm("Delete this reel? This can't be undone.")) return;
+    if (!window.confirm(tr("Delete this reel? This can't be undone."))) return;
     setDeleting(true);
     try {
       await deleteMyContent("reel", reel.id);
-      toast.success("Reel deleted");
+      toast.success(tr("Reel deleted"));
       onDeleted?.();
     } catch (error) {
-      toast.error(errMessage(error, "Couldn't delete the reel. Try again."));
+      toast.error(errMessage(error, tr("Couldn't delete the reel. Try again.")));
       setDeleting(false);
     }
   };
@@ -83,7 +84,7 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
     const url = shareUrl(`/reels/${reel.id}`);
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Reel by ${reel.profiles.username}`, text: reel.caption ?? undefined, url });
+        await navigator.share({ title: tr("Reel by {username}", { username: reel.profiles.username }), text: reel.caption ?? undefined, url });
         return;
       }
     } catch (e) {
@@ -91,9 +92,9 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Link copied!");
+      toast.success(tr("Link copied!"));
     } catch {
-      toast.error("Couldn't share");
+      toast.error(tr("Couldn't share"));
     }
   };
 
@@ -166,7 +167,7 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
   };
 
   const handleLike = async () => {
-    if (!user) return toast.error("Sign in to like");
+    if (!user) return toast.error(tr("Sign in to like"));
     const wasLiked = liked;
     setLiked(!wasLiked);
     setLikeCount((c) => c + (wasLiked ? -1 : 1));
@@ -179,18 +180,18 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
       // revert
       setLiked(wasLiked);
       setLikeCount((c) => c + (wasLiked ? 1 : -1));
-      toast.error("Failed to update like");
+      toast.error(tr("Failed to update like"));
     }
   };
 
   const toggleFollow = async () => {
-    if (!user) return toast.error("Sign in to follow");
+    if (!user) return toast.error(tr("Sign in to follow"));
     const was = following;
     setFollowing(!was);
     const { error } = was
       ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", reel.profiles.id)
       : await supabase.from("follows").insert({ follower_id: user.id, following_id: reel.profiles.id });
-    if (error) { setFollowing(was); toast.error("Couldn't update follow"); }
+    if (error) { setFollowing(was); toast.error(tr("Couldn't update follow")); }
   };
 
   const fmt = (n: number) =>
@@ -230,33 +231,33 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
 
       <button
         onClick={() => setMuted(!muted)}
-        aria-label={muted ? "Unmute" : "Mute"}
+        aria-label={muted ? tr("Unmute") : tr("Mute")}
         className="absolute right-3 top-16 z-10 rounded-full bg-black/40 p-2 text-white"
       >
         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
       </button>
 
       <div className="absolute bottom-5 right-3 z-10 flex flex-col items-center gap-6">
-        <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label="Like">
+        <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label={tr("Like")}>
           <ThumbsUp className={`h-7 w-7 drop-shadow transition-transform active:scale-125 ${liked ? "fill-[#1877F2] text-[#1877F2]" : "text-white"}`} />
           <span className="text-xs font-semibold text-white drop-shadow">{fmt(likeCount)}</span>
         </button>
-        <button className="flex flex-col items-center gap-1" onClick={() => setShowComments(!showComments)} aria-label="Comments">
+        <button className="flex flex-col items-center gap-1" onClick={() => setShowComments(!showComments)} aria-label={tr("Comments")}>
           <MessageCircle className="h-7 w-7 text-white drop-shadow" />
           <span className="text-xs font-semibold text-white drop-shadow">{fmt(commentCount)}</span>
         </button>
-        <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label="Share">
+        <button className="flex flex-col items-center gap-1" onClick={handleShare} aria-label={tr("Share")}>
           <Share2 className="h-7 w-7 text-white drop-shadow" />
-          <span className="text-xs font-semibold text-white drop-shadow">Share</span>
+          <span className="text-xs font-semibold text-white drop-shadow">{tr("Share")}</span>
         </button>
         <ReportButton type="reel" id={reel.id} ownerId={reel.profiles.id} className="flex flex-col items-center gap-1">
           <Flag className="h-6 w-6 text-white drop-shadow" />
-          <span className="text-xs font-semibold text-white drop-shadow">Report</span>
+          <span className="text-xs font-semibold text-white drop-shadow">{tr("Report")}</span>
         </ReportButton>
         {user?.id === reel.profiles.id && (
-          <button className="flex flex-col items-center gap-1" disabled={deleting} onClick={() => void remove()} aria-label="Delete reel">
+          <button className="flex flex-col items-center gap-1" disabled={deleting} onClick={() => void remove()} aria-label={tr("Delete reel")}>
             {deleting ? <Loader2 className="h-6 w-6 animate-spin text-white" /> : <Trash2 className="h-6 w-6 text-white drop-shadow" />}
-            <span className="text-xs font-semibold text-white drop-shadow">Delete</span>
+            <span className="text-xs font-semibold text-white drop-shadow">{tr("Delete")}</span>
           </button>
         )}
       </div>
@@ -276,18 +277,18 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
           {user?.id !== reel.profiles.id && (
             <>
               <span aria-hidden="true">·</span>
-              <button onClick={toggleFollow} className="text-[15px] font-semibold">{following ? "Following" : "Follow"}</button>
+              <button onClick={toggleFollow} className="text-[15px] font-semibold">{following ? tr("Following") : tr("Follow")}</button>
             </>
           )}
         </div>
-        {reel.music && <button type="button" className="mb-1 block" onClick={() => setMusicOn((v) => !v)} aria-label="Play song"><MusicPlayback music={reel.music} play={musicOn} /></button>}
+        {reel.music && <button type="button" className="mb-1 block" onClick={() => setMusicOn((v) => !v)} aria-label={tr("Play song")}><MusicPlayback music={reel.music} play={musicOn} /></button>}
         {reel.caption && (
           <button type="button" onClick={() => setExpanded((e) => !e)} className="block w-full text-left text-sm drop-shadow">
             <span className={expanded ? "" : "line-clamp-2"}>{reel.caption}</span>
-            {!expanded && reel.caption.length > 80 && <span className="font-semibold"> See more</span>}
+            {!expanded && reel.caption.length > 80 && <span className="font-semibold"> {tr("See more")}</span>}
           </button>
         )}
-        <p className="mt-1.5 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> Original audio · {views.toLocaleString()} {views === 1 ? "view" : "views"}</p>
+        <p className="mt-1.5 flex items-center gap-1 text-xs text-white/80"><Music2 className="h-3 w-3" /> {views === 1 ? tr("Original audio · {views} view", { views: views.toLocaleString() }) : tr("Original audio · {views} views", { views: views.toLocaleString() })}</p>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 h-0.5 bg-white/30">

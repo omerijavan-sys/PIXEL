@@ -6,6 +6,7 @@ import { GroupCallScreen } from "@/components/GroupCallScreen";
 import { errMessage } from "@/lib/db";
 import { GroupCallEngine, wasRefused, type CallView } from "@/lib/group-call-engine";
 import type { CallType } from "@/lib/group-calls";
+import { tr } from "@/lib/i18n";
 
 type Target = { groupId: string; name: string; type: CallType };
 type GroupCallState = {
@@ -57,9 +58,9 @@ export const GroupCallProvider = ({ children }: { children: ReactNode }) => {
       if (engine.current !== call) return;
       console.error("[group-calls] Could not join", error);
       clear();
-      if (wasRefused(error)) toast.error("Allow the microphone to join the call", { description: "You can change this in your browser or phone settings." });
-      else if (error instanceof DOMException) toast.error("The call couldn't start", { description: "Check your microphone, then try again." });
-      else toast.error(errMessage(error, "Couldn't join the call. Try again."));
+      if (wasRefused(error)) toast.error(tr("Allow the microphone to join the call"), { description: tr("You can change this in your browser or phone settings.") });
+      else if (error instanceof DOMException) toast.error(tr("The call couldn't start"), { description: tr("Check your microphone, then try again.") });
+      else toast.error(errMessage(error, tr("Couldn't join the call. Try again.")));
     });
   }, [clear]);
 
@@ -98,7 +99,7 @@ export const GroupCallProvider = ({ children }: { children: ReactNode }) => {
   const cameraStep = (step: "toggleCamera" | "flipCamera") => {
     engine.current?.[step]().catch((error: unknown) => {
       console.error("[group-calls] Camera", error);
-      toast.error(wasRefused(error) ? "Allow the camera to show yourself" : "The camera couldn't be opened");
+      toast.error(wasRefused(error) ? tr("Allow the camera to show yourself") : tr("The camera couldn't be opened"));
     });
   };
 

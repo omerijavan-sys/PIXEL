@@ -8,6 +8,7 @@ import { PixelBadge } from "@/components/PixelBadge";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/db";
 import { toast } from "sonner";
+import { tr } from "@/lib/i18n";
 
 type Person = { id: string; username: string; avatar_url: string | null; full_name: string | null };
 type Tab = "followers" | "following";
@@ -62,17 +63,17 @@ export function FollowListDialog({ profileId, tab, onClose }: { profileId: strin
       } else {
         const { data, error } = await db.rpc("request_to_follow", { p_target_id: id });
         if (error) throw error;
-        if (data === "requested") toast.success("Follow request sent");
+        if (data === "requested") toast.success(tr("Follow request sent"));
         else setIFollow((s) => new Set(s).add(id));
       }
-    } catch { toast.error("Could not update follow."); }
+    } catch { toast.error(tr("Could not update follow.")); }
   };
 
   const list = lists[active];
   return (
     <Dialog open={tab !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Connections</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tr("Connections")}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-semibold">
           {(["followers", "following"] as Tab[]).map((t) => (
             <button key={t} onClick={() => setActive(t)} className={`rounded-md py-1.5 capitalize ${active === t ? "bg-background shadow" : "text-muted-foreground"}`}>
@@ -89,18 +90,18 @@ export function FollowListDialog({ profileId, tab, onClose }: { profileId: strin
                 <div className="min-w-0">
                   <p className="flex items-center gap-1 truncate text-sm font-semibold">{p.username}<PixelBadge userId={p.id} className="h-4 w-4" /></p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {p.full_name ? `${p.full_name} · ` : ""}{p.id === user?.id ? "You" : followsMe.has(p.id) ? "Follows you" : iFollow.has(p.id) ? "You follow" : ""}
+                    {p.full_name ? `${p.full_name} · ` : ""}{p.id === user?.id ? tr("You") : followsMe.has(p.id) ? tr("Follows you") : iFollow.has(p.id) ? tr("You follow") : ""}
                   </p>
                 </div>
               </Link>
               {user && p.id !== user.id && (
                 <Button size="sm" variant={iFollow.has(p.id) ? "outline" : "default"} onClick={() => void toggle(p.id)}>
-                  {iFollow.has(p.id) ? "Following" : followsMe.has(p.id) ? "Follow back" : "Follow"}
+                  {iFollow.has(p.id) ? tr("Following") : followsMe.has(p.id) ? tr("Follow back") : tr("Follow")}
                 </Button>
               )}
             </div>
           ))}
-          {list && !list.length && <p className="py-8 text-center text-sm text-muted-foreground">Nobody here yet.</p>}
+          {list && !list.length && <p className="py-8 text-center text-sm text-muted-foreground">{tr("Nobody here yet.")}</p>}
         </div>
       </DialogContent>
     </Dialog>

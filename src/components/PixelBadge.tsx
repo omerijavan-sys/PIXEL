@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { usePixelBadge } from "@/hooks/usePixelBadge";
 import { planName, type PlanId } from "@/lib/plans";
+import { tr } from "@/lib/i18n";
 
 const polygon = (corners: number, outer: number, inner = outer, turn = -90) => Array.from({ length: corners }, (_, i) => {
   const r = i % 2 ? inner : outer;
@@ -66,8 +67,8 @@ export function PixelBadge({ userId, className = "h-4 w-4" }: { userId: string |
   );
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 align-middle">
-      {badge.verified && show("verified", "Verified")}
-      {badge.plan && show(badge.plan, `${planName(badge.plan)} member`)}
+      {badge.verified && show("verified", tr("Verified"))}
+      {badge.plan && show(badge.plan, tr("{planName} member", { planName: planName(badge.plan) }))}
     </span>
   );
 }

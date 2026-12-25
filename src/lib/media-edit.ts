@@ -4,25 +4,26 @@
  * Positions and sizes are fractions of the output frame, so they hold at any resolution.
  */
 import { IS_LITE, shrinkPhoto } from "@/lib/lite";
+import { tr } from "@/lib/i18n";
 
 export type Aspect = "original" | "1:1" | "4:5" | "16:9" | "9:16";
 export const ASPECTS: { key: Aspect; label: string }[] = [
-  { key: "original", label: "Original" },
-  { key: "1:1", label: "Square" },
+  { key: "original", label: tr("Original") },
+  { key: "1:1", label: tr("Square") },
   { key: "4:5", label: "4:5" },
   { key: "9:16", label: "9:16" },
   { key: "16:9", label: "16:9" },
 ];
 
 export const FILTERS = [
-  { name: "Normal", css: "" },
-  { name: "Warm", css: "sepia(30%) saturate(140%) brightness(110%)" },
-  { name: "Cool", css: "saturate(80%) hue-rotate(20deg) brightness(105%)" },
-  { name: "Vintage", css: "sepia(50%) contrast(90%) brightness(90%)" },
+  { name: tr("Normal"), css: "" },
+  { name: tr("Warm"), css: "sepia(30%) saturate(140%) brightness(110%)" },
+  { name: tr("Cool"), css: "saturate(80%) hue-rotate(20deg) brightness(105%)" },
+  { name: tr("Vintage"), css: "sepia(50%) contrast(90%) brightness(90%)" },
   { name: "B&W", css: "grayscale(100%)" },
-  { name: "Vivid", css: "saturate(180%) contrast(110%)" },
-  { name: "Fade", css: "contrast(80%) brightness(115%) saturate(70%)" },
-  { name: "Drama", css: "contrast(130%) brightness(90%) saturate(120%)" },
+  { name: tr("Vivid"), css: "saturate(180%) contrast(110%)" },
+  { name: tr("Fade"), css: "contrast(80%) brightness(115%) saturate(70%)" },
+  { name: tr("Drama"), css: "contrast(130%) brightness(90%) saturate(120%)" },
 ];
 
 export interface TextItem { id: string; kind: "text"; text: string; color: string; bg: boolean; x: number; y: number; scale: number }
@@ -175,7 +176,7 @@ export const hasEdits = (e: Edits, duration?: number) =>
 export const loadImage = (url: string) => new Promise<HTMLImageElement>((resolve, reject) => {
   const img = new Image();
   img.onload = () => resolve(img);
-  img.onerror = () => reject(new Error("Could not read the photo"));
+  img.onerror = () => reject(new Error(tr("Could not read the photo")));
   img.src = url;
 });
 
@@ -188,9 +189,9 @@ export async function renderPhoto(file: Blob, e: Edits): Promise<Blob> {
     const canvas = document.createElement("canvas");
     canvas.width = width; canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Your device can't edit photos");
+    if (!ctx) throw new Error(tr("Your device can't edit photos"));
     drawFrame(ctx, img, img.naturalWidth, img.naturalHeight, e, width, height);
-    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not save the photo"))), "image/jpeg", 0.92));
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Could not save the photo")))), "image/jpeg", 0.92));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -231,7 +232,7 @@ export const canRenderVideo = () =>
  */
 export async function renderVideo(file: Blob, e: Edits, opts: { hd?: boolean; onProgress?: (f: number) => void } = {}) {
   const choice = VIDEO_MIMES.find((c) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(c.mime));
-  if (!choice || !canRenderVideo()) throw new Error("This device can't apply video edits");
+  if (!choice || !canRenderVideo()) throw new Error(tr("This device can't apply video edits"));
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.src = url;
@@ -239,7 +240,7 @@ export async function renderVideo(file: Blob, e: Edits, opts: { hd?: boolean; on
   video.preload = "auto";
   let audio: AudioContext | null = null;
   try {
-    await new Promise<void>((resolve, reject) => { video.onloadedmetadata = () => resolve(); video.onerror = () => reject(new Error("Could not read the video")); });
+    await new Promise<void>((resolve, reject) => { video.onloadedmetadata = () => resolve(); video.onerror = () => reject(new Error(tr("Could not read the video"))); });
     const { videoWidth: vw, videoHeight: vh, duration } = video;
     const start = Math.max(0, Math.min(e.trimStart, duration));
     const end = Math.min(duration, e.trimEnd ?? duration);
@@ -247,7 +248,7 @@ export async function renderVideo(file: Blob, e: Edits, opts: { hd?: boolean; on
     const canvas = document.createElement("canvas");
     canvas.width = width; canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("This device can't apply video edits");
+    if (!ctx) throw new Error(tr("This device can't apply video edits"));
     const stream = canvas.captureStream(30);
     if (!e.muted) {
       try {
@@ -266,7 +267,7 @@ export async function renderVideo(file: Blob, e: Edits, opts: { hd?: boolean; on
     const recorder = new MediaRecorder(stream, { mimeType: choice.mime, videoBitsPerSecond: opts.hd ? 6_000_000 : 2_500_000, audioBitsPerSecond: 128_000 });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
-    const finished = new Promise<void>((resolve, reject) => { recorder.onstop = () => resolve(); recorder.onerror = () => reject(new Error("Recording failed")); });
+    const finished = new Promise<void>((resolve, reject) => { recorder.onstop = () => resolve(); recorder.onerror = () => reject(new Error(tr("Recording failed"))); });
     let stopped = false;
     const stop = () => { if (!stopped) { stopped = true; video.pause(); if (recorder.state !== "inactive") recorder.stop(); } };
     const draw = () => {
@@ -285,7 +286,7 @@ export async function renderVideo(file: Blob, e: Edits, opts: { hd?: boolean; on
     await finished;
     clearTimeout(timeout);
     const blob = new Blob(chunks, { type: choice.mime.split(";")[0] });
-    if (!blob.size) throw new Error("Could not save the edited video");
+    if (!blob.size) throw new Error(tr("Could not save the edited video"));
     return { file: blob, ext: choice.ext, contentType: blob.type };
   } finally {
     video.pause();

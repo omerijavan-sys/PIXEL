@@ -12,6 +12,7 @@ import { MusicPlayback } from "@/components/MusicPlayback";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import type { PostMusic } from "@/lib/music";
+import { language, tr } from "@/lib/i18n";
 
 type StoryProfile = Pick<Tables<"profiles">, "id" | "username" | "avatar_url"> & { cover_url?: string | null };
 export type ViewerStory = Tables<"stories"> & { profile: StoryProfile | null };
@@ -23,8 +24,10 @@ const STORY_REACTIONS = ["❤️", "😂", "😮", "😢", "👏", "🔥"];
 const PHOTO_MS = 6000;
 const HOLD_MS = 200;
 
-const short = (iso: string) =>
-  formatDistanceToNowStrict(new Date(iso)).replace(/ seconds?/, "s").replace(/ minutes?/, "m").replace(/ hours?/, "h").replace(/ days?/, "d");
+const short = (iso: string) => {
+  const ago = formatDistanceToNowStrict(new Date(iso));
+  return language === "en" ? ago.replace(/ seconds?/, "s").replace(/ minutes?/, "m").replace(/ hours?/, "h").replace(/ days?/, "d") : ago;
+};
 
 /**
  * Full-screen story viewer: progress bars, tap left/right to go back/forward, hold to pause,
@@ -129,7 +132,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
     const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
     const emoji = new Map((reactions ?? []).map((r) => [r.user_id, r.emoji]));
     setViewers((views ?? []).map((v) => ({
-      id: v.viewer_id, username: byId.get(v.viewer_id)?.username ?? "PIXEL user", avatar_url: byId.get(v.viewer_id)?.avatar_url ?? null,
+      id: v.viewer_id, username: byId.get(v.viewer_id)?.username ?? tr("PIXEL user"), avatar_url: byId.get(v.viewer_id)?.avatar_url ?? null,
       viewed_at: v.viewed_at, emoji: emoji.get(v.viewer_id) ?? null,
     })));
     setReplies((replyRows ?? []).map((r) => ({ id: r.id, content: r.content, created_at: r.created_at, profile: byId.get(r.sender_id) ?? null })));
@@ -146,7 +149,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
     if (myReaction === emoji) return;
     setMyReaction(emoji);
     const { error } = await supabase.from("story_reactions").upsert({ story_id: story.id, user_id: userId, emoji }, { onConflict: "story_id,user_id" });
-    if (error) { console.error("[stories] Could not send reaction", error); toast.error("Could not send reaction."); setMyReaction(null); return; }
+    if (error) { console.error("[stories] Could not send reaction", error); toast.error(tr("Could not send reaction.")); setMyReaction(null); return; }
     void supabase.from("notifications").insert({ user_id: story.user_id, from_user_id: userId, type: "story_reaction", title: "New story reaction", body: emoji });
   };
 
@@ -159,23 +162,23 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
     setSending(true);
     const { error } = await supabase.from("story_replies").insert({ story_id: story.id, sender_id: userId, content });
     setSending(false);
-    if (error) { console.error("[stories] Could not send story reply", error); toast.error("Could not send reply."); return; }
+    if (error) { console.error("[stories] Could not send story reply", error); toast.error(tr("Could not send reply.")); return; }
     setReply("");
     (document.activeElement as HTMLElement | null)?.blur();
-    toast.success("Reply sent");
+    toast.success(tr("Reply sent"));
     void supabase.from("notifications").insert({ user_id: story.user_id, from_user_id: userId, type: "story_reply", title: "New story reply", body: content.slice(0, 100) });
   };
 
   const remove = async () => {
-    if (!story || !isOwn || !window.confirm("Delete this story?")) return;
+    if (!story || !isOwn || !window.confirm(tr("Delete this story?"))) return;
     try {
       await deleteMyContent("story", story.id);
     } catch (error) {
       console.error("[stories] Could not delete the story", error);
-      toast.error("Could not delete the story.");
+      toast.error(tr("Could not delete the story."));
       return;
     }
-    toast.success("Story deleted");
+    toast.success(tr("Story deleted"));
     onDeleted(story.id);
   };
 
@@ -242,7 +245,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
   const hasSound = story.media_type === "video" || !!music;
 
   return createPortal(
-    <div ref={rootRef} data-story-viewer role="dialog" aria-modal="true" aria-label={`${group.profile?.username ?? "PIXEL user"}'s story`}
+    <div ref={rootRef} data-story-viewer role="dialog" aria-modal="true" aria-label={tr("{username}'s story", { username: group.profile?.username ?? tr("PIXEL user") })}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black text-white">
       <div className="relative h-full w-full overflow-hidden bg-black transition-transform sm:h-[min(92vh,860px)] sm:w-auto sm:aspect-[9/16] sm:rounded-2xl"
         style={{ transform: dragY ? `translateY(${dragY}px) scale(${1 - Math.min(dragY, 300) / 1500})` : undefined }}>
@@ -255,7 +258,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
             <ProtectedVideo key={story.id} ref={videoRef} src={story.video_url} bucket="posts" playsInline muted={muted}
               className="pointer-events-none h-full w-full object-contain" onLoadedData={() => setLoaded(true)} onEnded={onNext} />
           ) : (
-            <ProtectedImage key={story.id} src={story.image_url} bucket="posts" alt={story.caption || "Story"} draggable={false}
+            <ProtectedImage key={story.id} src={story.image_url} bucket="posts" alt={story.caption || tr("Story")} draggable={false}
               className="pointer-events-none h-full w-full object-contain" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
           )}
           {!loaded && <Loader2 className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/70" />}
@@ -276,35 +279,35 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
             <Avatar className="h-9 w-9 ring-2 ring-white/20"><AvatarImage src={group.profile?.avatar_url ?? undefined} /><AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
             <div className="min-w-0 flex-1 leading-tight">
               <p className="flex items-center gap-1.5 truncate text-sm font-semibold">
-                {isOwn ? "Your story" : group.profile?.username ?? "PIXEL user"}
+                {isOwn ? tr("Your story") : group.profile?.username ?? tr("PIXEL user")}
                 <span className="font-normal text-white/70">{short(story.created_at)}</span>
-                {story.audience === "close_friends" && <span className="flex items-center gap-0.5 rounded-full bg-green-500 px-1.5 text-[10px] font-semibold"><Star className="h-2.5 w-2.5 fill-current" /> Close friends</span>}
+                {story.audience === "close_friends" && <span className="flex items-center gap-0.5 rounded-full bg-green-500 px-1.5 text-[10px] font-semibold"><Star className="h-2.5 w-2.5 fill-current" /> {tr("Close friends")}</span>}
               </p>
               {music && <div className="mt-0.5"><MusicPlayback music={music} play={!paused && !muted} className="!bg-transparent !p-0" /></div>}
             </div>
-            <button type="button" aria-label={userPaused ? "Play" : "Pause"} onClick={() => setUserPaused((p) => !p)} className="rounded-full p-2 hover:bg-white/15">
+            <button type="button" aria-label={userPaused ? tr("Play") : tr("Pause")} onClick={() => setUserPaused((p) => !p)} className="rounded-full p-2 hover:bg-white/15">
               {userPaused ? <Play className="h-5 w-5 fill-current" /> : <Pause className="h-5 w-5 fill-current" />}
             </button>
             {hasSound && (
-              <button type="button" aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((m) => !m)} className="rounded-full p-2 hover:bg-white/15">
+              <button type="button" aria-label={muted ? tr("Unmute") : tr("Mute")} onClick={() => setMuted((m) => !m)} className="rounded-full p-2 hover:bg-white/15">
                 {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </button>
             )}
             {isOwn && (
               <div className="relative">
-                <button type="button" aria-label="More" onClick={() => setMenu((m) => !m)} className="rounded-full p-2 hover:bg-white/15"><MoreHorizontal className="h-5 w-5" /></button>
+                <button type="button" aria-label={tr("More")} onClick={() => setMenu((m) => !m)} className="rounded-full p-2 hover:bg-white/15"><MoreHorizontal className="h-5 w-5" /></button>
                 {menu && (
                   <div className="absolute right-0 top-10 w-48 overflow-hidden rounded-xl bg-zinc-900 text-sm shadow-xl">
-                    <button type="button" className="flex w-full items-center gap-2 px-4 py-3 hover:bg-white/10" onClick={() => { setMenu(false); onHighlight(); }}><Heart className="h-4 w-4" /> Add to highlight</button>
-                    <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-red-400 hover:bg-white/10" onClick={() => { setMenu(false); void remove(); }}><Trash2 className="h-4 w-4" /> Delete story</button>
+                    <button type="button" className="flex w-full items-center gap-2 px-4 py-3 hover:bg-white/10" onClick={() => { setMenu(false); onHighlight(); }}><Heart className="h-4 w-4" /> {tr("Add to highlight")}</button>
+                    <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-red-400 hover:bg-white/10" onClick={() => { setMenu(false); void remove(); }}><Trash2 className="h-4 w-4" /> {tr("Delete story")}</button>
                   </div>
                 )}
               </div>
             )}
             {userId && !isOwn && (
-              <button type="button" aria-label="Report story" onClick={() => setReporting(true)} className="rounded-full p-2 hover:bg-white/15"><Flag className="h-5 w-5" /></button>
+              <button type="button" aria-label={tr("Report story")} onClick={() => setReporting(true)} className="rounded-full p-2 hover:bg-white/15"><Flag className="h-5 w-5" /></button>
             )}
-            <button type="button" aria-label="Close story" onClick={onClose} className="rounded-full p-2 hover:bg-white/15"><X className="h-6 w-6" /></button>
+            <button type="button" aria-label={tr("Close story")} onClick={onClose} className="rounded-full p-2 hover:bg-white/15"><X className="h-6 w-6" /></button>
           </div>
         </div>
 
@@ -324,30 +327,30 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
           {isOwn ? (
             <button type="button" onClick={() => setSheet(true)} className="flex items-center gap-2 rounded-full bg-black/40 px-3 py-2 text-sm font-medium backdrop-blur">
               <Eye className="h-4 w-4" />
-              {viewers === null ? "Seen by …" : viewers.length ? `Seen by ${viewers.length}` : "No views yet"}
+              {viewers === null ? tr("Seen by …") : viewers.length ? tr("Seen by {count}", { count: viewers.length }) : tr("No views yet")}
               <span className="flex -space-x-2">
                 {(viewers ?? []).slice(0, 3).map((v) => (
                   <Avatar key={v.id} className="h-6 w-6 border-2 border-black"><AvatarImage src={v.avatar_url ?? undefined} /><AvatarFallback className="text-[10px]">{v.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 ))}
               </span>
-              {replies.length > 0 && <span className="text-white/70">· {replies.length} {replies.length === 1 ? "reply" : "replies"}</span>}
+              {replies.length > 0 && <span className="text-white/70">{replies.length === 1 ? tr("· {count} reply", { count: replies.length }) : tr("· {count} replies", { count: replies.length })}</span>}
             </button>
           ) : userId ? (
             <div className="space-y-2">
               <div className="flex justify-center gap-2">
                 {STORY_REACTIONS.map((emoji) => (
-                  <button key={emoji} type="button" aria-label={`React ${emoji}`} aria-pressed={myReaction === emoji} onClick={() => void react(emoji)}
+                  <button key={emoji} type="button" aria-label={tr("React {emoji}", { emoji })} aria-pressed={myReaction === emoji} onClick={() => void react(emoji)}
                     className={`rounded-full p-1.5 text-2xl transition-transform active:scale-125 ${myReaction === emoji ? "scale-110 bg-white/25" : "bg-black/30"}`}>{emoji}</button>
                 ))}
               </div>
               <form onSubmit={sendReply} className="flex items-center gap-2">
                 <input value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500}
-                  placeholder={`Reply to ${group.profile?.username ?? "story"}…`} aria-label="Reply to story"
+                  placeholder={tr("Reply to {username}…", { username: group.profile?.username ?? tr("story") })} aria-label={tr("Reply to story")}
                   className="h-11 min-w-0 flex-1 rounded-full border border-white/50 bg-black/30 px-4 text-sm text-white outline-none placeholder:text-white/70 focus:border-white" />
                 {reply.trim() ? (
-                  <button type="submit" aria-label="Send reply" disabled={sending} className="rounded-full p-2">{sending ? <Loader2 className="h-6 w-6 animate-spin" /> : <Send className="h-6 w-6" />}</button>
+                  <button type="submit" aria-label={tr("Send reply")} disabled={sending} className="rounded-full p-2">{sending ? <Loader2 className="h-6 w-6 animate-spin" /> : <Send className="h-6 w-6" />}</button>
                 ) : (
-                  <button type="button" aria-label="Like story" onClick={() => void react("❤️")} className="rounded-full p-2">
+                  <button type="button" aria-label={tr("Like story")} onClick={() => void react("❤️")} className="rounded-full p-2">
                     <Heart className={`h-7 w-7 ${myReaction === "❤️" ? "fill-red-500 text-red-500" : ""}`} />
                   </button>
                 )}
@@ -364,25 +367,25 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
       {isOwn && (
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent side="bottom" className="max-h-[70vh] overflow-y-auto rounded-t-2xl">
-            <SheetHeader className="text-left"><SheetTitle className="flex items-center gap-2"><Eye className="h-5 w-5" /> {viewers?.length ?? 0} {viewers?.length === 1 ? "viewer" : "viewers"}</SheetTitle></SheetHeader>
+            <SheetHeader className="text-left"><SheetTitle className="flex items-center gap-2"><Eye className="h-5 w-5" /> {viewers?.length === 1 ? tr("{count} viewer", { count: viewers?.length ?? 0 }) : tr("{count} viewers", { count: viewers?.length ?? 0 })}</SheetTitle></SheetHeader>
             <div className="mt-3 space-y-1">
               {(viewers ?? []).map((v) => (
                 <div key={v.id} className="flex items-center gap-3 rounded-lg p-2">
                   <Avatar className="h-10 w-10"><AvatarImage src={v.avatar_url ?? undefined} /><AvatarFallback>{v.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{v.username}</p><p className="text-xs text-muted-foreground">{short(v.viewed_at)} ago</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{v.username}</p><p className="text-xs text-muted-foreground">{language === "en" ? `${short(v.viewed_at)} ago` : formatDistanceToNowStrict(new Date(v.viewed_at), { addSuffix: true })}</p></div>
                   {v.emoji && <span className="text-2xl">{v.emoji}</span>}
                 </div>
               ))}
-              {viewers && !viewers.length && <p className="py-6 text-center text-sm text-muted-foreground">Nobody has seen this story yet.</p>}
+              {viewers && !viewers.length && <p className="py-6 text-center text-sm text-muted-foreground">{tr("Nobody has seen this story yet.")}</p>}
             </div>
             {replies.length > 0 && (
               <>
-                <p className="mt-4 text-sm font-semibold">Replies</p>
+                <p className="mt-4 text-sm font-semibold">{tr("Replies")}</p>
                 <div className="mt-1 space-y-2">
                   {replies.map((r) => (
                     <div key={r.id} className="flex items-start gap-3 rounded-lg p-2">
                       <Avatar className="h-8 w-8"><AvatarImage src={r.profile?.avatar_url ?? undefined} /><AvatarFallback>{r.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback></Avatar>
-                      <div className="min-w-0 flex-1"><p className="text-sm"><span className="font-semibold">{r.profile?.username ?? "PIXEL user"}</span> <span className="text-xs text-muted-foreground">{short(r.created_at)}</span></p><p className="text-sm">{r.content}</p></div>
+                      <div className="min-w-0 flex-1"><p className="text-sm"><span className="font-semibold">{r.profile?.username ?? tr("PIXEL user")}</span> <span className="text-xs text-muted-foreground">{short(r.created_at)}</span></p><p className="text-sm">{r.content}</p></div>
                     </div>
                   ))}
                 </div>

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Logo } from "@/components/Logo";
 import { toast } from "sonner";
+import { tr, trText } from "@/lib/i18n";
 
 const ResetPassword = () => {
   const [password, setPassword] = useState("");
@@ -25,17 +26,17 @@ const ResetPassword = () => {
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      toast.error("Passwords do not match");
+      toast.error(tr("Passwords do not match"));
       return;
     }
     setLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
-      toast.success("Password updated successfully!");
+      toast.success(tr("Password updated successfully!"));
       navigate("/auth");
     } catch (error: any) {
-      toast.error(error.message);
+      toast.error(trText(error.message));
     } finally {
       setLoading(false);
     }
@@ -46,21 +47,21 @@ const ResetPassword = () => {
       <Card className="w-full max-w-md shadow-elevated">
         <CardHeader className="text-center space-y-4">
           <div className="flex justify-center"><Logo /></div>
-          <CardTitle>Reset Password</CardTitle>
-          <CardDescription>Enter your new password</CardDescription>
+          <CardTitle>{tr("Reset Password")}</CardTitle>
+          <CardDescription>{tr("Enter your new password")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleReset} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
+              <Label htmlFor="password">{tr("New Password")}</Label>
               <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} placeholder="••••••••" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">{tr("Confirm Password")}</Label>
               <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} placeholder="••••••••" />
             </div>
             <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" disabled={loading}>
-              {loading ? "Updating..." : "Update Password"}
+              {loading ? tr("Updating...") : tr("Update Password")}
             </Button>
           </form>
         </CardContent>

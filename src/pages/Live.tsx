@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { useLiveStream } from "@/hooks/useLiveStream";
+import { tr, trText } from "@/lib/i18n";
 
 type LiveStream = Tables<"live_streams">;
 type Profile = Pick<Tables<"profiles">, "id" | "username" | "full_name" | "avatar_url">;
@@ -68,7 +69,7 @@ const Live = () => {
         await loadStreams();
       } catch (loadError) {
         console.error("[live-stream] Could not load streams", loadError);
-        if (active) toast.error("Could not load live streams.");
+        if (active) toast.error(tr("Could not load live streams."));
       } finally {
         if (active) setLoadingStreams(false);
       }
@@ -105,7 +106,7 @@ const Live = () => {
     };
     void loadMessages().catch((loadError: unknown) => {
       console.error("[live-stream] Could not load chat", loadError);
-      if (active) toast.error("Could not load live chat.");
+      if (active) toast.error(tr("Could not load live chat."));
     });
 
     const channel = supabase
@@ -129,7 +130,7 @@ const Live = () => {
       }, (change) => {
         const updated = change.new as LiveStream;
         if (updated.status === "ended" && role === "viewer") {
-          toast.info("This live stream has ended.");
+          toast.info(tr("This live stream has ended."));
           void leaveBroadcast().catch((leaveError: unknown) => {
             console.error("[live-stream] Could not leave ended stream", leaveError);
           });
@@ -148,7 +149,7 @@ const Live = () => {
   const handleStart = async (event: FormEvent) => {
     event.preventDefault();
     if (!user || starting) return;
-    if (!title.trim()) return toast.error("Add a title for your live stream.");
+    if (!title.trim()) return toast.error(tr("Add a title for your live stream."));
     setStarting(true);
     let liveStarted = false;
     try {
@@ -162,7 +163,7 @@ const Live = () => {
       if (streamError) throw streamError;
       setActiveStream({ stream, host: null });
       setTitle("");
-      toast.success("You’re live. Your followers can join.");
+      toast.success(tr("You’re live. Your followers can join."));
       void loadStreams().catch((loadError: unknown) => {
         console.error("[live-stream] Could not refresh stream directory", loadError);
       });
@@ -175,7 +176,7 @@ const Live = () => {
         }
       }
       console.error("[live-stream] Could not start stream", startError);
-      toast.error(startError instanceof Error ? startError.message : "Could not start your live stream.");
+      toast.error(startError instanceof Error ? trText(startError.message) : tr("Could not start your live stream."));
     } finally {
       setStarting(false);
     }
@@ -189,7 +190,7 @@ const Live = () => {
       setActiveStream({ stream, host });
     } catch (joinError) {
       console.error("[live-stream] Could not join stream", joinError);
-      toast.error(joinError instanceof Error ? joinError.message : "Could not join this live stream.");
+      toast.error(joinError instanceof Error ? trText(joinError.message) : tr("Could not join this live stream."));
       void loadStreams();
     } finally {
       setJoiningId(null);
@@ -204,7 +205,7 @@ const Live = () => {
       await loadStreams();
     } catch (leaveError) {
       console.error("[live-stream] Could not leave stream", leaveError);
-      toast.error(leaveError instanceof Error ? leaveError.message : "Could not leave the live stream.");
+      toast.error(leaveError instanceof Error ? trText(leaveError.message) : tr("Could not leave the live stream."));
     }
   };
 
@@ -220,7 +221,7 @@ const Live = () => {
     });
     setSending(false);
     if (sendError) {
-      toast.error(sendError.message);
+      toast.error(trText(sendError.message));
       return;
     }
     setMessage("");
@@ -235,7 +236,7 @@ const Live = () => {
     if (activeStream && !role && !starting && !joiningId) setActiveStream(null);
   }, [activeStream, role, starting, joiningId]);
 
-  const activeHostName = activeStream?.host?.username ?? (role === "host" ? "You" : "Creator");
+  const activeHostName = activeStream?.host?.username ?? (role === "host" ? tr("You") : tr("Creator"));
 
   return (
     <div className="min-h-screen pb-24 relative z-10">
@@ -244,36 +245,36 @@ const Live = () => {
         <div className="mb-6 flex items-center gap-3">
           <div className="rounded-full bg-primary/10 p-3 text-primary"><Radio className="h-6 w-6" /></div>
           <div>
-            <h1 className="text-2xl font-bold">Live on PIXEL</h1>
-            <p className="text-sm text-muted-foreground">Small, follower-only video rooms for up to four viewers.</p>
+            <h1 className="text-2xl font-bold">{tr("Live on PIXEL")}</h1>
+            <p className="text-sm text-muted-foreground">{tr("Small, follower-only video rooms for up to four viewers.")}</p>
           </div>
         </div>
 
         {!authLoading && !user && (
           <Card className="mb-6 flex flex-col items-center gap-3 p-8 text-center">
-            <p>Sign in to start a live stream or watch creators you follow.</p>
-            <Button asChild><Link to="/auth">Sign in</Link></Button>
+            <p>{tr("Sign in to start a live stream or watch creators you follow.")}</p>
+            <Button asChild><Link to="/auth">{tr("Sign in")}</Link></Button>
           </Card>
         )}
 
         {user && !activeStream && (
           <Card className="mb-8 p-5">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold"><Video className="h-5 w-5" /> Start a live stream</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-semibold"><Video className="h-5 w-5" /> {tr("Start a live stream")}</h2>
             <form onSubmit={handleStart} className="flex flex-col gap-3 sm:flex-row">
               <Input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={100}
-                placeholder="What are you going live about?"
-                aria-label="Live stream title"
+                placeholder={tr("What are you going live about?")}
+                aria-label={tr("Live stream title")}
                 disabled={starting}
               />
               <Button type="submit" disabled={starting || authLoading}>
                 {starting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Radio className="mr-2 h-4 w-4" />}
-                Go live
+                {tr("Go live")}
               </Button>
             </form>
-            <p className="mt-2 text-xs text-muted-foreground">Camera and microphone access are required. Only people who follow you can join; your stream supports up to four viewers.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{tr("Camera and microphone access are required. Only people who follow you can join; your stream supports up to four viewers.")}</p>
           </Card>
         )}
 
@@ -289,7 +290,7 @@ const Live = () => {
                 {!connected && role === "viewer" && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-white">
                     <Loader2 className="h-7 w-7 animate-spin" />
-                    <span className="text-sm">Connecting to {activeHostName}…</span>
+                    <span className="text-sm">{tr("Connecting to {activeHostName}…", { activeHostName })}</span>
                   </div>
                 )}
                 <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
@@ -299,43 +300,43 @@ const Live = () => {
               <div className="flex items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <h2 className="truncate font-semibold">{activeStream.stream.title}</h2>
-                  <p className="text-sm text-muted-foreground">{role === "host" ? "You’re streaming to your followers" : `Live with ${activeHostName}`}</p>
+                  <p className="text-sm text-muted-foreground">{role === "host" ? tr("You’re streaming to your followers") : tr("Live with {activeHostName}", { activeHostName })}</p>
                 </div>
                 <ReportButton type="live_stream" id={activeStream.stream.id} ownerId={activeStream.stream.host_id} className="ml-auto shrink-0 p-2 text-muted-foreground hover:text-foreground"><Flag className="h-5 w-5" /></ReportButton>
                 <Button variant={role === "host" ? "destructive" : "outline"} onClick={() => void handleLeave()}>
-                  {role === "host" ? "End stream" : "Leave"}
+                  {role === "host" ? tr("End stream") : tr("Leave")}
                 </Button>
               </div>
               <p className="flex items-center gap-2 border-t px-4 py-3 text-xs text-muted-foreground">
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                Peer-to-peer video is designed for small rooms; connection quality depends on participants’ networks.
+                {tr("Peer-to-peer video is designed for small rooms; connection quality depends on participants’ networks.")}
               </p>
             </Card>
 
             <Card className="flex min-h-[360px] flex-col overflow-hidden">
-              <h2 className="border-b p-4 font-semibold">Live chat</h2>
+              <h2 className="border-b p-4 font-semibold">{tr("Live chat")}</h2>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {messages.map((chatMessage) => (
                   <div key={chatMessage.id} className="flex items-start justify-between gap-2 text-sm">
                     <p className="min-w-0 break-words">
-                      <span className="mr-2 font-semibold">{chatMessage.user_id === user?.id ? "You" : "Viewer"}</span>
+                      <span className="mr-2 font-semibold">{chatMessage.user_id === user?.id ? tr("You") : tr("Viewer")}</span>
                       {chatMessage.content}
                     </p>
                     <ReportButton type="live_message" id={chatMessage.id} ownerId={chatMessage.user_id} className="p-1 text-muted-foreground hover:text-foreground"><Flag className="h-3.5 w-3.5" /></ReportButton>
                   </div>
                 ))}
-                {messages.length === 0 && <p className="text-sm text-muted-foreground">Start the conversation.</p>}
+                {messages.length === 0 && <p className="text-sm text-muted-foreground">{tr("Start the conversation.")}</p>}
               </div>
               <form onSubmit={sendMessage} className="flex gap-2 border-t p-3">
                 <Input
                   value={message}
                   onChange={(event) => setMessage(event.target.value)}
                   maxLength={500}
-                  placeholder="Say something…"
-                  aria-label="Chat message"
+                  placeholder={tr("Say something…")}
+                  aria-label={tr("Chat message")}
                   disabled={sending}
                 />
-                <Button type="submit" size="icon" aria-label="Send message" disabled={sending || !message.trim()}>
+                <Button type="submit" size="icon" aria-label={tr("Send message")} disabled={sending || !message.trim()}>
                   {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
               </form>
@@ -344,14 +345,14 @@ const Live = () => {
         )}
 
         <section>
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5" /> Live now</h2>
+          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5" /> {tr("Live now")}</h2>
           {loadingStreams ? (
             <div className="flex justify-center py-10"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
           ) : streams.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="font-medium">No one you follow is live right now.</p>
-              <p className="mt-1 text-sm text-muted-foreground">Follow creators to see their live streams here.</p>
-              <Button asChild variant="outline" className="mt-4"><Link to="/people">Discover people</Link></Button>
+              <p className="font-medium">{tr("No one you follow is live right now.")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{tr("Follow creators to see their live streams here.")}</p>
+              <Button asChild variant="outline" className="mt-4"><Link to="/people">{tr("Discover people")}</Link></Button>
             </Card>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -363,11 +364,11 @@ const Live = () => {
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{stream.title}</p>
-                    <p className="truncate text-sm text-muted-foreground">{host?.username ?? "PIXEL creator"}</p>
+                    <p className="truncate text-sm text-muted-foreground">{host?.username ?? tr("PIXEL creator")}</p>
                   </div>
                   {user && (
                     <Button size="sm" onClick={() => void handleJoin({ stream, host })} disabled={!!joiningId || !!activeStream}>
-                      {joiningId === stream.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Join"}
+                      {joiningId === stream.id ? <Loader2 className="h-4 w-4 animate-spin" /> : tr("Join")}
                     </Button>
                   )}
                 </Card>

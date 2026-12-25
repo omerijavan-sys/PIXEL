@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { CreateSheet } from "@/components/CreateSheet";
 import { useAuth } from "@/contexts/AuthContext";
+import { tr } from "@/lib/i18n";
 
 export const BottomNav = () => {
   const location = useLocation();
@@ -11,15 +12,15 @@ export const BottomNav = () => {
   const [createOpen, setCreateOpen] = useState(false);
 
   const navItems = [
-    { to: "/home", icon: Home, label: "Home", active: path === "/home" },
-    { to: "/friends", icon: Users, label: "Friends", active: path === "/friends" || path === "/people" },
-    { to: user ? "/create" : "/auth", icon: Plus, label: "Create", active: path === "/create", create: true },
-    { to: "/reels", icon: Clapperboard, label: "Reels", active: path.startsWith("/reels") },
-    { to: user ? `/profile/${user.id}` : "/auth", icon: UserRound, label: "Profile", active: path.startsWith("/profile") },
+    { to: "/home", icon: Home, label: tr("Home"), active: path === "/home" },
+    { to: "/friends", icon: Users, label: tr("Friends"), active: path === "/friends" || path === "/people" },
+    { to: user ? "/create" : "/auth", icon: Plus, label: tr("Create"), active: path === "/create", create: true },
+    { to: "/reels", icon: Clapperboard, label: tr("Reels"), active: path.startsWith("/reels") },
+    { to: user ? `/profile/${user.id}` : "/auth", icon: UserRound, label: tr("Profile"), active: path.startsWith("/profile") },
   ];
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Bottom navigation">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={tr("Bottom navigation")}>
       <div className="mx-auto flex h-14 max-w-lg items-center justify-around px-2">
         {navItems.map(({ to, icon: Icon, label, active, create }) => {
           const className = `flex min-w-14 flex-col items-center justify-center gap-0.5 ${active || create ? "text-primary" : "text-muted-foreground"}`;

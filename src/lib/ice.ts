@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 const FALLBACK: RTCIceServer[] = [
   { urls: "stun:stun.cloudflare.com:3478" },
@@ -22,7 +23,7 @@ export const iceConfiguration = (): RTCConfiguration => ({ iceServers: servers, 
  */
 export async function prepareIce() {
   if (Date.now() < freshUntil) return;
-  const tooSlow = new Promise<{ data: null; error: Error }>((resolve) => setTimeout(() => resolve({ data: null, error: new Error("Timed out") }), 5000));
+  const tooSlow = new Promise<{ data: null; error: Error }>((resolve) => setTimeout(() => resolve({ data: null, error: new Error(tr("Timed out")) }), 5000));
   const { data, error } = await Promise.race([supabase.functions.invoke("turn-credentials"), tooSlow]);
   const found = (data as { iceServers?: RTCIceServer[] } | null)?.iceServers;
   if (error || !Array.isArray(found) || !found.length) {

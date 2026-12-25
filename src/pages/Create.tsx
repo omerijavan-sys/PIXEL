@@ -26,6 +26,7 @@ import { POST_AUDIENCES, type PostAudience } from "@/lib/reactions";
 
 const AUDIENCE_ICONS = { public: Globe, friends: Users, only_me: Lock } as const;
 import { Input } from "@/components/ui/input";
+import { tr, trRich } from "@/lib/i18n";
 
 /** A Date as the value of a datetime-local input, in the device's time zone. */
 const toLocalInput = (d: Date) => format(d, "yyyy-MM-dd'T'HH:mm");
@@ -113,15 +114,15 @@ const Create = () => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
     if (!files.length) return;
-    if (files.some((picked) => picked.size > MAX_FILE_SIZE)) return void toast.error("File too large. Maximum size is 50MB.");
+    if (files.some((picked) => picked.size > MAX_FILE_SIZE)) return void toast.error(tr("File too large. Maximum size is 50MB."));
     if (files.some((picked) => !ALLOWED_IMAGE_TYPES.includes(picked.type) && !ALLOWED_VIDEO_TYPES.includes(picked.type))) {
-      return void toast.error("Invalid file type. Please upload an image or video.");
+      return void toast.error(tr("Invalid file type. Please upload an image or video."));
     }
     adding.current = add;
     if (files.length === 1 && (!add || files[0].type.startsWith("image/"))) return openEditor(files[0]);
-    if (files.some((picked) => picked.type.startsWith("video/"))) return void toast.error("A post can have one video, or up to 10 photos.");
+    if (files.some((picked) => picked.type.startsWith("video/"))) return void toast.error(tr("A post can have one video, or up to 10 photos."));
     const room = MAX_PHOTOS - (add ? media.length : 0);
-    if (files.length > room) toast.info(`A post can have up to ${MAX_PHOTOS} photos, so we kept the first ${room} you picked.`);
+    if (files.length > room) toast.info(tr("A post can have up to {MAX_PHOTOS} photos, so we kept the first {room} you picked.", { MAX_PHOTOS, room }));
     const picked = files.slice(0, room).map(newMedia);
     setMedia((items) => add ? [...items, ...picked] : replaceAll(items, picked));
     setCurrentId(picked[0].id);
@@ -130,21 +131,21 @@ const Create = () => {
   // Moderation is best-effort: if the checker is unavailable, don't block posting.
   const runSafetyCheck = async (body: { caption: string; imageUrls?: string[] }) => {
     const { data, error } = await supabase.functions.invoke("post-safety-check", { body });
-    if (!error && data && data.safe === false) throw new Error(data.reason || "This post looks like it breaks our community guidelines.");
+    if (!error && data && data.safe === false) throw new Error(data.reason || tr("This post looks like it breaks our community guidelines."));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     const options = pollOn ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
-    if (!media.length && pollOn && options.length < 2) return toast.error("A poll needs at least two options");
-    if (!media.length && !caption.trim() && !pollOn) return toast.error("Add a photo, video or some text");
+    if (!media.length && pollOn && options.length < 2) return toast.error(tr("A poll needs at least two options"));
+    if (!media.length && !caption.trim() && !pollOn) return toast.error(tr("Add a photo, video or some text"));
     let scheduledFor: Date | null = null;
     if (scheduleOn && canSchedule) {
       scheduledFor = new Date(scheduleAt);
       const ahead = scheduledFor.getTime() - Date.now();
-      if (Number.isNaN(ahead) || ahead < 5 * 60 * 1000) return toast.error("Pick a time at least 5 minutes from now");
-      if (ahead > SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000) return toast.error(`You can schedule up to ${SCHEDULE_MAX_DAYS} days ahead`);
+      if (Number.isNaN(ahead) || ahead < 5 * 60 * 1000) return toast.error(tr("Pick a time at least 5 minutes from now"));
+      if (ahead > SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000) return toast.error(tr("You can schedule up to {SCHEDULE_MAX_DAYS} days ahead", { SCHEDULE_MAX_DAYS }));
     }
     // Chosen here so mention notifications can link to the post.
     const postId = crypto.randomUUID();
@@ -169,8 +170,8 @@ const Create = () => {
           // The editor already re-encoded it at upload size.
           video = { file, ext: file.name.split(".").pop() || "mp4", contentType: file.type || "video/mp4" };
         } else {
-          const toastId = toast.loading("Optimising video…");
-          video = await compressVideo(file, (p) => toast.loading(`Optimising video… ${Math.round(p * 100)}%`, { id: toastId }), { hd: level >= 2 });
+          const toastId = toast.loading(tr("Optimising video…"));
+          video = await compressVideo(file, (p) => toast.loading(tr("Optimising video… {round}%", { round: Math.round(p * 100) }), { id: toastId }), { hd: level >= 2 });
           toast.dismiss(toastId);
         }
         const fileName = `${user.id}/${crypto.randomUUID()}.${video.ext}`;
@@ -185,7 +186,7 @@ const Create = () => {
       } else {
         const urls: string[] = [];
         for (const [index, item] of media.entries()) {
-          if (media.length > 1) setProgress(`Uploading photo ${index + 1} of ${media.length}...`);
+          if (media.length > 1) setProgress(tr("Uploading photo {index} of {count}...", { index: index + 1, count: media.length }));
           const photo = await photoForUpload(item.file, item.edited);
           const fileName = `${user.id}/${crypto.randomUUID()}.${photo.type === "image/gif" ? "gif" : "jpg"}`;
           uploaded.push(fileName);
@@ -204,11 +205,11 @@ const Create = () => {
         const { error: tagError } = await db.rpc("tag_people", { _post: postId, _people: tagged.map((person) => person.id) });
         if (tagError) {
           console.error("[create] Could not tag people", tagError);
-          toast.error("Your post is up, but tagging didn't work. You can tag people from the post's menu.");
+          toast.error(tr("Your post is up, but tagging didn't work. You can tag people from the post's menu."));
         }
       }
       if (scheduledFor) {
-        toast.success(`Post scheduled for ${format(scheduledFor, "PPp")}`);
+        toast.success(tr("Post scheduled for {format}", { format: format(scheduledFor, "PPp") }));
         navigate(`/profile/${user.id}`);
         return;
       }
@@ -219,10 +220,10 @@ const Create = () => {
           .map((person) => ({ user_id: person.id, from_user_id: user.id, type: "mention", post_id: postId, title: "You were mentioned", body: caption.substring(0, 100) }));
         if (rows.length) await db.from("notifications").insert(rows);
       }
-      toast.success("Post created successfully!");
+      toast.success(tr("Post created successfully!"));
       navigate("/home");
     } catch (error: unknown) {
-      toast.error(errMessage(error, "Could not create post"));
+      toast.error(errMessage(error, tr("Could not create post")));
       // Nothing was posted, so nothing stays behind online. If the connection dropped while saving, the post may
       // exist after all, so its files are left alone.
       if (uploaded.length && (!saving || (error as { code?: string }).code)) void mediaStorage.from("posts").remove(uploaded);
@@ -238,9 +239,9 @@ const Create = () => {
       <main className="container mx-auto px-4 py-8 max-w-2xl">
         <Card className="shadow-elevated">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-2xl">Create New Post</CardTitle>
+            <CardTitle className="text-2xl">{tr("Create New Post")}</CardTitle>
             <Button type="button" size="sm" variant="secondary" onClick={() => navigate("/camera")} className="gap-1">
-              <CameraIcon className="h-4 w-4" /> Camera
+              <CameraIcon className="h-4 w-4" /> {tr("Camera")}
             </Button>
           </CardHeader>
           <CardContent>
@@ -254,22 +255,22 @@ const Create = () => {
                     current.kind === "video" ? (
                       <video src={current.preview} className="w-full h-full object-cover rounded-lg" controls muted />
                     ) : (
-                      <img src={current.preview} alt="Preview" className="w-full h-full object-cover rounded-lg" />
+                      <img src={current.preview} alt={tr("Preview")} className="w-full h-full object-cover rounded-lg" />
                     )
                   ) : (
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
                       <Upload className="h-12 w-12 text-muted-foreground mb-3" />
-                      <p className="text-sm text-muted-foreground">Upload up to {MAX_PHOTOS} photos, or a video</p>
+                      <p className="text-sm text-muted-foreground">{tr("Upload up to {MAX_PHOTOS} photos, or a video", { MAX_PHOTOS })}</p>
                     </div>
                   )}
                   <Input ref={fileInputRef} id="file-upload" type="file" multiple accept="image/*,video/*" className="hidden" onChange={(e) => handleFiles(e, false)} />
                 </label>
-                <input ref={addInputRef} type="file" multiple accept="image/*" aria-label="Add photos" className="hidden" onChange={(e) => handleFiles(e, true)} />
+                <input ref={addInputRef} type="file" multiple accept="image/*" aria-label={tr("Add photos")} className="hidden" onChange={(e) => handleFiles(e, true)} />
                 {current && mediaType === "image" && (
-                  <ul aria-label="Photos in this post" className="flex gap-2 overflow-x-auto pb-1">
+                  <ul aria-label={tr("Photos in this post")} className="flex gap-2 overflow-x-auto pb-1">
                     {media.length > 1 && media.map((item, index) => (
                       <li key={item.id} className="relative shrink-0">
-                        <button type="button" onClick={() => setCurrentId(item.id)} aria-pressed={item.id === current.id} aria-label={`Photo ${index + 1}`}
+                        <button type="button" onClick={() => setCurrentId(item.id)} aria-pressed={item.id === current.id} aria-label={tr("Photo {index}", { index: index + 1 })}
                           className={`block h-16 w-16 overflow-hidden rounded-lg border-2 ${item.id === current.id ? "border-primary" : "border-transparent"}`}>
                           <img src={item.preview} alt="" className="h-full w-full object-cover" />
                         </button>
@@ -279,7 +280,7 @@ const Create = () => {
                     {media.length < MAX_PHOTOS && (
                       <li className="shrink-0">
                         <button type="button" disabled={loading} onClick={() => addInputRef.current?.click()} className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed text-[10px] text-muted-foreground hover:bg-muted/50">
-                          <Plus className="h-5 w-5" />Add photo
+                          <Plus className="h-5 w-5" />{tr("Add photo")}
                         </button>
                       </li>
                     )}
@@ -288,50 +289,50 @@ const Create = () => {
                 {current && (
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" size="sm" variant="secondary" className="gap-1" disabled={loading} onClick={() => setEditing({ ...current, preview: URL.createObjectURL(current.original) })}>
-                      <Wand2 className="h-4 w-4" /> Edit {mediaType === "video" ? "video" : "photo"}
+                      <Wand2 className="h-4 w-4" /> {mediaType === "video" ? tr("Edit video") : tr("Edit photo")}
                     </Button>
                     {media.length > 1 ? (
                       <>
-                        <Button type="button" size="sm" variant="ghost" disabled={loading || current.id === media[0].id} aria-label="Move photo earlier" onClick={() => movePhoto(current.id, -1)}><ArrowLeft className="h-4 w-4" /></Button>
-                        <Button type="button" size="sm" variant="ghost" disabled={loading || current.id === media[media.length - 1].id} aria-label="Move photo later" onClick={() => movePhoto(current.id, 1)}><ArrowRight className="h-4 w-4" /></Button>
-                        <Button type="button" size="sm" variant="ghost" className="gap-1" disabled={loading} onClick={() => removePhoto(current.id)}><Trash2 className="h-4 w-4" /> Remove</Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={loading || current.id === media[0].id} aria-label={tr("Move photo earlier")} onClick={() => movePhoto(current.id, -1)}><ArrowLeft className="h-4 w-4" /></Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={loading || current.id === media[media.length - 1].id} aria-label={tr("Move photo later")} onClick={() => movePhoto(current.id, 1)}><ArrowRight className="h-4 w-4" /></Button>
+                        <Button type="button" size="sm" variant="ghost" className="gap-1" disabled={loading} onClick={() => removePhoto(current.id)}><Trash2 className="h-4 w-4" /> {tr("Remove")}</Button>
                       </>
-                    ) : <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={() => fileInputRef.current?.click()}>Change</Button>}
+                    ) : <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={() => fileInputRef.current?.click()}>{tr("Change")}</Button>}
                   </div>
                 )}
 
-                <Textarea placeholder="Write a caption..." value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
+                <Textarea placeholder={tr("Write a caption...")} value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
                 <MusicPicker value={music} onChange={setMusic} />
 
                 <div className="grid grid-cols-2 gap-2">
-                  <Input value={feeling} onChange={(e) => setFeeling(e.target.value)} maxLength={60} placeholder="😊 Feeling… (optional)" aria-label="Feeling" />
-                  <Input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder="📍 Location (optional)" aria-label="Location" />
+                  <Input value={feeling} onChange={(e) => setFeeling(e.target.value)} maxLength={60} placeholder={tr("😊 Feeling… (optional)")} aria-label={tr("Feeling")} />
+                  <Input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder={tr("📍 Location (optional)")} aria-label={tr("Location")} />
                 </div>
                 <Button type="button" size="sm" variant="secondary" className="max-w-full gap-1" onClick={() => setTagOpen(true)}>
-                  <UserRoundPlus className="h-4 w-4 shrink-0" /><span className="truncate">{tagged.length ? `With ${tagged.map((person) => person.username).join(", ")}` : "Tag people"}</span>
+                  <UserRoundPlus className="h-4 w-4 shrink-0" /><span className="truncate">{tagged.length ? tr("With {map}", { map: tagged.map((person) => person.username).join(", ") }) : tr("Tag people")}</span>
                 </Button>
                 <TagPeopleDialog open={tagOpen} onOpenChange={setTagOpen} tagged={tagged} onSave={(people) => { setTagged(people); setTagOpen(false); }} />
-                <p className="text-xs text-muted-foreground">Tip: use #hashtags and @username mentions in your caption.</p>
+                <p className="text-xs text-muted-foreground">{tr("Tip: use #hashtags and @username mentions in your caption.")}</p>
 
                 <div className="space-y-2 rounded-lg border border-white/10 p-3">
                   <label className="flex items-center justify-between text-sm font-medium">
-                    Add a poll
-                    <input type="checkbox" checked={pollOn} onChange={(e) => setPollOn(e.target.checked)} aria-label="Add a poll" />
+                    {tr("Add a poll")}
+                    <input type="checkbox" checked={pollOn} onChange={(e) => setPollOn(e.target.checked)} aria-label={tr("Add a poll")} />
                   </label>
                   {pollOn && (
                     <div className="space-y-2">
                       {pollOptions.map((option, i) => (
-                        <Input key={i} value={option} maxLength={80} placeholder={`Option ${i + 1}`} onChange={(e) => setPollOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))} />
+                        <Input key={i} value={option} maxLength={80} placeholder={tr("Option {i}", { i: i + 1 })} onChange={(e) => setPollOptions((prev) => prev.map((o, j) => (j === i ? e.target.value : o)))} />
                       ))}
-                      {pollOptions.length < 6 && <Button type="button" size="sm" variant="secondary" onClick={() => setPollOptions((prev) => [...prev, ""])}>+ Add option</Button>}
+                      {pollOptions.length < 6 && <Button type="button" size="sm" variant="secondary" onClick={() => setPollOptions((prev) => [...prev, ""])}>{tr("+ Add option")}</Button>}
                     </div>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-muted-foreground">Who can see this post?</p>
+                  <p className="text-sm font-medium text-muted-foreground">{tr("Who can see this post?")}</p>
                   <Select value={audience} onValueChange={(value) => setAudience(value as PostAudience)}>
-                    <SelectTrigger aria-label="Post audience">
+                    <SelectTrigger aria-label={tr("Post audience")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -356,28 +357,28 @@ const Create = () => {
                 {canSchedule ? (
                   <>
                     <label className="flex items-center justify-between text-sm font-medium">
-                      <span className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> Schedule for later</span>
-                      <input type="checkbox" checked={scheduleOn} onChange={(e) => setScheduleOn(e.target.checked)} aria-label="Schedule for later" />
+                      <span className="flex items-center gap-2"><CalendarClock className="h-4 w-4" /> {tr("Schedule for later")}</span>
+                      <input type="checkbox" checked={scheduleOn} onChange={(e) => setScheduleOn(e.target.checked)} aria-label={tr("Schedule for later")} />
                     </label>
                     {scheduleOn && (
                       <div className="space-y-1">
-                        <Input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label="Publish at"
+                        <Input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)} aria-label={tr("Publish at")}
                           min={toLocalInput(new Date(Date.now() + 5 * 60 * 1000))}
                           max={toLocalInput(new Date(Date.now() + SCHEDULE_MAX_DAYS * 24 * 60 * 60 * 1000))} />
-                        <p className="text-xs text-muted-foreground">Only you can see it until then. Mentions don't notify people for scheduled posts.</p>
+                        <p className="text-xs text-muted-foreground">{tr("Only you can see it until then. Mentions don't notify people for scheduled posts.")}</p>
                       </div>
                     )}
                   </>
                 ) : (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <CalendarClock className="h-4 w-4" />
-                    <span>Schedule posts up to 30 days ahead with <Link to="/premium" className="text-primary underline">Nova</Link>.</span>
+                    <span>{trRich("Schedule posts up to 30 days ahead with <plan>Nova</plan>.", { plan: (t) => <Link to="/premium" className="text-primary underline">{t}</Link> })}</span>
                   </p>
                 )}
               </div>
 
               <Button type="submit" disabled={loading || (!media.length && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
-                {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{progress || (scheduleOn && canSchedule ? "Scheduling..." : "Posting...")}</>) : scheduleOn && canSchedule ? "Schedule Post" : "Share Post"}
+                {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{progress || (scheduleOn && canSchedule ? tr("Scheduling...") : tr("Posting..."))}</>) : scheduleOn && canSchedule ? tr("Schedule Post") : tr("Share Post")}
               </Button>
             </form>
           </CardContent>

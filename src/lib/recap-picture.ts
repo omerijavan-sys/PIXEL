@@ -1,4 +1,5 @@
 import { monthName, stageOf, type StageId } from "@/lib/aura";
+import { tr } from "@/lib/i18n";
 
 export interface Recap {
   month: string; done: boolean; aura: number; stage: StageId; place: number | null; tokens: number | null; crew: string | null; people: number;
@@ -7,12 +8,12 @@ export interface Recap {
 }
 
 /** The line under the stage, on the page and in the picture. */
-export const recapLine = (recap: Recap) => recap.people === 0 ? "A quiet month. The next one is yours."
-  : `${recap.aura} Aura from ${recap.people} ${recap.people === 1 ? "person" : "people"}${recap.place && recap.place <= 3 ? `, number ${recap.place} in the league` : ""}`;
+export const recapLine = (recap: Recap) => recap.people === 0 ? tr("A quiet month. The next one is yours.")
+  : (recap.people === 1 ? (recap.place && recap.place <= 3 ? tr("{aura} Aura from {people} person, number {place} in the league", { aura: recap.aura, people: recap.people, place: recap.place }) : tr("{aura} Aura from {people} person", { aura: recap.aura, people: recap.people })) : (recap.place && recap.place <= 3 ? tr("{aura} Aura from {people} people, number {place} in the league", { aura: recap.aura, people: recap.people, place: recap.place }) : tr("{aura} Aura from {people} people", { aura: recap.aura, people: recap.people })));
 
 const count = (n: number, one: string, many = `${one}s`): [string, string] => [n.toLocaleString(), n === 1 ? one : many];
 export const recapNumbers = (recap: Recap) => [
-  count(recap.reactions, "reaction"), count(recap.comments, "comment"), count(recap.followers, "new follower"), count(recap.gifts, "Aura gift"),
+  count(recap.reactions, "reaction"), count(recap.comments, "comment"), count(recap.followers, "new follower"), count(recap.gifts, tr("Aura gift")),
 ];
 
 /** Draws a story-shaped picture of someone's month. It names nobody else, so it is safe to share anywhere. */
@@ -67,6 +68,6 @@ export async function drawRecap(recap: Recap, username: string): Promise<Blob> {
     write(number, y, 80, 800, "#fff", x, 420);
     write(label, y + 52, 38, 500, "#a1a1aa", x, 420);
   });
-  write("PIXEL Aura Seasons", 1840, 44, 700, "#c4b5fd");
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not draw the picture")), "image/png"));
+  write(tr("PIXEL Aura Seasons"), 1840, 44, 700, "#c4b5fd");
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(tr("Could not draw the picture"))), "image/png"));
 }

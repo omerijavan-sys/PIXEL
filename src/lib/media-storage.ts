@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 /**
  * PIXEL media lives in Primegram's Cloudflare R2 bucket (under `pixel/`), served and written
@@ -27,11 +28,11 @@ export const mediaStorage = {
           });
           if (!res.ok) {
             const detail = await res.json().catch(() => ({}));
-            return { data: null, error: new Error((detail as { error?: string }).error || `Upload failed (${res.status})`) };
+            return { data: null, error: new Error((detail as { error?: string }).error || tr("Upload failed ({status})", { status: res.status })) };
           }
           return { data: { path }, error: null };
         } catch (e) {
-          return { data: null, error: e instanceof Error ? e : new Error("Upload failed") };
+          return { data: null, error: e instanceof Error ? e : new Error(tr("Upload failed")) };
         }
       },
       getPublicUrl(path: string) {
@@ -43,11 +44,11 @@ export const mediaStorage = {
           for (let i = 0; i < paths.length; i += 20) {
             const responses = await Promise.all(paths.slice(i, i + 20).map((p) => fetch(objectUrl(bucket, p), { method: "DELETE", headers })));
             const failed = responses.find((res) => !res.ok);
-            if (failed) throw new Error(`Delete failed (${failed.status})`);
+            if (failed) throw new Error(tr("Delete failed ({status})", { status: failed.status }));
           }
           return { data: null, error: null };
         } catch (e) {
-          return { data: null, error: e instanceof Error ? e : new Error("Delete failed") };
+          return { data: null, error: e instanceof Error ? e : new Error(tr("Delete failed")) };
         }
       },
     };

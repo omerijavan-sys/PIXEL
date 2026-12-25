@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { IS_LITE } from "@/lib/lite";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
+import { tr } from "@/lib/i18n";
 
 /** What a message shows: its text, or the photo, video, GIF or voice note stored as "[kind]link". */
 export const MessageContent = ({ content, own }: { content: string; own: boolean }) => {
@@ -15,7 +16,7 @@ export const MessageContent = ({ content, own }: { content: string; own: boolean
   const { url: securedMediaUrl } = useStorageObjectUrl(mediaUrl, "posts");
 
   if (content.startsWith("[gif]")) {
-    return <img src={content.slice(5)} alt="GIF" className="rounded-xl max-w-full max-h-72 object-cover" loading="lazy" />;
+    return <img src={content.slice(5)} alt={tr("GIF")} className="rounded-xl max-w-full max-h-72 object-cover" loading="lazy" />;
   }
   if (content.startsWith("[image]")) {
     return <img src={securedMediaUrl ?? undefined} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;
@@ -39,13 +40,13 @@ export const MessageContent = ({ content, own }: { content: string; own: boolean
         <button
           onClick={toggle}
           className={`h-9 w-9 rounded-full flex items-center justify-center ${own ? "bg-primary-foreground/20" : "bg-foreground/10"}`}
-          aria-label={playing ? "Pause voice note" : "Play voice note"}
+          aria-label={playing ? tr("Pause voice note") : tr("Play voice note")}
         >
           {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
         </button>
         <div className="flex-1">
           <div className="h-1 rounded-full bg-current opacity-30" />
-          <p className="text-[11px] opacity-70 mt-1">Voice • {duration}s</p>
+          <p className="text-[11px] opacity-70 mt-1">{tr("Voice • {duration}s", { duration })}</p>
         </div>
         <audio ref={audioRef} src={securedMediaUrl ?? undefined} onEnded={() => setPlaying(false)} onPause={() => setPlaying(false)} onPlay={() => setPlaying(true)} preload="metadata" />
       </div>

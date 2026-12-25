@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { iceConfiguration, prepareIce } from "@/lib/ice";
+import { tr } from "@/lib/i18n";
 
 type LiveStream = Tables<"live_streams">;
 type Signal = Tables<"live_stream_signals">;
@@ -39,7 +40,7 @@ export function useLiveStream(userId: string) {
 
   const sendSignal = useCallback(async (recipientId: string, signalType: SignalType, payload: Record<string, unknown> = {}) => {
     const activeStreamId = streamIdRef.current;
-    if (!activeStreamId) throw new Error("The live stream has ended.");
+    if (!activeStreamId) throw new Error(tr("The live stream has ended."));
     const { error: sendError } = await supabase.from("live_stream_signals").insert({
       stream_id: activeStreamId,
       sender_id: userId,
@@ -96,7 +97,7 @@ export function useLiveStream(userId: string) {
                 if (deleteError) throw deleteError;
               })
               .catch((cause: unknown) => {
-                const message = cause instanceof Error ? cause.message : "Could not process live stream signal.";
+                const message = cause instanceof Error ? cause.message : tr("Could not process live stream signal.");
                 setError(message);
                 console.error("[live-stream] Signal handling failed", cause);
               });
@@ -105,7 +106,7 @@ export function useLiveStream(userId: string) {
       );
 
     await new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error("Timed out connecting to live stream signaling.")), 10000);
+      const timeout = window.setTimeout(() => reject(new Error(tr("Timed out connecting to live stream signaling."))), 10000);
       channel.subscribe((status, subscribeError) => {
         if (status === "SUBSCRIBED") {
           window.clearTimeout(timeout);
@@ -113,7 +114,7 @@ export function useLiveStream(userId: string) {
           resolve();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           window.clearTimeout(timeout);
-          reject(subscribeError ?? new Error(`Live stream signaling failed: ${status}`));
+          reject(subscribeError ?? new Error(tr("Live stream signaling failed: {status}", { status })));
         }
       });
     }).catch(async (cause: unknown) => {
@@ -182,7 +183,7 @@ export function useLiveStream(userId: string) {
       if (!membership || hostPeersRef.current.has(signal.sender_id) || hostPeersRef.current.size >= 4) return;
 
       const media = hostMediaRef.current;
-      if (!media) throw new Error("The host camera is not available.");
+      if (!media) throw new Error(tr("The host camera is not available."));
       const peer = createPeer(signal.sender_id, media);
       hostPeersRef.current.set(signal.sender_id, peer);
       const offer = await peer.createOffer();

@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { monthName, nextStage, stageOf, type MyAura, type Trophy, type StageId } from "@/lib/aura";
 import { db } from "@/lib/db";
 import { daysLeft } from "@/lib/plans";
+import { tr } from "@/lib/i18n";
 
 /** Where you are in this month's season, on Home. */
 export function AuraCard() {
@@ -27,10 +28,10 @@ export function AuraCard() {
     <Link to="/aura" className="mt-4 flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 hover:bg-white/10">
       <AuraOrb stage={mine.stage} className="h-9 w-9" />
       <span className="min-w-0 flex-1 text-sm">
-        <b className="block">{mine.joined ? `${stageOf(mine.stage).name} · ${mine.aura} Aura` : `${monthName(mine.month)} Aura Season`}</b>
-        <span className="text-zinc-400">{!mine.joined ? "See how brightly you can glow" : `${next ? `${next.needs} to ${next.stage.name} · ` : ""}${days} ${days === 1 ? "day" : "days"} left`}</span>
+        <b className="block">{mine.joined ? tr("{name} · {aura} Aura", { name: stageOf(mine.stage).name, aura: mine.aura }) : tr("{monthName} Aura Season", { monthName: monthName(mine.month) })}</b>
+        <span className="text-zinc-400">{!mine.joined ? tr("See how brightly you can glow") : (next ? (days === 1 ? tr("{needs} to {name} · {days} day left", { needs: next.needs, name: next.stage.name, days }) : tr("{needs} to {name} · {days} days left", { needs: next.needs, name: next.stage.name, days })) : (days === 1 ? tr("{days} day left", { days }) : tr("{days} days left", { days })))}</span>
       </span>
-      {!mine.joined && <span className="text-sm font-semibold text-primary">Join</span>}
+      {!mine.joined && <span className="text-sm font-semibold text-primary">{tr("Join")}</span>}
       <ChevronRight className="h-4 w-4 shrink-0 text-zinc-400" />
     </Link>
   );
@@ -42,8 +43,8 @@ export function Trophies({ trophies, recaps = false }: { trophies: Trophy[]; rec
       {trophies.map((trophy) => (
         <li key={trophy.month} className="flex items-center gap-2 rounded-full bg-white/5 py-1.5 pl-2 pr-3 text-xs">
           <AuraOrb stage={trophy.stage} className="h-5 w-5" />
-          <span><b>{stageOf(trophy.stage).name}</b> {monthName(trophy.month, true)}{trophy.place && trophy.place <= 3 ? ` · number ${trophy.place}` : ""}</span>
-          {recaps && <Link to={`/aura/recap/${trophy.month}`} aria-label={`${monthName(trophy.month, true)} recap`} className="font-semibold text-primary">Recap</Link>}
+          <span><b>{stageOf(trophy.stage).name}</b> {monthName(trophy.month, true)}{trophy.place && trophy.place <= 3 ? tr(" · number {place}", { place: trophy.place }) : ""}</span>
+          {recaps && <Link to={`/aura/recap/${trophy.month}`} aria-label={tr("{monthName} recap", { monthName: monthName(trophy.month, true) })} className="font-semibold text-primary">{tr("Recap")}</Link>}
         </li>
       ))}
     </ul>
@@ -63,7 +64,7 @@ export function ProfileAura({ userId }: { userId: string }) {
   return (
     <div className="mt-4 space-y-3">
       <Link to="/aura" className="inline-flex items-center gap-3 rounded-full bg-white/5 px-4 py-2 text-sm hover:bg-white/10">
-        <AuraOrb stage={aura.stage} className="h-5 w-5" /><span><b>{stageOf(aura.stage).name}</b> · {aura.aura} Aura this month{aura.crew && ` · ${aura.crew}`}</span>
+        <AuraOrb stage={aura.stage} className="h-5 w-5" /><span><b>{stageOf(aura.stage).name}</b> {tr("· {aura} Aura this month{crew}", { aura: aura.aura, crew: aura.crew && ` · ${aura.crew}` })}</span>
       </Link>
       {aura.trophies.length > 0 && <Trophies trophies={aura.trophies.slice(0, 6)} />}
     </div>

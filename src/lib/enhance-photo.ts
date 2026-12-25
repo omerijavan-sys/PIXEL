@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 /** Photo clean-up done on the device: nothing is uploaded and nobody's face is redrawn. */
 
 /** Stretches light and dark to use the full range, lifts pale colours a little, then sharpens. Changes `data` in place. */
@@ -44,7 +45,7 @@ export async function enhancePhoto(dataUrl: string): Promise<string> {
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This device can't edit photos");
+  if (!context) throw new Error(tr("This device can't edit photos"));
   context.drawImage(image, 0, 0);
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   enhancePixels(pixels.data, canvas.width, canvas.height);

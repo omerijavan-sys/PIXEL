@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
+import { tr } from "@/lib/i18n";
 
 const MemoizedPostCard = memo(PostCard);
 type Creator = Pick<Tables<"profiles">, "id" | "username" | "avatar_url"> & {
@@ -132,7 +133,7 @@ const Home = () => {
 
   const followCreator = async (creator: Creator) => {
     if (!user || isGuest) {
-      toast.info("Sign in to follow creators.");
+      toast.info(tr("Sign in to follow creators."));
       return;
     }
     try {
@@ -155,7 +156,7 @@ const Home = () => {
         : item));
     } catch (error) {
       console.error("[home] Could not update creator follow", error);
-      toast.error("Could not update follow status.");
+      toast.error(tr("Could not update follow status."));
     }
   };
 
@@ -165,14 +166,14 @@ const Home = () => {
 
   const profilePath = user ? `/profile/${user.id}` : "/auth";
   const desktopItems = [
-    { to: "/home", label: "Home", icon: HomeIcon },
-    { to: "/explore", label: "Explore", icon: Search },
-    { to: "/messages", label: "Messages", icon: MessageCircle },
-    { to: "/notifications", label: "Notifications", icon: Bell },
-    { to: "/create", label: "Create", icon: Plus },
-    { to: "/live", label: "Live", icon: Radio },
-    { to: "/saved", label: "Grid", icon: Grid2X2 },
-    { to: profilePath, label: "Profile", icon: UserRound },
+    { to: "/home", label: tr("Home"), icon: HomeIcon },
+    { to: "/explore", label: tr("Explore"), icon: Search },
+    { to: "/messages", label: tr("Messages"), icon: MessageCircle },
+    { to: "/notifications", label: tr("Notifications"), icon: Bell },
+    { to: "/create", label: tr("Create"), icon: Plus },
+    { to: "/live", label: tr("Live"), icon: Radio },
+    { to: "/saved", label: tr("Grid"), icon: Grid2X2 },
+    { to: profilePath, label: tr("Profile"), icon: UserRound },
   ];
 
   if (authLoading || loading) {
@@ -191,19 +192,19 @@ const Home = () => {
 
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-[#050505]/80 px-4 backdrop-blur-xl lg:hidden">
         <Logo className="[&_img]:h-7 [&_img]:w-7 [&_span]:text-xl" />
-        <nav className="flex items-center gap-1" aria-label="Mobile header">
-          <Link to="/explore" aria-label="Search" className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><Search className="h-5 w-5" /></Link>
-          <Link to="/notifications" aria-label="Notifications" className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><Bell className="h-5 w-5" /></Link>
-          <Link to="/messages" aria-label="Messages" className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><MessageCircle className="h-5 w-5" /></Link>
+        <nav className="flex items-center gap-1" aria-label={tr("Mobile header")}>
+          <Link to="/explore" aria-label={tr("Search")} className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><Search className="h-5 w-5" /></Link>
+          <Link to="/notifications" aria-label={tr("Notifications")} className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><Bell className="h-5 w-5" /></Link>
+          <Link to="/messages" aria-label={tr("Messages")} className="rounded-full p-2 text-zinc-300 hover:bg-white/10 hover:text-white"><MessageCircle className="h-5 w-5" /></Link>
         </nav>
       </header>
 
       <div className="relative z-10 min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)_320px]">
         <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/10 px-3 py-6 lg:flex">
-          <Link to="/home" className="mb-8 px-3" aria-label="PIXEL Home"><Logo /></Link>
-          <nav className="flex flex-col gap-1" aria-label="Main navigation">
+          <Link to="/home" className="mb-8 px-3" aria-label={tr("PIXEL Home")}><Logo /></Link>
+          <nav className="flex flex-col gap-1" aria-label={tr("Main navigation")}>
             {desktopItems.map(({ to, label, icon: Icon }) => {
-              const active = location.pathname === to || (label === "Profile" && location.pathname.startsWith("/profile/"));
+              const active = location.pathname === to || (to.startsWith("/profile/") && location.pathname.startsWith("/profile/"));
               return (
                 <Link
                   key={label}
@@ -219,8 +220,8 @@ const Home = () => {
             })}
           </nav>
           <div className="mt-auto flex flex-col gap-1">
-            <Link to="/settings" className="flex h-12 items-center gap-4 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><Settings className="h-5 w-5" /> Settings</Link>
-            <Link to="/about" className="flex h-12 items-center gap-4 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><HelpCircle className="h-5 w-5" /> Help</Link>
+            <Link to="/settings" className="flex h-12 items-center gap-4 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><Settings className="h-5 w-5" /> {tr("Settings")}</Link>
+            <Link to="/about" className="flex h-12 items-center gap-4 rounded-xl px-3 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"><HelpCircle className="h-5 w-5" /> {tr("Help")}</Link>
           </div>
         </aside>
 
@@ -233,7 +234,7 @@ const Home = () => {
             <div className="mt-4 space-y-4 lg:mt-6">
               {posts.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-zinc-400 backdrop-blur-xl">
-                  No posts yet. Start following people or create your first post!
+                  {tr("No posts yet. Start following people or create your first post!")}
                 </div>
               ) : (
                 posts.map((post) => (
@@ -241,35 +242,35 @@ const Home = () => {
                 ))
               )}
               <div ref={endRef} className="flex min-h-px justify-center text-sm text-zinc-400">
-                {more === "loading" && <Loader2 className="my-4 h-6 w-6 animate-spin text-primary" aria-label="Loading more posts" />}
-                {more === "failed" && <Button variant="outline" className="my-4" onClick={() => void loadPosts(true)}>Couldn't load more. Try again</Button>}
-                {more === "no" && posts.length > PAGE && <p className="py-6">You're all caught up.</p>}
+                {more === "loading" && <Loader2 className="my-4 h-6 w-6 animate-spin text-primary" aria-label={tr("Loading more posts")} />}
+                {more === "failed" && <Button variant="outline" className="my-4" onClick={() => void loadPosts(true)}>{tr("Couldn't load more. Try again")}</Button>}
+                {more === "no" && posts.length > PAGE && <p className="py-6">{tr("You're all caught up.")}</p>}
               </div>
             </div>
           </div>
         </main>
 
         <aside className="sticky top-0 hidden h-screen flex-col gap-5 py-6 pr-6 pl-2 lg:flex">
-          <nav className="flex items-center justify-end gap-2" aria-label="Utility navigation">
-            <Link to="/friends" aria-label="Friend requests" className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><UsersRound className="h-5 w-5" /></Link>
-            <Link to="/messages" aria-label="Messages" className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><MessageCircle className="h-5 w-5" /></Link>
-            <Link to="/settings" aria-label="Settings" className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><Settings className="h-5 w-5" /></Link>
+          <nav className="flex items-center justify-end gap-2" aria-label={tr("Utility navigation")}>
+            <Link to="/friends" aria-label={tr("Friend requests")} className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><UsersRound className="h-5 w-5" /></Link>
+            <Link to="/messages" aria-label={tr("Messages")} className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><MessageCircle className="h-5 w-5" /></Link>
+            <Link to="/settings" aria-label={tr("Settings")} className="rounded-full p-2 text-zinc-400 hover:bg-white/10 hover:text-white"><Settings className="h-5 w-5" /></Link>
           </nav>
 
           <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-            <h2 className="mb-3 text-sm font-semibold">Quick Actions</h2>
+            <h2 className="mb-3 text-sm font-semibold">{tr("Quick Actions")}</h2>
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" className="h-20 flex-col gap-2 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-fuchsia-500/10 hover:text-white" onClick={() => openAi("Help me use PIXEL and discover what I can do.")}>
-                <Sparkles className="h-5 w-5 text-fuchsia-300" /><span className="text-xs">AI Assistant</span>
+              <Button variant="outline" className="h-20 flex-col gap-2 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-fuchsia-500/10 hover:text-white" onClick={() => openAi(tr("Help me use PIXEL and discover what I can do."))}>
+                <Sparkles className="h-5 w-5 text-fuchsia-300" /><span className="text-xs">{tr("AI Assistant")}</span>
               </Button>
-              <Button variant="outline" className="h-20 flex-col gap-2 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-fuchsia-500/10 hover:text-white" onClick={() => openAi("Act as my PIXEL bot. Help me with my account and social activity.")}>
-                <Bot className="h-5 w-5 text-amber-300" /><span className="text-xs">PIXEL Bot</span>
+              <Button variant="outline" className="h-20 flex-col gap-2 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-fuchsia-500/10 hover:text-white" onClick={() => openAi(tr("Act as my PIXEL bot. Help me with my account and social activity."))}>
+                <Bot className="h-5 w-5 text-amber-300" /><span className="text-xs">{tr("PIXEL Bot")}</span>
               </Button>
             </div>
           </section>
 
           <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-            <h2 className="mb-4 text-sm font-semibold">Trending Creators</h2>
+            <h2 className="mb-4 text-sm font-semibold">{tr("Trending Creators")}</h2>
             <div className="space-y-4">
               {creators.map((creator) => (
                 <div key={creator.id} className="flex min-w-0 items-center gap-3">
@@ -281,20 +282,20 @@ const Home = () => {
                   </Link>
                   <div className="min-w-0 flex-1">
                     <Link to={`/profile/${creator.id}`} className="block truncate text-sm font-medium hover:text-fuchsia-200">{creator.username}</Link>
-                    <span className="text-xs text-zinc-400">{creator.followerCount.toLocaleString()} followers</span>
+                    <span className="text-xs text-zinc-400">{tr("{followerCount} followers", { followerCount: creator.followerCount.toLocaleString() })}</span>
                   </div>
                   {user && user.id !== creator.id && (
                     <button onClick={() => void followCreator(creator)} className="shrink-0 text-xs font-medium text-fuchsia-300 hover:text-fuchsia-200">
-                      {creator.following ? "Following" : creator.requested ? "Requested" : "Follow"}
+                      {creator.following ? tr("Following") : creator.requested ? tr("Requested") : tr("Follow")}
                     </button>
                   )}
                 </div>
               ))}
-              {creators.length === 0 && <p className="text-sm text-zinc-400">Creator profiles will appear here.</p>}
+              {creators.length === 0 && <p className="text-sm text-zinc-400">{tr("Creator profiles will appear here.")}</p>}
             </div>
           </section>
 
-          <div className="mt-auto flex items-center gap-2 px-1 text-xs text-zinc-500"><Users className="h-4 w-4" /> Build your community on PIXEL</div>
+          <div className="mt-auto flex items-center gap-2 px-1 text-xs text-zinc-500"><Users className="h-4 w-4" /> {tr("Build your community on PIXEL")}</div>
         </aside>
       </div>
 

@@ -5,6 +5,7 @@ import { appUrl } from "@/lib/app-url";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { tr } from "@/lib/i18n";
 
 /** The app registers this scheme, so Android hands the sign-in result back to PIXEL. */
 export const NATIVE_AUTH_REDIRECT = "com.pixel.social://auth-callback";
@@ -28,7 +29,7 @@ export function listenForNativeSignIn() {
         const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
         if (error) throw error;
       } else {
-        throw new Error(parsed.searchParams.get("error_description") || "Sign-in was cancelled");
+        throw new Error(parsed.searchParams.get("error_description") || tr("Sign-in was cancelled"));
       }
     } catch (error) {
       console.error("[auth] native sign-in failed", error);
@@ -64,12 +65,12 @@ async function providerEnabled(provider: OAuthProvider): Promise<boolean> {
  */
 export async function signInWithProvider(provider: OAuthProvider, nextPath: string): Promise<boolean> {
   if (Capacitor.isNativePlatform()) {
-    if (!(await providerEnabled(provider))) throw new Error(`${NAMES[provider]} sign-in isn't switched on for this site yet. Use email for now.`);
+    if (!(await providerEnabled(provider))) throw new Error(tr("{NAMES} sign-in isn't switched on for this site yet. Use email for now.", { NAMES: NAMES[provider] }));
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: provider as "google" | "apple",
       options: { redirectTo: NATIVE_AUTH_REDIRECT, skipBrowserRedirect: true },
     });
-    if (error || !data.url) throw error ?? new Error("Couldn't start sign-in");
+    if (error || !data.url) throw error ?? new Error(tr("Couldn't start sign-in"));
     await Browser.open({ url: data.url });
     return true;
   }
@@ -80,7 +81,7 @@ export async function signInWithProvider(provider: OAuthProvider, nextPath: stri
     return Boolean(result.redirected);
   }
   if (!(await providerEnabled(provider))) {
-    throw new Error(`${NAMES[provider]} sign-in isn't switched on for this site yet. Use email for now.`);
+    throw new Error(tr("{NAMES} sign-in isn't switched on for this site yet. Use email for now.", { NAMES: NAMES[provider] }));
   }
   const { error } = await supabase.auth.signInWithOAuth({ provider: provider as "google" | "apple", options: { redirectTo } });
   if (error) throw error;

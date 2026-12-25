@@ -11,6 +11,7 @@ import { Bell } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { notificationUrl } from "@/lib/notification-url";
 import { PushSettings } from "@/components/PushSettings";
+import { inMyLanguage, tr } from "@/lib/i18n";
 
 interface Notification {
   id: string;
@@ -63,18 +64,19 @@ const Notifications = () => {
     <div className="min-h-screen pb-16 relative z-10">
       <Header />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
-        <h1 className="text-2xl font-bold mb-6">Notifications</h1>
+        <h1 className="text-2xl font-bold mb-6">{tr("Notifications")}</h1>
         <PushSettings compact />
         {notifications.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center text-muted-foreground">
               <Bell className="h-10 w-10 mx-auto mb-3 text-muted-foreground/50" />
-              No notifications yet. Start following people and interacting with posts!
+              {tr("No notifications yet. Start following people and interacting with posts!")}
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-2">
-            {notifications.map((n) => {
+            {notifications.map((stored) => {
+              const n = inMyLanguage(stored);
               const to = notificationUrl(n);
               const card = (
               <Card className={`${!n.read ? "border-primary/30 bg-primary/5" : ""} ${to ? "transition-colors hover:bg-accent/30" : ""}`}>

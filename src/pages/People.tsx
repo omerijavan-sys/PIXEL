@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2, UserPlus, Check, Search } from "lucide-react";
 import { toast } from "sonner";
+import { tr, trText } from "@/lib/i18n";
 
 const People = () => {
   const { user } = useAuth();
@@ -53,20 +54,20 @@ const People = () => {
   }, [user]);
 
   const toggleFollow = async (id: string) => {
-    if (!user) return toast.error("Sign in to follow");
+    if (!user) return toast.error(tr("Sign in to follow"));
     const isFollowing = following.has(id);
     const isRequested = requested.has(id);
     if (isFollowing || isRequested) {
       const { error } = isFollowing
         ? await supabase.from("follows").delete().eq("follower_id", user.id).eq("following_id", id)
         : await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", id);
-      if (error) return toast.error("Could not update follow status.");
+      if (error) return toast.error(tr("Could not update follow status."));
       if (isFollowing) setFollowing((current) => new Set([...current].filter((target) => target !== id)));
       else setRequested((current) => new Set([...current].filter((target) => target !== id)));
       return;
     }
     const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: id });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(trText(error.message));
     if (data === "requested") setRequested((current) => new Set(current).add(id));
     else setFollowing((current) => new Set(current).add(id));
   };
@@ -75,14 +76,14 @@ const People = () => {
     <div className="min-h-screen pb-24 relative z-10">
       <Header />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
-        <h1 className="text-2xl font-bold mb-1">People to follow</h1>
-        <p className="text-sm text-muted-foreground mb-4">Discover new creators on PIXEL</p>
+        <h1 className="text-2xl font-bold mb-1">{tr("People to follow")}</h1>
+        <p className="text-sm text-muted-foreground mb-4">{tr("Discover new creators on PIXEL")}</p>
 
         <div className="relative mb-6">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="Search people by name or username..."
+            placeholder={tr("Search people by name or username...")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-11 h-12 rounded-full liquid-glass border-none"
@@ -101,7 +102,7 @@ const People = () => {
               p.full_name?.toLowerCase().includes(q)
             );
           }).length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">No matching people</p>
+          <p className="text-center text-muted-foreground py-12">{tr("No matching people")}</p>
         ) : (
           <div className="space-y-3">
             {people
@@ -135,7 +136,7 @@ const People = () => {
                     onClick={() => toggleFollow(p.id)}
                     className={!isFollowing && !isRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
                   >
-                    {isFollowing ? <><Check className="h-4 w-4 mr-1" /> Following</> : isRequested ? "Requested" : <><UserPlus className="h-4 w-4 mr-1" /> Follow</>}
+                    {isFollowing ? <><Check className="h-4 w-4 mr-1" /> {tr("Following")}</> : isRequested ? tr("Requested") : <><UserPlus className="h-4 w-4 mr-1" /> {tr("Follow")}</>}
                   </Button>
                 </Card>
               );

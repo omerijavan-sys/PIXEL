@@ -8,6 +8,7 @@ import { Loader2, ArrowLeft, Camera, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
+import { tr } from "@/lib/i18n";
 
 const Reels = () => {
   const { user, loading: authLoading } = useAuth();
@@ -48,7 +49,7 @@ const Reels = () => {
         reelId ? db.from("reels").select(columns).eq("id", reelId).maybeSingle() : null,
       ]);
       if (error) throw error;
-      if (reelId && !linked?.data) toast.info("That reel isn't available.");
+      if (reelId && !linked?.data) toast.info(tr("That reel isn't available."));
       // A shared reel plays first, followed by the latest ones.
       const data = linked?.data ? [linked.data, ...(latest ?? []).filter((r) => r.id !== reelId)] : latest;
       setReels(
@@ -96,18 +97,18 @@ const Reels = () => {
     <div className="fixed inset-0 bg-black">
       <div className="absolute inset-x-0 top-0 z-50 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-3 pb-6 pt-3">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/home")} aria-label="Back">
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/home")} aria-label={tr("Back")}>
             <ArrowLeft className="h-6 w-6" />
           </Button>
-          <h1 className="text-xl font-bold text-white">Reels</h1>
+          <h1 className="text-xl font-bold text-white">{tr("Reels")}</h1>
         </div>
         <div className="flex items-center gap-1 text-sm font-semibold">
-          <button onClick={() => setTab("foryou")} className={`rounded-full px-3 py-1 ${tab === "foryou" ? "bg-white/25 text-white" : "text-white/70"}`}>For you</button>
-          <button onClick={() => setTab("following")} className={`rounded-full px-3 py-1 ${tab === "following" ? "bg-white/25 text-white" : "text-white/70"}`}>Following</button>
+          <button onClick={() => setTab("foryou")} className={`rounded-full px-3 py-1 ${tab === "foryou" ? "bg-white/25 text-white" : "text-white/70"}`}>{tr("For you")}</button>
+          <button onClick={() => setTab("following")} className={`rounded-full px-3 py-1 ${tab === "following" ? "bg-white/25 text-white" : "text-white/70"}`}>{tr("Following")}</button>
         </div>
         <div className="flex items-center">
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/explore")} aria-label="Search"><Search className="h-5 w-5" /></Button>
-          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/reels/dashboard")} aria-label="Create reel"><Camera className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/explore")} aria-label={tr("Search")}><Search className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20" onClick={() => navigate("/reels/dashboard")} aria-label={tr("Create reel")}><Camera className="h-5 w-5" /></Button>
         </div>
       </div>
 
@@ -118,9 +119,9 @@ const Reels = () => {
       >
         {shown.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-white">
-            <p className="text-xl font-semibold">{tab === "following" ? "No reels from people you follow" : "No reels yet"}</p>
-            <p className="text-sm text-white/60">{tab === "following" ? "Follow people to see their reels here." : "Be the first to create one!"}</p>
-            <Button onClick={() => navigate("/reels/dashboard")}>Create your first reel</Button>
+            <p className="text-xl font-semibold">{tab === "following" ? tr("No reels from people you follow") : tr("No reels yet")}</p>
+            <p className="text-sm text-white/60">{tab === "following" ? tr("Follow people to see their reels here.") : tr("Be the first to create one!")}</p>
+            <Button onClick={() => navigate("/reels/dashboard")}>{tr("Create your first reel")}</Button>
           </div>
         ) : (
           shown.map((reel, index) => (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Music, Trophy, Sparkles, X } from "lucide-react";
+import { tr } from "@/lib/i18n";
 
 export const FloatingHub = () => {
   const [open, setOpen] = useState(false);
@@ -19,7 +20,7 @@ export const FloatingHub = () => {
             className="liquid-glass flex items-center gap-2 pl-3 pr-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
           >
             <Trophy className="h-5 w-5 text-[hsl(25,95%,53%)]" />
-            Sports
+            {tr("Sports")}
           </Link>
           <Link
             to="/music"
@@ -27,13 +28,13 @@ export const FloatingHub = () => {
             className="liquid-glass flex items-center gap-2 pl-3 pr-4 py-2 rounded-full text-sm font-medium animate-in slide-in-from-right-4 fade-in"
           >
             <Music className="h-5 w-5 text-primary" />
-            Music Hub
+            {tr("Music Hub")}
           </Link>
         </>
       )}
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Quick hub"
+        aria-label={tr("Quick hub")}
         className="relative h-14 w-14 rounded-2xl flex items-center justify-center shadow-elevated transition-all duration-300 hover:scale-110 active:scale-95 bg-gradient-to-br from-primary via-accent to-[hsl(25,95%,53%)] before:absolute before:inset-0 before:rounded-2xl before:bg-gradient-to-br before:from-white/30 before:to-transparent before:opacity-50"
       >
         {open ? (

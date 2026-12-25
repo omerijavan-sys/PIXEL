@@ -1,6 +1,7 @@
 import { findYoutubeId } from "@/lib/music";
 import { toast } from "sonner";
 import { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from "react";
+import { tr } from "@/lib/i18n";
 
 export interface Track {
   id: string;
@@ -206,7 +207,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
       void findYoutubeId({ title: track.title, artist: track.artist }).then((id) => {
         if (pendingTrackRef.current !== track) return; // another song was chosen meanwhile
         if (id) void initPlayer(id);
-        else toast.error(`Couldn't find "${track.title}" to play. Try another song.`);
+        else toast.error(tr("Couldn't find \"{title}\" to play. Try another song.", { title: track.title }));
       });
     }
   }, [initPlayer]);

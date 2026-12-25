@@ -8,6 +8,7 @@ import { ProtectedImage } from "@/components/ProtectedMedia";
 import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { RichText } from "@/components/RichText";
 import { formatDistanceToNow } from "date-fns";
+import { tr } from "@/lib/i18n";
 
 /** Poll attached to a post: one vote per person, changeable, results shown after voting. */
 export function PollBlock({ postId, options }: { postId: string; options: string[] }) {
@@ -22,11 +23,11 @@ export function PollBlock({ postId, options }: { postId: string; options: string
 
   const mine = votes.find((v) => v.user_id === user?.id)?.option_index;
   const vote = async (index: number) => {
-    if (!user) return toast.info("Sign in to vote");
+    if (!user) return toast.info(tr("Sign in to vote"));
     const { error } = mine === index
       ? await db.from("poll_votes").delete().eq("post_id", postId).eq("user_id", user.id)
       : await db.from("poll_votes").upsert({ post_id: postId, user_id: user.id, option_index: index });
-    if (error) return toast.error("Couldn't save your vote");
+    if (error) return toast.error(tr("Couldn't save your vote"));
     void load();
   };
 
@@ -42,7 +43,7 @@ export function PollBlock({ postId, options }: { postId: string; options: string
           </button>
         );
       })}
-      <p className="text-xs text-zinc-400">{votes.length} {votes.length === 1 ? "vote" : "votes"}</p>
+      <p className="text-xs text-zinc-400">{votes.length === 1 ? tr("{count} vote", { count: votes.length }) : tr("{count} votes", { count: votes.length })}</p>
     </div>
   );
 }
@@ -65,8 +66,8 @@ export function RepostEmbed({ postId }: { postId: string }) {
     <div className="mx-3 mb-3 overflow-hidden rounded-xl border border-white/15 bg-black/30 sm:mx-4">
       {original ? (
         <>
-          {original.photos && original.photos.length > 1 ? <div className="relative aspect-[4/5] w-full"><PhotoCarousel photos={original.photos} alt="Original post" /></div>
-            : original.image_url && <ProtectedImage src={original.image_url} bucket="posts" alt="Original post" className="max-h-80 w-full object-cover" />}
+          {original.photos && original.photos.length > 1 ? <div className="relative aspect-[4/5] w-full"><PhotoCarousel photos={original.photos} alt={tr("Original post")} /></div>
+            : original.image_url && <ProtectedImage src={original.image_url} bucket="posts" alt={tr("Original post")} className="max-h-80 w-full object-cover" />}
           <div className="p-3 text-sm">
             <p className="flex items-center gap-1 text-xs text-zinc-400"><Repeat2 className="h-3 w-3" />
               <Link to={`/profile/${original.profiles?.id}`} className="font-semibold text-zinc-200">{original.profiles?.username}</Link>
@@ -74,7 +75,7 @@ export function RepostEmbed({ postId }: { postId: string }) {
             {original.caption && <p className="mt-1 text-zinc-200"><RichText text={original.caption} /></p>}
           </div>
         </>
-      ) : <p className="p-3 text-sm text-zinc-400">This post isn't available.</p>}
+      ) : <p className="p-3 text-sm text-zinc-400">{tr("This post isn't available.")}</p>}
     </div>
   );
 }

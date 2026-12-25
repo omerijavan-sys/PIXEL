@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { tr, trText } from "@/lib/i18n";
 
 type CommunityGroup = Tables<"community_groups">;
 type GroupMember = Tables<"community_group_members">;
@@ -50,7 +51,7 @@ const coverFor = (id: string) => {
   return COVERS[Math.abs(hash) % COVERS.length];
 };
 
-const nameOf = (profile: Profile | null) => profile?.full_name || profile?.username || "PIXEL member";
+const nameOf = (profile: Profile | null) => profile?.full_name || profile?.username || tr("PIXEL member");
 const ago = (value: string) => formatDistanceToNow(new Date(value), { addSuffix: true });
 
 const loadProfiles = async (ids: string[]) => {
@@ -77,7 +78,7 @@ const GroupBadge = ({ group, className = "h-12 w-12 text-lg" }: { group: Communi
 const PrivacyLabel = ({ privacy }: { privacy: string }) => (
   <span className="inline-flex items-center gap-1">
     {privacy === "private" ? <LockKeyhole className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />}
-    {privacy === "private" ? "Private group" : "Public group"}
+    {privacy === "private" ? tr("Private group") : tr("Public group")}
   </span>
 );
 
@@ -198,7 +199,7 @@ const Groups = () => {
       await Promise.all([loadGroups(), loadGroup()]);
     } catch (error) {
       console.error("[groups] Could not refresh group data", error);
-      toast.error("Could not refresh group data.");
+      toast.error(tr("Could not refresh group data."));
     }
   };
 
@@ -210,7 +211,7 @@ const Groups = () => {
     Promise.all([loadGroups(), loadGroup()])
       .catch((error: unknown) => {
         console.error("[groups] Could not load community groups", error);
-        toast.error("Could not load groups.");
+        toast.error(tr("Could not load groups."));
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -235,11 +236,11 @@ const Groups = () => {
       setName("");
       setDescription("");
       setPrivacy("public");
-      toast.success("Group created.");
+      toast.success(tr("Group created."));
       navigate(`/groups/${data.id}`);
     } catch (error) {
       console.error("[groups] Could not create group", error);
-      toast.error("Could not create group.");
+      toast.error(tr("Could not create group."));
     } finally {
       setSaving(false);
     }
@@ -251,30 +252,30 @@ const Groups = () => {
     try {
       const { data, error } = await supabase.rpc("join_community_group", { p_group_id: target.id });
       if (error) throw error;
-      toast.success(data === "active" ? `You joined ${target.name}.` : "Join request sent.");
+      toast.success(data === "active" ? tr("You joined {name}.", { name: target.name }) : tr("Join request sent."));
       await refresh();
     } catch (error) {
       console.error("[groups] Could not join group", error);
-      toast.error("Could not join this group.");
+      toast.error(tr("Could not join this group."));
     } finally {
       setJoiningId(null);
     }
   };
 
   const leaveGroup = async () => {
-    if (!group || !window.confirm(`Leave ${group.name}?`)) return;
+    if (!group || !window.confirm(tr("Leave {name}?", { name: group.name }))) return;
     setSaving(true);
     try {
       const { error } = await supabase.rpc("leave_community_group", { p_group_id: group.id });
       if (error) throw error;
-      toast.success("You left the group.");
+      toast.success(tr("You left the group."));
       navigate("/groups");
     } catch (error) {
       console.error("[groups] Could not leave group", error);
       const message = typeof error === "object" && error && "message" in error ? String(error.message) : "";
       toast.error(message.includes("owner")
-        ? "Group owners cannot leave until they delete the group."
-        : "Could not leave the group.");
+        ? tr("Group owners cannot leave until they delete the group.")
+        : tr("Could not leave the group."));
     } finally {
       setSaving(false);
     }
@@ -292,7 +293,7 @@ const Groups = () => {
       await loadGroup();
     } catch (error) {
       console.error("[groups] Could not publish group post", error);
-      toast.error("Could not publish the post.");
+      toast.error(tr("Could not publish the post."));
     } finally {
       setSaving(false);
     }
@@ -305,11 +306,11 @@ const Groups = () => {
         p_group_id: group.id, p_user_id: targetId, p_accept: accept,
       });
       if (error) throw error;
-      toast.success(accept ? "Membership approved." : "Request declined.");
+      toast.success(accept ? tr("Membership approved.") : tr("Request declined."));
       await refresh();
     } catch (error) {
       console.error("[groups] Could not review membership request", error);
-      toast.error("Could not update membership request.");
+      toast.error(tr("Could not update membership request."));
     }
   };
 
@@ -322,23 +323,23 @@ const Groups = () => {
         p_make_moderator: makeModerator,
       });
       if (error) throw error;
-      toast.success(makeModerator ? "Moderator added." : "Moderator removed.");
+      toast.success(makeModerator ? tr("Moderator added.") : tr("Moderator removed."));
       await refresh();
     } catch (error) {
       console.error("[groups] Could not update moderator role", error);
-      toast.error("Could not update moderator role.");
+      toast.error(tr("Could not update moderator role."));
     }
   };
 
   const deleteGroup = async () => {
-    if (!group || !window.confirm(`Delete "${group.name}" and its posts? This cannot be undone.`)) return;
+    if (!group || !window.confirm(tr("Delete \"{name}\" and its posts? This cannot be undone.", { name: group.name }))) return;
     const { error } = await supabase.from("community_groups").delete().eq("id", group.id);
     if (error) {
       console.error("[groups] Could not delete group", error);
-      toast.error("Could not delete the group.");
+      toast.error(tr("Could not delete the group."));
       return;
     }
-    toast.success("Group deleted.");
+    toast.success(tr("Group deleted."));
     navigate("/groups");
   };
 
@@ -346,7 +347,7 @@ const Groups = () => {
     const { error } = await supabase.from("community_group_posts").delete().eq("id", postId);
     if (error) {
       console.error("[groups] Could not remove group post", error);
-      toast.error("Could not remove post.");
+      toast.error(tr("Could not remove post."));
       return;
     }
     setPosts((current) => current.filter((post) => post.id !== postId));
@@ -390,9 +391,9 @@ const Groups = () => {
           <time className="text-xs text-muted-foreground" dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{ago(post.created_at)}</time>
         </div>
         {canRemove && <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Post options"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Post options")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem className="text-destructive" onClick={() => void deletePost(post.id)}><Trash2 className="mr-2 h-4 w-4" />Remove post</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive" onClick={() => void deletePost(post.id)}><Trash2 className="mr-2 h-4 w-4" />{tr("Remove post")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>
@@ -420,39 +421,39 @@ const Groups = () => {
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Groups</h1>
-          <p className="text-sm text-muted-foreground">Find your community or start one.</p>
+          <h1 className="text-2xl font-bold">{tr("Groups")}</h1>
+          <p className="text-sm text-muted-foreground">{tr("Find your community or start one.")}</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />Create group</Button>
+        <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />{tr("Create group")}</Button>
       </div>
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search groups" className="pl-9" aria-label="Search groups" />
+        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search groups")} className="pl-9" aria-label={tr("Search groups")} />
       </div>
       <Tabs value={listTab} onValueChange={(value) => setListTab(value as ListTab)}>
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="feed"><Newspaper className="mr-1.5 hidden h-4 w-4 sm:inline" />Your feed</TabsTrigger>
-          <TabsTrigger value="yours"><UsersRound className="mr-1.5 hidden h-4 w-4 sm:inline" />Your groups</TabsTrigger>
-          <TabsTrigger value="discover"><Search className="mr-1.5 hidden h-4 w-4 sm:inline" />Discover</TabsTrigger>
+          <TabsTrigger value="feed"><Newspaper className="mr-1.5 hidden h-4 w-4 sm:inline" />{tr("Your feed")}</TabsTrigger>
+          <TabsTrigger value="yours"><UsersRound className="mr-1.5 hidden h-4 w-4 sm:inline" />{tr("Your groups")}</TabsTrigger>
+          <TabsTrigger value="discover"><Search className="mr-1.5 hidden h-4 w-4 sm:inline" />{tr("Discover")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="feed" className="mt-4 space-y-3">
           {feed.length ? feed.map((post) => postCard(post, post.user_id === user?.id, true))
-            : emptyState(<Newspaper className="h-8 w-8" />, "Your feed is quiet",
-              "Posts from groups you join will show up here.",
-              <Button size="sm" variant="outline" className="mt-2" onClick={() => setListTab("discover")}>Discover groups</Button>)}
+            : emptyState(<Newspaper className="h-8 w-8" />, tr("Your feed is quiet"),
+              tr("Posts from groups you join will show up here."),
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => setListTab("discover")}>{tr("Discover groups")}</Button>)}
         </TabsContent>
 
         <TabsContent value="yours" className="mt-4 space-y-2">
           {yourGroups.length ? yourGroups.map((item) => groupRow(item,
             membershipByGroup.get(item.id)?.status === "pending"
-              ? <Badge variant="secondary" className="shrink-0">Pending</Badge>
+              ? <Badge variant="secondary" className="shrink-0">{tr("Pending")}</Badge>
               : membershipByGroup.get(item.id)?.role !== "member"
                 ? <Badge variant="outline" className="shrink-0 capitalize">{membershipByGroup.get(item.id)?.role}</Badge>
                 : null,
-          )) : emptyState(<UsersRound className="h-8 w-8" />, query ? "No matching groups" : "You haven't joined any groups",
-            "Join a group to post and talk with people who share your interests.",
-            <Button size="sm" variant="outline" className="mt-2" onClick={() => setListTab("discover")}>Discover groups</Button>)}
+          )) : emptyState(<UsersRound className="h-8 w-8" />, query ? tr("No matching groups") : tr("You haven't joined any groups"),
+            tr("Join a group to post and talk with people who share your interests."),
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => setListTab("discover")}>{tr("Discover groups")}</Button>)}
         </TabsContent>
 
         <TabsContent value="discover" className="mt-4">
@@ -466,15 +467,15 @@ const Groups = () => {
                   <span className="block truncate font-semibold hover:underline">{item.name}</span>
                   <span className="block text-xs text-muted-foreground"><PrivacyLabel privacy={item.privacy} /></span>
                 </Link>
-                <p className="line-clamp-2 text-sm text-muted-foreground">{item.description || "A PIXEL community group."}</p>
+                <p className="line-clamp-2 text-sm text-muted-foreground">{item.description || tr("A PIXEL community group.")}</p>
                 <Button size="sm" variant="secondary" className="mt-auto" disabled={joiningId === item.id} onClick={() => void joinGroup(item)}>
-                  {membershipByGroup.get(item.id)?.status === "declined" || item.privacy === "private" ? "Request to join" : "Join group"}
+                  {membershipByGroup.get(item.id)?.status === "declined" || item.privacy === "private" ? tr("Request to join") : tr("Join group")}
                 </Button>
               </div>
             </Card>)}
-          </div> : emptyState(<Search className="h-8 w-8" />, query ? "No matching groups" : "No new groups to discover",
-            "Start one and invite people to join.",
-            <Button size="sm" className="mt-2" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />Create group</Button>)}
+          </div> : emptyState(<Search className="h-8 w-8" />, query ? tr("No matching groups") : tr("No new groups to discover"),
+            tr("Start one and invite people to join."),
+            <Button size="sm" className="mt-2" onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />{tr("Create group")}</Button>)}
         </TabsContent>
       </Tabs>
     </>
@@ -482,7 +483,7 @@ const Groups = () => {
 
   const groupView = group && (
     <div className="space-y-4">
-      <Button asChild size="sm" variant="ghost" className="-ml-2"><Link to="/groups"><ArrowLeft className="mr-1 h-4 w-4" />All groups</Link></Button>
+      <Button asChild size="sm" variant="ghost" className="-ml-2"><Link to="/groups"><ArrowLeft className="mr-1 h-4 w-4" />{tr("All groups")}</Link></Button>
       <Card className="overflow-hidden">
         <div className={`h-32 bg-gradient-to-br sm:h-44 ${coverFor(group.id)}`} />
         <div className="space-y-4 p-4 sm:p-5">
@@ -491,15 +492,15 @@ const Groups = () => {
               <h1 className="break-words text-2xl font-bold sm:text-3xl">{group.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 <PrivacyLabel privacy={group.privacy} />
-                {membership?.status === "active" && <> · You're {membership.role === "member" ? "a member" : `the ${membership.role}`}</>}
+                {membership?.status === "active" && <> {membership.role === "member" ? tr("· You're a member") : tr("· You're the {role}", { role: trText(membership.role) })}</>}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {!membership && <Button disabled={joiningId === group.id} onClick={() => void joinGroup(group)}><Users className="mr-2 h-4 w-4" />{group.privacy === "private" ? "Request to join" : "Join group"}</Button>}
-              {membership?.status === "pending" && <Button variant="secondary" disabled>Request pending</Button>}
-              {membership?.status === "declined" && <Button disabled={joiningId === group.id} onClick={() => void joinGroup(group)}>Request again</Button>}
-              {membership?.status === "active" && membership.role !== "owner" && <Button variant="secondary" disabled={saving} onClick={() => void leaveGroup()}>Leave group</Button>}
-              {membership?.role === "owner" && <Button variant="destructive" onClick={() => void deleteGroup()}><Trash2 className="mr-2 h-4 w-4" />Delete group</Button>}
+              {!membership && <Button disabled={joiningId === group.id} onClick={() => void joinGroup(group)}><Users className="mr-2 h-4 w-4" />{group.privacy === "private" ? tr("Request to join") : tr("Join group")}</Button>}
+              {membership?.status === "pending" && <Button variant="secondary" disabled>{tr("Request pending")}</Button>}
+              {membership?.status === "declined" && <Button disabled={joiningId === group.id} onClick={() => void joinGroup(group)}>{tr("Request again")}</Button>}
+              {membership?.status === "active" && membership.role !== "owner" && <Button variant="secondary" disabled={saving} onClick={() => void leaveGroup()}>{tr("Leave group")}</Button>}
+              {membership?.role === "owner" && <Button variant="destructive" onClick={() => void deleteGroup()}><Trash2 className="mr-2 h-4 w-4" />{tr("Delete group")}</Button>}
             </div>
           </div>
         </div>
@@ -507,10 +508,10 @@ const Groups = () => {
 
       <Tabs value={groupTab} onValueChange={setGroupTab}>
         <TabsList className={`grid w-full ${isAdmin ? "grid-cols-3" : "grid-cols-2"}`}>
-          <TabsTrigger value="discussion">Discussion</TabsTrigger>
-          <TabsTrigger value="about">About</TabsTrigger>
+          <TabsTrigger value="discussion">{tr("Discussion")}</TabsTrigger>
+          <TabsTrigger value="about">{tr("About")}</TabsTrigger>
           {isAdmin && <TabsTrigger value="members">
-            Members{requests.length > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{requests.length}</span>}
+            {tr("Members")}{requests.length > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{requests.length}</span>}
           </TabsTrigger>}
         </TabsList>
 
@@ -520,36 +521,36 @@ const Groups = () => {
               <div className="flex gap-3">
                 <PersonAvatar profile={me} />
                 <Textarea value={postText} onChange={(event) => setPostText(event.target.value)} maxLength={5000}
-                  placeholder="Write something…" className="min-h-[80px] flex-1 resize-none" aria-label="Write a group post" />
+                  placeholder={tr("Write something…")} className="min-h-[80px] flex-1 resize-none" aria-label={tr("Write a group post")} />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">{postText.length > 4500 && `${5000 - postText.length} characters left`}</span>
-                <Button onClick={() => void publishPost()} disabled={!postText.trim() || saving}>Post</Button>
+                <span className="text-xs text-muted-foreground">{postText.length > 4500 && tr("{value} characters left", { value: 5000 - postText.length })}</span>
+                <Button onClick={() => void publishPost()} disabled={!postText.trim() || saving}>{tr("Post##button")}</Button>
               </div>
             </Card>
             {posts.length ? posts.map((post) => postCard(post, post.user_id === user?.id || isAdmin, false))
-              : emptyState(<Newspaper className="h-8 w-8" />, "No posts yet", "Start the conversation.")}
+              : emptyState(<Newspaper className="h-8 w-8" />, tr("No posts yet"), tr("Start the conversation."))}
           </> : emptyState(<LockKeyhole className="h-8 w-8" />,
-            membership?.status === "pending" ? "Request sent" : "Join to see the discussion",
+            membership?.status === "pending" ? tr("Request sent") : tr("Join to see the discussion"),
             membership?.status === "pending"
-              ? "A group admin needs to approve your request."
-              : "Only members can see and write posts in this group.")}
+              ? tr("A group admin needs to approve your request.")
+              : tr("Only members can see and write posts in this group."))}
         </TabsContent>
 
         <TabsContent value="about" className="mt-4">
           <Card className="space-y-4 p-5">
-            <h2 className="font-semibold">About this group</h2>
-            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{group.description || "No description yet."}</p>
+            <h2 className="font-semibold">{tr("About this group")}</h2>
+            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{group.description || tr("No description yet.")}</p>
             <div className="space-y-3 text-sm">
               <p className="flex gap-3">
                 {group.privacy === "private" ? <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" /> : <Globe className="mt-0.5 h-4 w-4 shrink-0" />}
-                <span><span className="font-medium">{group.privacy === "private" ? "Private" : "Public"}</span><br />
+                <span><span className="font-medium">{group.privacy === "private" ? tr("Private") : tr("Public##group")}</span><br />
                   <span className="text-muted-foreground">{group.privacy === "private"
-                    ? "Admins approve who joins. Only members can see posts."
-                    : "Anyone can join. Only members can see posts."}</span></span>
+                    ? tr("Admins approve who joins. Only members can see posts.")
+                    : tr("Anyone can join. Only members can see posts.")}</span></span>
               </p>
               <p className="flex gap-3"><Shield className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="text-muted-foreground">Created {ago(group.created_at)}</span></p>
+                <span className="text-muted-foreground">{tr("Created {ago}", { ago: ago(group.created_at) })}</span></p>
               <ReportButton type="group" id={group.id} ownerId={group.created_by} />
             </div>
           </Card>
@@ -557,34 +558,34 @@ const Groups = () => {
 
         {isAdmin && <TabsContent value="members" className="mt-4 space-y-4">
           {requests.length > 0 && <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">Requests to join ({requests.length})</h2>
+            <h2 className="font-semibold">{tr("Requests to join ({count})", { count: requests.length })}</h2>
             {requests.map((request) => <div key={request.user_id} className="flex items-center gap-3">
               <Link to={`/profile/${request.user_id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <PersonAvatar profile={request.profile} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{nameOf(request.profile)}</span>
-                  <span className="block text-xs text-muted-foreground">Asked {ago(request.created_at)}</span>
+                  <span className="block text-xs text-muted-foreground">{tr("Asked {ago}", { ago: ago(request.created_at) })}</span>
                 </span>
               </Link>
-              <Button size="sm" onClick={() => void reviewMember(request.user_id, true)}>Approve</Button>
-              <Button size="sm" variant="secondary" onClick={() => void reviewMember(request.user_id, false)}>Decline</Button>
+              <Button size="sm" onClick={() => void reviewMember(request.user_id, true)}>{tr("Approve")}</Button>
+              <Button size="sm" variant="secondary" onClick={() => void reviewMember(request.user_id, false)}>{tr("Decline")}</Button>
             </div>)}
           </Card>}
           <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">Members ({groupMembers.length})</h2>
+            <h2 className="font-semibold">{tr("Members ({count})", { count: groupMembers.length })}</h2>
             {groupMembers.map((member) => <div key={member.user_id} className="flex items-center gap-3">
               <Link to={`/profile/${member.user_id}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <PersonAvatar profile={member.profile} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{nameOf(member.profile)}</span>
-                  <span className="block text-xs text-muted-foreground">{member.role === "member" ? `Joined ${ago(member.created_at)}` : member.role === "owner" ? "Owner" : "Moderator"}</span>
+                  <span className="block text-xs text-muted-foreground">{member.role === "member" ? tr("Joined {ago}", { ago: ago(member.created_at) }) : member.role === "owner" ? tr("Owner") : tr("Moderator")}</span>
                 </span>
               </Link>
               {membership?.role === "owner" && member.role !== "owner" && <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Manage ${nameOf(member.profile)}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Manage {nameOf}", { nameOf: nameOf(member.profile) })}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => void setModerator(member.user_id, member.role !== "moderator")}>
-                    <Shield className="mr-2 h-4 w-4" />{member.role === "moderator" ? "Remove as moderator" : "Make moderator"}
+                    <Shield className="mr-2 h-4 w-4" />{member.role === "moderator" ? tr("Remove as moderator") : tr("Make moderator")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>}
@@ -606,35 +607,35 @@ const Groups = () => {
           </div>
         ) : groupId && !group ? (
           <div className="space-y-4">
-            <Button asChild size="sm" variant="ghost" className="-ml-2"><Link to="/groups"><ArrowLeft className="mr-1 h-4 w-4" />All groups</Link></Button>
-            {emptyState(<LockKeyhole className="h-8 w-8" />, "Group unavailable", "It may have been deleted, or it's private and you're not a member.")}
+            <Button asChild size="sm" variant="ghost" className="-ml-2"><Link to="/groups"><ArrowLeft className="mr-1 h-4 w-4" />{tr("All groups")}</Link></Button>
+            {emptyState(<LockKeyhole className="h-8 w-8" />, tr("Group unavailable"), tr("It may have been deleted, or it's private and you're not a member."))}
           </div>
         ) : groupId ? groupView : listView}
       </main>
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create group</DialogTitle>
-            <DialogDescription>Bring people together around a shared interest.</DialogDescription>
+            <DialogTitle>{tr("Create group")}</DialogTitle>
+            <DialogDescription>{tr("Bring people together around a shared interest.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder="Group name" aria-label="Group name" />
-            <Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder="What is this group about?" aria-label="Group description" />
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Privacy">
+            <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} placeholder={tr("Group name")} aria-label={tr("Group name")} />
+            <Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} placeholder={tr("What is this group about?")} aria-label={tr("Group description")} />
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr("Privacy")}>
               {(["public", "private"] as const).map((option) => (
                 <button key={option} type="button" role="radio" aria-checked={privacy === option} onClick={() => setPrivacy(option)}
                   className={`rounded-lg border p-3 text-left text-sm transition-colors ${privacy === option ? "border-primary bg-primary/10" : "border-input hover:bg-accent/30"}`}>
                   <span className="flex items-center gap-1.5 font-medium">
                     {option === "private" ? <LockKeyhole className="h-4 w-4" /> : <Globe className="h-4 w-4" />}
-                    {option === "private" ? "Private" : "Public"}
+                    {option === "private" ? tr("Private") : tr("Public##group")}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
-                    {option === "private" ? "Admins approve new members." : "Anyone can join."}
+                    {option === "private" ? tr("Admins approve new members.") : tr("Anyone can join.")}
                   </span>
                 </button>
               ))}
             </div>
-            <Button className="w-full" disabled={saving || name.trim().length < 2} onClick={() => void createGroup()}>{saving ? "Creating…" : "Create group"}</Button>
+            <Button className="w-full" disabled={saving || name.trim().length < 2} onClick={() => void createGroup()}>{saving ? tr("Creating…") : tr("Create group")}</Button>
           </div>
         </DialogContent>
       </Dialog>

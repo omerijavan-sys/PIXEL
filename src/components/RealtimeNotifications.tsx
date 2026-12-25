@@ -9,7 +9,8 @@ import { IncomingCallOverlay } from "@/components/IncomingCallOverlay";
 import { useNavigate } from "react-router-dom";
 import { useGroupCall } from "@/contexts/GroupCallContext";
 import { fetchGroupCalls, isInDirectCall, type GroupCallInfo } from "@/lib/group-calls";
-import { listenForTaps } from "@/lib/push";
+import { listenForTaps, syncPushLanguage } from "@/lib/push";
+import { tr } from "@/lib/i18n";
 
 export const RealtimeNotifications = () => {
   const { user } = useAuth();
@@ -33,6 +34,7 @@ export const RealtimeNotifications = () => {
   useEffect(() => {
     if (!userId) return;
     listenForTaps();
+    void syncPushLanguage().catch((cause: unknown) => console.error("[push] Could not check the language", cause));
 
     const RING_MS = 45000;
     const ring = async (call: { id: string; caller_id: string; call_type: string; status: string }, left = RING_MS) => {
@@ -42,7 +44,7 @@ export const RealtimeNotifications = () => {
         sessionId: call.id,
         callerId: call.caller_id,
         type: call.call_type,
-        callerName: caller?.full_name || caller?.username || "Unknown",
+        callerName: caller?.full_name || caller?.username || tr("Unknown"),
         callerAvatar: caller?.avatar_url || null,
       });
       setTimeout(() => setIncomingCall((current) => (current?.sessionId === call.id ? null : current)), left);
@@ -123,11 +125,11 @@ export const RealtimeNotifications = () => {
             .eq("id", msg.sender_id)
             .single();
 
-          toast.info(`New message from ${sender?.username || "someone"}`, {
+          toast.info(tr("New message from {username}", { username: sender?.username || tr("someone") }), {
             duration: 5000,
             icon: <MessageCircle className="h-5 w-5 text-primary" />,
             action: {
-              label: "Reply",
+              label: tr("Reply"),
               onClick: () => navigateRef.current(`/messages?with=${msg.sender_id}`),
             },
           });
@@ -172,7 +174,7 @@ export const RealtimeNotifications = () => {
           key={groupRing.notice}
           callerName={groupRing.call.group_name}
           callType={groupRing.call.call_type}
-          note={`@${groupRing.call.started_by} started a ${groupRing.call.call_type === "video" ? "video" : "voice"} call`}
+          note={groupRing.call.call_type === "video" ? tr("@{started_by} started a video call", { started_by: groupRing.call.started_by }) : tr("@{started_by} started a voice call", { started_by: groupRing.call.started_by })}
           onAccept={() => answerGroup(true)}
           onDecline={() => answerGroup(false)}
         />

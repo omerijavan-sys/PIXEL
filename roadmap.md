@@ -57,3 +57,6 @@
 - [x] Group calls in group chats: 8 people by voice, 4 by video
 - [x] Went live: `20270103090000_pixel_group_calls`, `pixel-push`, PIXEL 2.7.0 and PIXEL Lite 1.2.0 (2026-12-25)
 - [ ] Test a group call between three phones on mobile data
+- [x] Swahili: the whole app, dates, database notices and phone notifications, chosen per device
+- [ ] Put Swahili live: `20270104090000_pixel_push_language` first, then `pixel-push`, then the site, PIXEL and PIXEL Lite
+- [ ] Have a fluent Swahili speaker read it through; translate the legal pages properly

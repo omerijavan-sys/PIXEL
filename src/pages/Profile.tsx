@@ -29,6 +29,7 @@ import { mediaStorage } from "@/lib/media-storage";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
+import { dateLocale, tr, trText } from "@/lib/i18n";
 
 interface SuggestedProfile {
   id: string;
@@ -269,25 +270,25 @@ const Profile = () => {
 
   const handleFriendAction = async (action: "send" | "accept" | "decline" | "cancel" | "remove") => {
     if (!user || !profileId || friendStatus === "self") return;
-    if (action === "remove" && !window.confirm("Remove this friend?")) return;
+    if (action === "remove" && !window.confirm(tr("Remove this friend?"))) return;
     try {
       if (action === "send") {
         const { data, error } = await supabase.rpc("send_friend_request", { p_target_id: profileId });
         if (error) throw error;
         if (data === "incoming") {
           setFriendStatus("incoming");
-          toast.info("They already sent you a request. Accept it to become friends.");
+          toast.info(tr("They already sent you a request. Accept it to become friends."));
           return;
         }
         setFriendStatus(data === "friends" ? "friends" : "outgoing");
-        toast.success(data === "friends" ? "You are already friends." : "Friend request sent.");
+        toast.success(data === "friends" ? tr("You are already friends.") : tr("Friend request sent."));
       } else if (action === "accept" || action === "decline") {
         const { error } = await supabase.rpc("respond_to_friend_request", {
           p_sender_id: profileId,
           p_accept: action === "accept",
         });
         if (error) throw error;
-        toast.success(action === "accept" ? "Friend request accepted." : "Friend request declined.");
+        toast.success(action === "accept" ? tr("Friend request accepted.") : tr("Friend request declined."));
         await loadFriendship();
       } else if (action === "cancel") {
         const { error } = await supabase.rpc("cancel_friend_request", { p_target_id: profileId });
@@ -298,11 +299,11 @@ const Profile = () => {
         if (error) throw error;
         setFriendStatus("none");
         setMutualFriends(0);
-        toast.success("Friend removed.");
+        toast.success(tr("Friend removed."));
       }
     } catch (error) {
       console.error("[profile] Could not update friendship", error);
-      toast.error("Could not update friend status.");
+      toast.error(tr("Could not update friend status."));
     }
   };
 
@@ -365,26 +366,26 @@ const Profile = () => {
         if (error) throw error;
         setIsFollowing(false);
         setFollowers((prev) => prev - 1);
-        toast.success("Unfollowed");
+        toast.success(tr("Unfollowed"));
       } else if (followRequested) {
         const { error } = await supabase.from("follow_requests").delete().eq("requester_id", user.id).eq("target_id", profileId);
         if (error) throw error;
         setFollowRequested(false);
-        toast.success("Follow request cancelled");
+        toast.success(tr("Follow request cancelled"));
       } else {
         const { data, error } = await supabase.rpc("request_to_follow", { p_target_id: profileId });
         if (error) throw error;
         if (data === "requested") {
           setFollowRequested(true);
-          toast.success("Follow request sent");
+          toast.success(tr("Follow request sent"));
         } else {
           setIsFollowing(true);
           setFollowers((prev) => prev + 1);
-          toast.success("Following");
+          toast.success(tr("Following"));
         }
       }
     } catch {
-      toast.error("Could not update follow status");
+      toast.error(tr("Could not update follow status"));
     }
   };
 
@@ -406,7 +407,7 @@ const Profile = () => {
         else setFollowingIds(prev => new Set(prev).add(targetId));
       }
     } catch {
-      toast.error("Failed");
+      toast.error(tr("Failed"));
     }
   };
 
@@ -415,12 +416,12 @@ const Profile = () => {
       const { error } = await supabase.rpc("set_professional_mode", { p_enabled: enabled });
       if (error) throw error;
       setProfile({ ...profile, professional_mode: enabled });
-      toast.success(enabled ? "Professional Mode enabled." : "Professional Mode disabled.");
+      toast.success(enabled ? tr("Professional Mode enabled.") : tr("Professional Mode disabled."));
     } catch (error) {
       console.error("[profile] Could not change Professional Mode", error);
       const message = typeof error === "object" && error !== null && "message" in error
         ? String(error.message)
-        : "Could not update Professional Mode.";
+        : tr("Could not update Professional Mode.");
       toast.error(message);
     }
   };
@@ -429,7 +430,7 @@ const Profile = () => {
     const { error } = await supabase.from("profile_experiences").delete().eq("id", experienceId);
     if (error) {
       console.error("[profile] Could not delete experience", error);
-      toast.error("Could not remove this profile detail.");
+      toast.error(tr("Could not remove this profile detail."));
       return;
     }
     setExperiences((current) => current.filter((experience) => experience.id !== experienceId));
@@ -439,10 +440,10 @@ const Profile = () => {
     if (!user || !isOwnProfile) return;
     try {
       await deleteMyContent("post", postId);
-      toast.success("Post deleted");
+      toast.success(tr("Post deleted"));
       setPosts(prev => prev.filter(p => p.id !== postId));
     } catch {
-      toast.error("Failed to delete post");
+      toast.error(tr("Failed to delete post"));
     }
   };
 
@@ -450,8 +451,8 @@ const Profile = () => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !profile || !user) return;
-    if (!file.type.startsWith("image/")) return void toast.error("Choose an image.");
-    if (file.size > 20 * 1024 * 1024) return void toast.error("Cover photo must be under 20MB.");
+    if (!file.type.startsWith("image/")) return void toast.error(tr("Choose an image."));
+    if (file.size > 20 * 1024 * 1024) return void toast.error(tr("Cover photo must be under 20MB."));
     setCoverFile(file);
   };
 
@@ -468,10 +469,10 @@ const Profile = () => {
       if (error) throw error;
       setProfile({ ...profile, cover_url: url });
       setCoverFile(null);
-      toast.success("Cover photo updated");
+      toast.success(tr("Cover photo updated"));
     } catch (error) {
       console.error("[profile] cover upload failed", error);
-      throw new Error("Could not update the cover photo.");
+      throw new Error(tr("Could not update the cover photo."));
     } finally {
       setUploadingCover(false);
     }
@@ -481,15 +482,15 @@ const Profile = () => {
     if (!profile) return;
     const url = `${window.location.origin}${import.meta.env.BASE_URL}profile/${profile.profile_slug || profile.id}`;
     try {
-      if (navigator.share) await navigator.share({ title: `${profile.username} on PIXEL`, url });
-      else { await navigator.clipboard.writeText(url); toast.success("Profile link copied"); }
+      if (navigator.share) await navigator.share({ title: tr("{username} on PIXEL", { username: profile.username }), url });
+      else { await navigator.clipboard.writeText(url); toast.success(tr("Profile link copied")); }
     } catch { /* cancelled */ }
   };
 
   const handleBlock = async () => {
-    if (!user || !profile || !window.confirm(`Block ${profile.username}?`)) return;
+    if (!user || !profile || !window.confirm(tr("Block {username}?", { username: profile.username }))) return;
     const { error } = await supabase.from("blocked_users").insert({ blocker_id: user.id, blocked_id: profile.id });
-    if (error) toast.error("Could not block this person."); else { toast.success("Blocked"); navigate("/home"); }
+    if (error) toast.error(tr("Could not block this person.")); else { toast.success(tr("Blocked")); navigate("/home"); }
   };
 
   if (loading) {
@@ -505,7 +506,7 @@ const Profile = () => {
       <div className="min-h-screen relative z-10">
         <Header />
         <div className="container mx-auto px-4 py-8 text-center">
-          <p className="text-muted-foreground">Profile not found</p>
+          <p className="text-muted-foreground">{tr("Profile not found")}</p>
         </div>
       </div>
     );
@@ -515,7 +516,7 @@ const Profile = () => {
     return (
       <div className="min-h-screen">
         <Header />
-        <p className="py-20 text-center text-muted-foreground">This account isn't available right now.</p>
+        <p className="py-20 text-center text-muted-foreground">{tr("This account isn't available right now.")}</p>
         <BottomNav />
       </div>
     );
@@ -548,7 +549,7 @@ const Profile = () => {
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-background" />
           {isOwnProfile && !isPreviewing && (
             <label className="absolute right-3 top-3 z-20 flex cursor-pointer items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-medium text-white backdrop-blur hover:bg-black/70">
-              <Camera className="h-3.5 w-3.5" /> {uploadingCover ? "Uploading…" : profile.cover_url ? "Change cover" : "Add cover"}
+              <Camera className="h-3.5 w-3.5" /> {uploadingCover ? tr("Uploading…") : profile.cover_url ? tr("Change cover") : tr("Add cover")}
               <input type="file" accept="image/*" className="hidden" disabled={uploadingCover} onChange={handleCoverChange} />
             </label>
           )}
@@ -559,7 +560,7 @@ const Profile = () => {
                 void supabase.from("profiles").select("*").eq("id", profileId).single().then(({ data, error }) => {
                   if (error) {
                     console.error("[profile] Could not refresh avatar", error);
-                    toast.error("Avatar updated, but the profile could not be refreshed.");
+                    toast.error(tr("Avatar updated, but the profile could not be refreshed."));
                   } else {
                     setProfile(data);
                   }
@@ -574,7 +575,7 @@ const Profile = () => {
             </ProfileRing>
           </div>
           <div className="absolute inset-x-0 bottom-3 z-10 mx-auto grid max-w-sm grid-cols-3 gap-2 px-4 text-center">
-            {([["posts", visiblePosts.length, "Posts"], ["followers", followers, "Followers"], ["following", following, "Following"]] as const).map(([key, n, label]) => (
+            {([["posts", visiblePosts.length, tr("Posts")], ["followers", followers, tr("Followers")], ["following", following, tr("Following##count")]] as const).map(([key, n, label]) => (
               <button key={key} type="button" onClick={() => key === "posts" ? document.getElementById("profile-tabs")?.scrollIntoView({ behavior: "smooth" }) : setFollowListTab(key)}
                 className="rounded-xl bg-black/45 py-2 text-white backdrop-blur transition hover:bg-black/60">
                 <span className="block text-lg font-bold leading-tight">{n}</span>
@@ -588,10 +589,10 @@ const Profile = () => {
           <h1 className="mt-3 flex items-center justify-center gap-1.5 text-xl font-bold sm:text-2xl">
             <StyledName userId={profile.id} name={profile.full_name || profile.username} />
             <PixelBadge userId={profile.id} className="h-5 w-5" />
-            {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">Creator</span>}
+            {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{tr("Creator")}</span>}
           </h1>
           {badge?.title && SHOP_ITEMS[badge.title] && <p className="text-sm font-medium text-amber-200">{SHOP_ITEMS[badge.title].name}</p>}
-          <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? ` · ${mutualFriends} mutual friends` : ""}</p>
+          <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? tr(" · {mutualFriends} mutual friends", { mutualFriends }) : ""}</p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {isOwnProfile ? (
@@ -608,11 +609,11 @@ const Profile = () => {
                   setEditDetailsVisibility((details?.visibility as ProfileVisibility) || "friends");
                   setEditOpen(true);
                 }}>
-                  <Settings className="h-4 w-4 mr-2" /> Edit Profile
+                  <Settings className="h-4 w-4 mr-2" /> {tr("Edit Profile")}
                 </Button>}
-                <Button variant="outline" size="sm" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />Share</Button>
+                <Button variant="outline" size="sm" onClick={() => void shareProfile()}><Share2 className="mr-1 h-4 w-4" />{tr("Share")}</Button>
                 <label className="flex items-center gap-2 text-xs">
-                  <span>View as</span>
+                  <span>{tr("View as")}</span>
                   <select
                     className="h-8 rounded-md border border-input bg-background px-2"
                     value={previewMode}
@@ -620,11 +621,11 @@ const Profile = () => {
                       const value = event.target.value;
                       if (value === "owner" || value === "public" || value === "friend") setPreviewMode(value);
                     }}
-                    aria-label="Profile preview audience"
+                    aria-label={tr("Profile preview audience")}
                   >
-                    <option value="owner">Me</option>
-                    <option value="public">Public</option>
-                    <option value="friend">Friend</option>
+                    <option value="owner">{tr("Me")}</option>
+                    <option value="public">{tr("Public")}</option>
+                    <option value="friend">{tr("Friend")}</option>
                   </select>
                 </label>
               </>
@@ -632,19 +633,19 @@ const Profile = () => {
               <>
                 <Button onClick={() => void handleFollow()} variant={isFollowing || followRequested ? "outline" : "default"}
                   className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
-                  {isFollowing ? "Following" : followRequested ? "Requested" : "Follow"}
+                  {isFollowing ? tr("Following") : followRequested ? tr("Requested") : tr("Follow")}
                 </Button>
-                {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>Add Friend</Button>}
-                {friendStatus === "outgoing" && <Button variant="outline" onClick={() => void handleFriendAction("cancel")}>Cancel Request</Button>}
+                {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>{tr("Add Friend")}</Button>}
+                {friendStatus === "outgoing" && <Button variant="outline" onClick={() => void handleFriendAction("cancel")}>{tr("Cancel Request")}</Button>}
                 {friendStatus === "incoming" && <>
-                  <Button onClick={() => void handleFriendAction("accept")}>Accept Request</Button>
-                  <Button variant="outline" onClick={() => void handleFriendAction("decline")}>Decline</Button>
+                  <Button onClick={() => void handleFriendAction("accept")}>{tr("Accept Request")}</Button>
+                  <Button variant="outline" onClick={() => void handleFriendAction("decline")}>{tr("Decline")}</Button>
                 </>}
-                {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>Friends · Remove</Button>}
-                <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />Message</Button>
+                {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>{tr("Friends · Remove")}</Button>}
+                <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="mr-1 h-4 w-4" />{tr("Message")}</Button>
                 <GiveAura userId={profile.id} username={profile.username} />
-                <Button variant="outline" size="icon" aria-label="Share profile" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
-                <Button variant="outline" size="icon" aria-label="Block" title="Block" onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" aria-label={tr("Share profile")} onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
+                <Button variant="outline" size="icon" aria-label={tr("Block")} title={tr("Block")} onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
                 <ReportButton type="profile" id={profile.id} ownerId={profile.id} className={buttonVariants({ variant: "outline", size: "icon" })}><Flag className="h-4 w-4" /></ReportButton>
               </>
             )}
@@ -660,23 +661,22 @@ const Profile = () => {
           <div className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
             {visibleExperiences.filter((e) => e.experience_type === "work").slice(0, 1).map((e) => <span key={e.id} className="flex items-center gap-1"><BriefcaseBusiness className="h-4 w-4" />{e.title} · {e.organization}</span>)}
             {visibleExperiences.filter((e) => e.experience_type === "education").slice(0, 1).map((e) => <span key={e.id} className="flex items-center gap-1"><GraduationCap className="h-4 w-4" />{e.organization}</span>)}
-            {visibleDetails?.current_city && <span className="flex items-center gap-1"><Home className="h-4 w-4" />Lives in {visibleDetails.current_city}</span>}
-            {visibleDetails?.hometown && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />From {visibleDetails.hometown}</span>}
+            {visibleDetails?.current_city && <span className="flex items-center gap-1"><Home className="h-4 w-4" />{tr("Lives in {current_city}", { current_city: visibleDetails.current_city })}</span>}
+            {visibleDetails?.hometown && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{tr("From {hometown}", { hometown: visibleDetails.hometown })}</span>}
             {profile.hobbies && <span className="flex items-center gap-1"><Sparkles className="h-4 w-4" />{profile.hobbies}</span>}
             {visibleDetails && visibleDetails.relationship_status !== "prefer_not_to_say" && <span className="flex items-center gap-1 capitalize"><Heart className="h-4 w-4" />{visibleDetails.relationship_status.replace(/_/g, " ")}</span>}
-            <span className="flex items-center gap-1"><Cake className="h-4 w-4" />Joined {new Date(profile.created_at).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>
+            <span className="flex items-center gap-1"><Cake className="h-4 w-4" />{tr("Joined {value}", { value: new Date(profile.created_at).toLocaleDateString(dateLocale, { month: "short", year: "numeric" }) })}</span>
           </div>
-          {profile.profile_slug && <p className="mt-2 text-xs text-muted-foreground">pixel/profile/{profile.profile_slug}</p>}
+          {profile.profile_slug && <p className="mt-2 text-xs text-muted-foreground">{`pixel/profile/${profile.profile_slug}`}</p>}
         </div>
 
         {isOwnProfile && (
           <Card className="mb-6 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-semibold">Professional Mode</h2>
+                <h2 className="font-semibold">{tr("Professional Mode")}</h2>
                 <p className="text-sm text-muted-foreground">
-                  Keep your friends while allowing people to follow your public creator profile.
-                  {profile.is_private && !profile.professional_mode ? " Switch your account to public before enabling." : ""}
+                  {profile.is_private && !profile.professional_mode ? tr("Keep your friends while allowing people to follow your public creator profile. Switch your account to public before enabling.") : tr("Keep your friends while allowing people to follow your public creator profile.")}
                 </p>
               </div>
               <Button
@@ -684,18 +684,18 @@ const Profile = () => {
                 disabled={profile.is_private && !profile.professional_mode}
                 onClick={() => void handleProfessionalMode(!profile.professional_mode)}
               >
-                {profile.professional_mode ? "Turn off" : "Turn on"}
+                {profile.professional_mode ? tr("Turn off") : tr("Turn on")}
               </Button>
             </div>
           </Card>
         )}
         {isOwnProfile && profile.professional_mode && (
           <Card className="mb-6 p-4">
-            <h2 className="font-semibold">Creator analytics</h2>
+            <h2 className="font-semibold">{tr("Creator analytics")}</h2>
             <div className="mt-2 flex flex-wrap gap-6 text-sm">
-              <p><span className="font-semibold">{followers}</span> total followers</p>
-              <p><span className="font-semibold">+{recentFollowers}</span> followers in the last 30 days</p>
-              <p><span className="font-semibold">{posts.length}</span> published posts</p>
+              <p><span className="font-semibold">{followers}</span> {tr("total followers")}</p>
+              <p><span className="font-semibold">+{recentFollowers}</span> {tr("followers in the last 30 days")}</p>
+              <p><span className="font-semibold">{posts.length}</span> {tr("published posts")}</p>
             </div>
           </Card>
         )}
@@ -703,7 +703,7 @@ const Profile = () => {
         {/* Suggested People Bar */}
         {!isPreviewing && suggested.length > 0 && (
           <div className="mb-6">
-            <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Suggested for you</h3>
+            <h3 className="text-sm font-semibold mb-3 text-muted-foreground">{tr("Suggested for you")}</h3>
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
               {suggested.map((s) => (
                 <div key={s.id} className="flex flex-col items-center gap-2 min-w-[80px]">
@@ -716,7 +716,7 @@ const Profile = () => {
                   <span className="text-[10px] text-muted-foreground truncate max-w-[70px]">{s.username}</span>
                   <Button size="sm" variant={followingIds.has(s.id) || followRequestIds.has(s.id) ? "outline" : "default"}
                     className="h-7 text-[10px] px-3" onClick={() => handleFollowSuggested(s.id)}>
-                    {followingIds.has(s.id) ? "Following" : followRequestIds.has(s.id) ? "Requested" : "Follow"}
+                    {followingIds.has(s.id) ? tr("Following") : followRequestIds.has(s.id) ? tr("Requested") : tr("Follow")}
                   </Button>
                 </div>
               ))}
@@ -739,15 +739,15 @@ const Profile = () => {
           {isOwnProfile && !isPreviewing && (
             <Card className="flex items-center gap-3 p-3">
               <Avatar className="h-10 w-10"><AvatarImage src={profile.avatar_url ?? undefined} /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
-              <Link to="/create" className="flex-1 rounded-full bg-muted px-4 py-2.5 text-sm text-muted-foreground">What's on your mind?</Link>
-              <Link to="/create" aria-label="Add photo" className="text-primary"><ImageIcon className="h-6 w-6" /></Link>
+              <Link to="/create" className="flex-1 rounded-full bg-muted px-4 py-2.5 text-sm text-muted-foreground">{tr("What's on your mind?")}</Link>
+              <Link to="/create" aria-label={tr("Add photo")} className="text-primary"><ImageIcon className="h-6 w-6" /></Link>
             </Card>
           )}
         <div>
           <div className="flex items-center justify-center gap-2 mb-6 text-sm font-semibold">
-            <Grid className="h-4 w-4" /> POSTS
+            <Grid className="h-4 w-4" /> {tr("POSTS")}
             <span className="text-muted-foreground">·</span>
-            <Link to={`/albums/${profile.id}`} className="font-normal text-sky-300 hover:underline">Photo albums</Link>
+            <Link to={`/albums/${profile.id}`} className="font-normal text-sky-300 hover:underline">{tr("Photo albums")}</Link>
           </div>
 
           <div className="grid grid-cols-3 gap-1">
@@ -760,16 +760,16 @@ const Profile = () => {
                   </div>
                 ) : post.image_url ? (
                   <>
-                    <ProtectedImage src={post.image_url} bucket="posts" alt="Post" className="w-full h-full object-cover" />
-                    {post.photos && post.photos.length > 1 && <Images aria-label={`${post.photos.length} photos`} className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />}
+                    <ProtectedImage src={post.image_url} bucket="posts" alt={tr("Post")} className="w-full h-full object-cover" />
+                    {post.photos && post.photos.length > 1 && <Images aria-label={tr("{count} photos", { count: post.photos.length })} className="absolute top-2 right-2 h-5 w-5 text-white drop-shadow" />}
                   </>
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-fuchsia-900/40 to-zinc-900 p-2 text-center text-xs">
-                    <span className="line-clamp-5">{post.repost_of ? "🔁 Reposted" : post.poll_options ? "📊 " : ""}{post.caption}</span>
+                    <span className="line-clamp-5">{post.repost_of ? tr("🔁 Reposted") : post.poll_options ? "📊 " : ""}{post.caption}</span>
                   </div>
                 )}
-                <Link to={`/post/${post.id}`} aria-label="Open post" className="absolute inset-0" />
-                {post.is_pinned && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px]">📌 Pinned</span>}
+                <Link to={`/post/${post.id}`} aria-label={tr("Open post")} className="absolute inset-0" />
+                {post.is_pinned && <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px]">{tr("📌 Pinned")}</span>}
                 {isOwnProfile && (
                   <button onClick={() => handleDeletePost(post.id)}
                     className="absolute top-1 right-1 bg-black/60 rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -783,10 +783,10 @@ const Profile = () => {
           {visiblePosts.length === 0 && (
             <div className="text-center py-12 text-muted-foreground">
               {isPreviewing && !previewCanSeePosts
-                ? "Posts and stories are only visible to friends on this profile."
+                ? tr("Posts and stories are only visible to friends on this profile.")
                 : profile.is_private && !isOwnProfile && !isFollowing
-                ? "This account is private. Follow to see their photos and videos."
-                : "No posts yet"}
+                ? tr("This account is private. Follow to see their photos and videos.")
+                : tr("No posts yet")}
             </div>
           )}
         </div>
@@ -797,96 +797,96 @@ const Profile = () => {
       {/* Edit Profile Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="glass max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Edit Profile</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("Edit Profile")}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium">Full Name</label>
-              <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Your full name" />
+              <label className="text-sm font-medium">{tr("Full Name")}</label>
+              <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={tr("Your full name")} />
             </div>
             <div>
-              <label className="text-sm font-medium">Bio</label>
-              <Textarea value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder="Tell us about yourself" />
+              <label className="text-sm font-medium">{tr("Bio")}</label>
+              <Textarea value={editBio} onChange={(e) => setEditBio(e.target.value)} placeholder={tr("Tell us about yourself")} />
             </div>
             <div>
-              <label className="text-sm font-medium">Hobbies &amp; interests</label>
-              <Input value={editHobbies} onChange={(e) => setEditHobbies(e.target.value)} placeholder="Football, music, travel" maxLength={120} />
+              <label className="text-sm font-medium">{tr("Hobbies & interests")}</label>
+              <Input value={editHobbies} onChange={(e) => setEditHobbies(e.target.value)} placeholder={tr("Football, music, travel")} maxLength={120} />
             </div>
             <div>
-              <label className="text-sm font-medium">Website</label>
-              <Input value={editWebsite} onChange={(e) => setEditWebsite(e.target.value)} placeholder="https://yoursite.com" />
+              <label className="text-sm font-medium">{tr("Website")}</label>
+              <Input value={editWebsite} onChange={(e) => setEditWebsite(e.target.value)} placeholder={null} />
             </div>
             <div>
-              <label className="text-sm font-medium">Profile URL</label>
-              <Input value={editSlug} onChange={(e) => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="your-name" maxLength={30} />
-              <p className="text-xs text-muted-foreground mt-1">3–30 lowercase letters, numbers, or hyphens. Leave blank to use your account ID.</p>
+              <label className="text-sm font-medium">{tr("Profile URL")}</label>
+              <Input value={editSlug} onChange={(e) => setEditSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder={null} maxLength={30} />
+              <p className="text-xs text-muted-foreground mt-1">{tr("3–30 lowercase letters, numbers, or hyphens. Leave blank to use your account ID.")}</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-sm font-medium">Current city</label>
+                <label className="text-sm font-medium">{tr("Current city")}</label>
                 <Input value={editCity} onChange={(e) => setEditCity(e.target.value)} maxLength={100} />
               </div>
               <div>
-                <label className="text-sm font-medium">Hometown</label>
+                <label className="text-sm font-medium">{tr("Hometown")}</label>
                 <Input value={editHometown} onChange={(e) => setEditHometown(e.target.value)} maxLength={100} />
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium">Relationship status</label>
+              <label className="text-sm font-medium">{tr("Relationship status")}</label>
               <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editRelationship} onChange={(e) => setEditRelationship(e.target.value)}>
-                <option value="prefer_not_to_say">Prefer not to say</option>
-                <option value="single">Single</option>
-                <option value="in_relationship">In a relationship</option>
-                <option value="engaged">Engaged</option>
-                <option value="married">Married</option>
-                <option value="partnered">Partnered</option>
-                <option value="complicated">It’s complicated</option>
-                <option value="separated">Separated</option>
-                <option value="widowed">Widowed</option>
+                <option value="prefer_not_to_say">{tr("Prefer not to say")}</option>
+                <option value="single">{tr("Single")}</option>
+                <option value="in_relationship">{tr("In a relationship")}</option>
+                <option value="engaged">{tr("Engaged")}</option>
+                <option value="married">{tr("Married")}</option>
+                <option value="partnered">{tr("Partnered")}</option>
+                <option value="complicated">{tr("It’s complicated")}</option>
+                <option value="separated">{tr("Separated")}</option>
+                <option value="widowed">{tr("Widowed")}</option>
               </select>
             </div>
             <div>
-              <label className="text-sm font-medium">Details audience</label>
+              <label className="text-sm font-medium">{tr("Details audience")}</label>
               <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editDetailsVisibility} onChange={(e) => setEditDetailsVisibility(e.target.value as ProfileVisibility)}>
-                <option value="public">Public</option>
-                <option value="friends">Friends</option>
-                <option value="only_me">Only me</option>
+                <option value="public">{tr("Public")}</option>
+                <option value="friends">{tr("Friends")}</option>
+                <option value="only_me">{tr("Only me")}</option>
               </select>
             </div>
             <div className="border-t pt-4 space-y-3">
-              <h3 className="font-medium">Add work or education</h3>
+              <h3 className="font-medium">{tr("Add work or education")}</h3>
               <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editExperienceType} onChange={(e) => setEditExperienceType(e.target.value as ExperienceType)}>
-                <option value="work">Work</option>
-                <option value="education">Education</option>
+                <option value="work">{tr("Work")}</option>
+                <option value="education">{tr("Education")}</option>
               </select>
-              <Input value={editExperienceTitle} onChange={(e) => setEditExperienceTitle(e.target.value)} placeholder={editExperienceType === "work" ? "Job title" : "Degree or program"} maxLength={100} />
-              <Input value={editExperienceOrganization} onChange={(e) => setEditExperienceOrganization(e.target.value)} placeholder={editExperienceType === "work" ? "Company" : "School"} maxLength={120} />
+              <Input value={editExperienceTitle} onChange={(e) => setEditExperienceTitle(e.target.value)} placeholder={editExperienceType === "work" ? tr("Job title") : tr("Degree or program")} maxLength={100} />
+              <Input value={editExperienceOrganization} onChange={(e) => setEditExperienceOrganization(e.target.value)} placeholder={editExperienceType === "work" ? tr("Company") : tr("School")} maxLength={120} />
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs text-muted-foreground">Start</label><Input type="month" value={editExperienceStart} onChange={(e) => setEditExperienceStart(e.target.value)} /></div>
-                <div><label className="text-xs text-muted-foreground">End (optional)</label><Input type="month" value={editExperienceEnd} onChange={(e) => setEditExperienceEnd(e.target.value)} /></div>
+                <div><label className="text-xs text-muted-foreground">{tr("Start")}</label><Input type="month" value={editExperienceStart} onChange={(e) => setEditExperienceStart(e.target.value)} /></div>
+                <div><label className="text-xs text-muted-foreground">{tr("End (optional)")}</label><Input type="month" value={editExperienceEnd} onChange={(e) => setEditExperienceEnd(e.target.value)} /></div>
               </div>
               <div>
-                <label className="text-sm font-medium">Experience audience</label>
+                <label className="text-sm font-medium">{tr("Experience audience")}</label>
                 <select className="h-10 w-full rounded-md border border-input bg-background px-3" value={editExperienceVisibility} onChange={(e) => setEditExperienceVisibility(e.target.value as ProfileVisibility)}>
-                  <option value="public">Public</option>
-                  <option value="friends">Friends</option>
-                  <option value="only_me">Only me</option>
+                  <option value="public">{tr("Public")}</option>
+                  <option value="friends">{tr("Friends")}</option>
+                  <option value="only_me">{tr("Only me")}</option>
                 </select>
               </div>
             </div>
             <Button className="w-full" disabled={saving} onClick={async () => {
               const normalizedSlug = editSlug.trim().toLowerCase();
               if (normalizedSlug && !/^[a-z0-9][a-z0-9-]{2,29}$/.test(normalizedSlug)) {
-                toast.error("Profile URL must be 3–30 characters and start with a letter or number.");
+                toast.error(tr("Profile URL must be 3–30 characters and start with a letter or number."));
                 return;
               }
               const experienceTitle = editExperienceTitle.trim();
               const experienceOrganization = editExperienceOrganization.trim();
               if (Boolean(experienceTitle) !== Boolean(experienceOrganization)) {
-                toast.error("Enter both a title and an organization, or leave both blank.");
+                toast.error(tr("Enter both a title and an organization, or leave both blank."));
                 return;
               }
               if (editExperienceStart && editExperienceEnd && editExperienceEnd < editExperienceStart) {
-                toast.error("Experience end date must be after its start date.");
+                toast.error(tr("Experience end date must be after its start date."));
                 return;
               }
               setSaving(true);
@@ -935,23 +935,23 @@ const Profile = () => {
                     visibility: editExperienceVisibility,
                   }]);
                 }
-                toast.success("Profile updated!");
+                toast.success(tr("Profile updated!"));
                 setEditOpen(false);
                 navigate(`/profile/${normalizedSlug || user!.id}`, { replace: true });
               } catch (error) {
                 console.error("[profile] Could not save profile", error);
-                toast.error(error instanceof Error ? error.message : "Failed to update profile.");
+                toast.error(error instanceof Error ? trText(error.message) : tr("Failed to update profile."));
               }
               finally { setSaving(false); }
             }}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Changes"}
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : tr("Save Changes")}
             </Button>
           </div>
         </DialogContent>
       </Dialog>
       <PrimeAI />
       {coverFile && (
-        <PhotoCropper file={coverFile} shape="rect" aspect={2.7} outputWidth={1600} title="Cover photo"
+        <PhotoCropper file={coverFile} shape="rect" aspect={2.7} outputWidth={1600} title={tr("Cover photo")}
           onDone={uploadCover} onCancel={() => setCoverFile(null)} />
       )}
       <BottomNav />

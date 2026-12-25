@@ -1,15 +1,16 @@
+import { tr } from "@/lib/i18n";
 export const REPORT_REASONS = {
-  spam: "Spam",
-  harassment: "Harassment or bullying",
-  hate: "Hate speech",
-  nudity: "Nudity or sexual content",
-  child_safety: "A child is in danger or being exploited",
-  self_harm: "Self-harm or suicide",
-  violence: "Violence or dangerous content",
-  scam: "Scam or fraud",
-  impersonation: "Pretending to be someone else",
-  intellectual_property: "Uses my work without permission",
-  other: "Something else",
+  spam: tr("Spam"),
+  harassment: tr("Harassment or bullying"),
+  hate: tr("Hate speech"),
+  nudity: tr("Nudity or sexual content"),
+  child_safety: tr("A child is in danger or being exploited"),
+  self_harm: tr("Self-harm or suicide"),
+  violence: tr("Violence or dangerous content"),
+  scam: tr("Scam or fraud"),
+  impersonation: tr("Pretending to be someone else"),
+  intellectual_property: tr("Uses my work without permission"),
+  other: tr("Something else"),
 } as const;
 
 /** What can be reported, matching report_content() in the database. */

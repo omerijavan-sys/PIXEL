@@ -12,6 +12,7 @@ import {
   ASPECTS, FILTERS, NO_EDITS, STICKER_SIZE, TEXT_SIZE, canRenderVideo, contrastOn, drawFrame, drawStrokes, hasEdits,
   loadImage, outputSize, renderPhoto, renderVideo, type Edits, type Overlay, type TextItem,
 } from "@/lib/media-edit";
+import { tr } from "@/lib/i18n";
 
 type Tool = "text" | "stickers" | "draw" | "filters" | "adjust" | "crop" | "trim";
 export interface EditorResult { file: File; edited: boolean; edits: Edits }
@@ -59,7 +60,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
     if (kind !== "image") return;
     let active = true;
     loadImage(url).then((img) => { if (active) { imgRef.current = img; setSrc({ w: img.naturalWidth, h: img.naturalHeight, duration: 0 }); } })
-      .catch(() => toast.error("Could not open this photo"));
+      .catch(() => toast.error(tr("Could not open this photo")));
     return () => { active = false; };
   }, [url, kind]);
 
@@ -227,7 +228,7 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
         onDone({ file: new File([blob], "photo.jpg", { type: "image/jpeg" }), edited: true, edits });
       } else {
         if (!canRenderVideo()) {
-          toast.error("This device can't apply video edits, so the original video will be posted.");
+          toast.error(tr("This device can't apply video edits, so the original video will be posted."));
           return onDone({ file, edited: false, edits });
         }
         videoRef.current?.pause();
@@ -235,22 +236,22 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
         onDone({ file: new File([out.file], `video.${out.ext}`, { type: out.contentType }), edited: true, edits });
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not apply your edits");
+      toast.error(error instanceof Error ? error.message : tr("Could not apply your edits"));
       setBusy(null);
       void videoRef.current?.play().catch(() => undefined);
     }
   };
 
   const rail: { key: Tool | "music" | "sound"; label: string; icon: typeof Type; video?: boolean }[] = [
-    { key: "text", label: "Text", icon: Type },
-    { key: "stickers", label: "Stickers", icon: Smile },
-    { key: "draw", label: "Draw", icon: Pencil },
-    { key: "music", label: "Music", icon: Music },
-    { key: "filters", label: "Filters", icon: Sparkles },
-    { key: "adjust", label: "Adjust", icon: SlidersHorizontal },
-    { key: "crop", label: "Crop", icon: Crop },
-    { key: "trim", label: "Trim", icon: Scissors, video: true },
-    { key: "sound", label: edits.muted ? "Sound off" : "Sound on", icon: edits.muted ? VolumeX : Volume2, video: true },
+    { key: "text", label: tr("Text"), icon: Type },
+    { key: "stickers", label: tr("Stickers"), icon: Smile },
+    { key: "draw", label: tr("Draw"), icon: Pencil },
+    { key: "music", label: tr("Music"), icon: Music },
+    { key: "filters", label: tr("Filters"), icon: Sparkles },
+    { key: "adjust", label: tr("Adjust"), icon: SlidersHorizontal },
+    { key: "crop", label: tr("Crop"), icon: Crop },
+    { key: "trim", label: tr("Trim"), icon: Scissors, video: true },
+    { key: "sound", label: edits.muted ? tr("Sound off") : tr("Sound on"), icon: edits.muted ? VolumeX : Volume2, video: true },
   ];
   const onRail = (key: (typeof rail)[number]["key"]) => {
     setSelected(null);
@@ -259,26 +260,26 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
     if (key === "text") setDraft({ text: "", color: "#ffffff", bg: false });
     setTool(key);
   };
-  const toolTitle: Record<Tool, string> = { text: "Text", stickers: "Stickers", draw: "Draw", filters: "Filters", adjust: "Adjust", crop: "Crop", trim: "Trim" };
+  const toolTitle: Record<Tool, string> = { text: tr("Text"), stickers: tr("Stickers"), draw: tr("Draw"), filters: tr("Filters"), adjust: tr("Adjust"), crop: tr("Crop"), trim: tr("Trim") };
   const duration = src?.duration ?? 0;
   const trimEnd = edits.trimEnd ?? duration;
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={kind === "video" ? "Edit video" : "Edit photo"} className="fixed inset-0 z-50 flex select-none flex-col bg-black text-white">
+    <div role="dialog" aria-modal="true" aria-label={kind === "video" ? tr("Edit video") : tr("Edit photo")} className="fixed inset-0 z-50 flex select-none flex-col bg-black text-white">
       {/* Top bar */}
       <div className="flex items-center justify-between px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
         {tool ? (
-          <button type="button" onClick={() => { if (tool === "text") setDraft(null); setTool(null); }} aria-label="Back" className="rounded-full p-2 hover:bg-white/10"><ArrowLeft className="h-6 w-6" /></button>
+          <button type="button" onClick={() => { if (tool === "text") setDraft(null); setTool(null); }} aria-label={tr("Back")} className="rounded-full p-2 hover:bg-white/10"><ArrowLeft className="h-6 w-6" /></button>
         ) : (
-          <button type="button" onClick={close} aria-label="Discard edits" className="rounded-full p-2 hover:bg-white/10"><X className="h-6 w-6" /></button>
+          <button type="button" onClick={close} aria-label={tr("Discard edits")} className="rounded-full p-2 hover:bg-white/10"><X className="h-6 w-6" /></button>
         )}
-        <span className="text-base font-semibold">{tool ? toolTitle[tool] : kind === "video" ? "Edit video" : "Edit photo"}</span>
+        <span className="text-base font-semibold">{tool ? toolTitle[tool] : kind === "video" ? tr("Edit video") : tr("Edit photo")}</span>
         {tool && tool !== "text" ? (
-          <button type="button" onClick={() => setTool(null)} className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold">Done</button>
+          <button type="button" onClick={() => setTool(null)} className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold">{tr("Done")}</button>
         ) : tool === "text" ? (
-          <button type="button" onClick={saveDraft} className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold">Done</button>
+          <button type="button" onClick={saveDraft} className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-semibold">{tr("Done")}</button>
         ) : (
-          <button type="button" onClick={() => void finish()} className="rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground">Next</button>
+          <button type="button" onClick={() => void finish()} className="rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground">{tr("Next")}</button>
         )}
       </div>
 
@@ -312,8 +313,8 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
               <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-1">
                 <MusicPlayback music={music} play={busy === null} />
                 {music.source === "spotify" && <SpotifyMark className="h-4 w-4" />}
-                <button type="button" aria-label="Trim song" onClick={() => setTrimOpen(true)} className="rounded-full bg-black/50 p-1"><Scissors className="h-3.5 w-3.5" /></button>
-                <button type="button" aria-label="Remove music" onClick={() => onMusic?.(null)} className="rounded-full bg-black/50 p-1"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label={tr("Trim song")} onClick={() => setTrimOpen(true)} className="rounded-full bg-black/50 p-1"><Scissors className="h-3.5 w-3.5" /></button>
+                <button type="button" aria-label={tr("Remove music")} onClick={() => onMusic?.(null)} className="rounded-full bg-black/50 p-1"><X className="h-3.5 w-3.5" /></button>
               </div>
             )}
           </div>
@@ -345,15 +346,15 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
       <div className="min-h-[7.5rem] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         {!tool && selectedItem && (
           <div className="flex items-center gap-3">
-            <span className="text-xs text-white/70">Size</span>
+            <span className="text-xs text-white/70">{tr("Size")}</span>
             <Slider value={[selectedItem.scale]} min={0.4} max={3} step={0.05} onValueChange={([v]) => updateSelected({ scale: v })} className="flex-1" />
             <button type="button" onClick={() => { setEdits((e) => ({ ...e, overlays: e.overlays.filter((o) => o.id !== selected) })); setSelected(null); }}
-              aria-label="Delete" className="rounded-full bg-white/15 p-2"><Trash2 className="h-4 w-4" /></button>
+              aria-label={tr("Delete")} className="rounded-full bg-white/15 p-2"><Trash2 className="h-4 w-4" /></button>
           </div>
         )}
         {!tool && !selectedItem && (
           <p className="text-center text-xs text-white/60">
-            {edits.overlays.length ? "Drag text and stickers to move them. Tap one to resize it." : "Pick a tool on the right."}
+            {edits.overlays.length ? tr("Drag text and stickers to move them. Tap one to resize it.") : tr("Pick a tool on the right.")}
           </p>
         )}
 
@@ -372,13 +373,13 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
 
         {tool === "adjust" && (
           <div className="space-y-3">
-            {([["brightness", "Brightness", 50, 150], ["contrast", "Contrast", 50, 150], ["saturation", "Saturation", 0, 200], ["warmth", "Warmth", -100, 100]] as const).map(([key, label, min, max]) => (
+            {([["brightness", tr("Brightness"), 50, 150], ["contrast", tr("Contrast"), 50, 150], ["saturation", tr("Saturation"), 0, 200], ["warmth", tr("Warmth"), -100, 100]] as const).map(([key, label, min, max]) => (
               <label key={key} className="flex items-center gap-3 text-xs">
                 <span className="w-20 text-white/80">{label}</span>
                 <Slider value={[edits[key]]} min={min} max={max} step={1} onValueChange={([v]) => patch({ [key]: v } as Partial<Edits>)} className="flex-1" />
               </label>
             ))}
-            <button type="button" className="text-xs text-white/70 underline" onClick={() => patch({ brightness: 100, contrast: 100, saturation: 100, warmth: 0 })}>Reset</button>
+            <button type="button" className="text-xs text-white/70 underline" onClick={() => patch({ brightness: 100, contrast: 100, saturation: 100, warmth: 0 })}>{tr("Reset")}</button>
           </div>
         )}
 
@@ -391,22 +392,22 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
               ))}
             </div>
             <button type="button" onClick={() => patch({ rotation: (((edits.rotation + 90) % 360) as Edits["rotation"]) })} className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-sm">
-              <RotateCw className="h-4 w-4" /> Rotate
+              <RotateCw className="h-4 w-4" /> {tr("Rotate")}
             </button>
           </div>
         )}
 
         {tool === "trim" && duration > 0 && (
           <div className="space-y-3 text-xs">
-            <label className="flex items-center gap-3"><span className="w-10">Start</span>
+            <label className="flex items-center gap-3"><span className="w-10">{tr("Start")}</span>
               <Slider value={[edits.trimStart]} min={0} max={duration} step={0.1}
                 onValueChange={([v]) => { const s = Math.min(v, trimEnd - 0.5); patch({ trimStart: Math.max(0, s) }); if (videoRef.current) videoRef.current.currentTime = Math.max(0, s); }} className="flex-1" />
               <span className="w-10 text-right">{fmt(edits.trimStart)}</span></label>
-            <label className="flex items-center gap-3"><span className="w-10">End</span>
+            <label className="flex items-center gap-3"><span className="w-10">{tr("End")}</span>
               <Slider value={[trimEnd]} min={0} max={duration} step={0.1}
                 onValueChange={([v]) => patch({ trimEnd: Math.min(duration, Math.max(v, edits.trimStart + 0.5)) })} className="flex-1" />
               <span className="w-10 text-right">{fmt(trimEnd)}</span></label>
-            <p className="text-center text-white/60">Clip length {fmt(trimEnd - edits.trimStart)}</p>
+            <p className="text-center text-white/60">{tr("Clip length {fmt}", { fmt: fmt(trimEnd - edits.trimStart) })}</p>
           </div>
         )}
 
@@ -414,13 +415,13 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               {COLORS.map((c) => (
-                <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => setDrawColor(c)} style={{ background: c }}
+                <button key={c} type="button" aria-label={tr("Colour {c}", { c })} onClick={() => setDrawColor(c)} style={{ background: c }}
                   className={`h-7 w-7 shrink-0 rounded-full border-2 ${drawColor === c ? "border-white scale-110" : "border-white/30"}`} />
               ))}
-              <button type="button" onClick={() => patch({ strokes: edits.strokes.slice(0, -1) })} disabled={!edits.strokes.length} aria-label="Undo"
+              <button type="button" onClick={() => patch({ strokes: edits.strokes.slice(0, -1) })} disabled={!edits.strokes.length} aria-label={tr("Undo")}
                 className="ml-auto rounded-full bg-white/15 p-2 disabled:opacity-40"><Undo2 className="h-4 w-4" /></button>
             </div>
-            <label className="flex items-center gap-3 text-xs"><span>Brush</span>
+            <label className="flex items-center gap-3 text-xs"><span>{tr("Brush")}</span>
               <Slider value={[drawSize]} min={0.004} max={0.04} step={0.002} onValueChange={([v]) => setDrawSize(v)} className="flex-1" /></label>
           </div>
         )}
@@ -436,15 +437,15 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
       {tool === "text" && draft && (
         <div className="absolute inset-x-0 bottom-0 top-16 z-10 flex flex-col bg-black/70 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm">
           <div className="flex flex-1 items-center justify-center">
-            <textarea autoFocus value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} rows={3} placeholder="Start typing"
+            <textarea autoFocus value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} rows={3} placeholder={tr("Start typing")}
               className="w-full resize-none bg-transparent text-center text-3xl font-bold outline-none placeholder:text-white/40"
               style={draft.bg ? { color: contrastOn(draft.color) } : { color: draft.color }} />
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setDraft({ ...draft, bg: !draft.bg })} aria-label="Text background"
+            <button type="button" onClick={() => setDraft({ ...draft, bg: !draft.bg })} aria-label={tr("Text background")}
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-sm font-bold ${draft.bg ? "bg-white text-black" : "border-white"}`}>A</button>
             {COLORS.map((c) => (
-              <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => setDraft({ ...draft, color: c })} style={{ background: c }}
+              <button key={c} type="button" aria-label={tr("Colour {c}", { c })} onClick={() => setDraft({ ...draft, color: c })} style={{ background: c }}
                 className={`h-7 w-7 shrink-0 rounded-full border-2 ${draft.color === c ? "border-white scale-110" : "border-white/30"}`} />
             ))}
           </div>
@@ -454,8 +455,8 @@ export function MediaEditor({ file, kind, music, onMusic, hd, initial, onDone, o
       {busy !== null && (
         <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/80">
           <Loader2 className="h-8 w-8 animate-spin" />
-          <p className="text-sm">{kind === "video" ? `Applying edits… ${Math.round(busy * 100)}%` : "Saving…"}</p>
-          {kind === "video" && <p className="max-w-xs text-center text-xs text-white/60">Videos are processed at normal speed, so keep this screen open.</p>}
+          <p className="text-sm">{kind === "video" ? tr("Applying edits… {round}%", { round: Math.round(busy * 100) }) : tr("Saving…")}</p>
+          {kind === "video" && <p className="max-w-xs text-center text-xs text-white/60">{tr("Videos are processed at normal speed, so keep this screen open.")}</p>}
         </div>
       )}
 

@@ -3,6 +3,7 @@ import { Bot, X, Send, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -15,7 +16,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "Hi! I'm Prime AI 🤖 How can I help you today?" },
+    { role: "assistant", content: tr("Hi! I'm Prime AI 🤖 How can I help you today?") },
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -46,7 +47,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
-      if (!token) throw new Error("Please log in to use Prime AI");
+      if (!token) throw new Error(tr("Please log in to use Prime AI"));
 
       const resp = await fetch(CHAT_URL, {
         method: "POST",
@@ -57,7 +58,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
         body: JSON.stringify({ messages: newMessages }),
       });
 
-      if (!resp.ok || !resp.body) throw new Error("Failed to connect to Prime AI");
+      if (!resp.ok || !resp.body) throw new Error(tr("Failed to connect to Prime AI"));
 
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
@@ -95,7 +96,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
         }
       }
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "assistant", content: "Sorry, I'm having trouble connecting. Please try again! 😅" }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: tr("Sorry, I'm having trouble connecting. Please try again! 😅") }]);
     } finally {
       setIsLoading(false);
     }
@@ -108,7 +109,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
           <div className="flex items-center justify-between p-3 border-b border-border bg-gradient-to-r from-primary to-accent">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5 text-primary-foreground" />
-              <span className="font-semibold text-primary-foreground text-sm">Prime AI</span>
+              <span className="font-semibold text-primary-foreground text-sm">{tr("Prime AI")}</span>
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7 text-primary-foreground hover:bg-primary/20" onClick={() => setIsOpen(false)}>
               <X className="h-4 w-4" />
@@ -144,7 +145,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSend()}
-                placeholder="Ask Prime AI..."
+                placeholder={tr("Ask Prime AI...")}
                 className="flex-1 text-sm h-9"
                 disabled={isLoading}
               />
@@ -159,7 +160,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
       {showLauncher && (
         <button
           onClick={() => setIsOpen(!isOpen)}
-          aria-label="Open Prime AI"
+          aria-label={tr("Open Prime AI")}
           className="fixed bottom-24 right-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-primary to-accent shadow-elevated ring-2 ring-primary/40 transition-transform hover:scale-105"
         >
           <Bot className="h-7 w-7 text-primary-foreground" />

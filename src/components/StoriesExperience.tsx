@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Tables } from "@/integrations/supabase/types";
+import { tr, trText } from "@/lib/i18n";
 
 type Story = Tables<"stories"> & { profile: StoryProfile | null };
 type StoryProfile = Pick<Tables<"profiles">, "id" | "username" | "avatar_url"> & { cover_url?: string | null };
@@ -103,7 +104,7 @@ export function StoriesExperience() {
     let active = true;
     void loadStories().catch((error: unknown) => {
       console.error("[stories] Could not load stories", error);
-      if (active) toast.error("Could not load stories.");
+      if (active) toast.error(tr("Could not load stories."));
     });
     const channel = supabase
       .channel("pixel-stories")
@@ -214,7 +215,7 @@ export function StoriesExperience() {
       : await supabase.from("close_friends").insert({ owner_id: user.id, friend_id: friend.id });
     if (result.error) {
       console.error("[stories] Could not update Close Friends", result.error);
-      toast.error("Could not update Close Friends.");
+      toast.error(tr("Could not update Close Friends."));
       return;
     }
     setCloseFriends((current) => current.map((candidate) =>
@@ -227,11 +228,11 @@ export function StoriesExperience() {
     event.target.value = "";
     if (!files.length) return;
     if (files.some((file) => !file.type.startsWith("image/") && !["video/mp4", "video/quicktime", "video/webm"].includes(file.type))) {
-      toast.error("Choose images or MP4, MOV, or WebM videos.");
+      toast.error(tr("Choose images or MP4, MOV, or WebM videos."));
       return;
     }
     if (files.some((file) => file.size > (file.type.startsWith("video/") ? 50 : 10) * 1024 * 1024)) {
-      toast.error("Images must be at most 10MB and videos at most 50MB.");
+      toast.error(tr("Images must be at most 10MB and videos at most 50MB."));
       return;
     }
     setSelectedFiles(files);
@@ -267,7 +268,7 @@ export function StoriesExperience() {
       if (insertError) throw insertError;
       setSelectedFiles([]);
       setMusic(null);
-      toast.success(`${rows.length} ${rows.length === 1 ? "story" : "stories"} shared`);
+      toast.success((rows.length === 1 ? tr("{count} story shared", { count: rows.length }) : tr("{count} stories shared", { count: rows.length })));
       await loadStories();
     } catch (error) {
       if (uploadedPaths.length) {
@@ -275,7 +276,7 @@ export function StoriesExperience() {
         if (cleanupError) console.error("[stories] Could not clean up failed uploads", cleanupError);
       }
       console.error("[stories] Could not publish stories", error);
-      toast.error(error instanceof Error ? error.message : "Could not publish stories.");
+      toast.error(error instanceof Error ? trText(error.message) : tr("Could not publish stories."));
     } finally {
       setUploading(false);
     }
@@ -283,10 +284,10 @@ export function StoriesExperience() {
 
   const createHighlight = async () => {
     if (!user || !activeStory || activeStory.user_id !== user.id) return;
-    const title = window.prompt("Name this highlight (up to 50 characters):")?.trim();
+    const title = window.prompt(tr("Name this highlight (up to 50 characters):"))?.trim();
     if (!title) return;
     if (title.length > 50) {
-      toast.error("Highlight names must be 50 characters or fewer.");
+      toast.error(tr("Highlight names must be 50 characters or fewer."));
       return;
     }
     const { data: highlight, error: createError } = await supabase
@@ -296,7 +297,7 @@ export function StoriesExperience() {
       .single();
     if (createError) {
       console.error("[stories] Could not create highlight", createError);
-      toast.error("Could not create highlight.");
+      toast.error(tr("Could not create highlight."));
       return;
     }
     const { error: itemError } = await supabase.from("story_highlight_items").insert({
@@ -308,17 +309,17 @@ export function StoriesExperience() {
       console.error("[stories] Could not add story to highlight", itemError);
       const { error: cleanupError } = await supabase.from("story_highlights").delete().eq("id", highlight.id);
       if (cleanupError) console.error("[stories] Could not clean up empty highlight", cleanupError);
-      toast.error("Could not add story to highlight.");
+      toast.error(tr("Could not add story to highlight."));
       return;
     }
-    toast.success(`Added to ${title}`);
+    toast.success(tr("Added to {title}", { title }));
     await loadStories();
   };
 
   const addStoryToHighlight = async (highlight: Highlight) => {
     if (!activeStory || !user || activeStory.user_id !== user.id) return;
     if (highlight.storyIds.includes(activeStory.id)) {
-      toast.info("This story is already in that highlight.");
+      toast.info(tr("This story is already in that highlight."));
       return;
     }
     const { error } = await supabase.from("story_highlight_items").insert({
@@ -328,23 +329,23 @@ export function StoriesExperience() {
     });
     if (error) {
       console.error("[stories] Could not add to highlight", error);
-      toast.error("Could not add story to highlight.");
+      toast.error(tr("Could not add story to highlight."));
       return;
     }
     setHighlightPickerOpen(false);
-    toast.success(`Added to ${highlight.title}`);
+    toast.success(tr("Added to {title}", { title: highlight.title }));
     await loadStories();
   };
 
   const openHighlight = async (highlight: Highlight) => {
     if (!highlight.storyIds.length) {
-      toast.info("This highlight has no stories yet.");
+      toast.info(tr("This highlight has no stories yet."));
       return;
     }
     const { data, error } = await supabase.from("stories").select("*").in("id", highlight.storyIds);
     if (error) {
       console.error("[stories] Could not open highlight", error);
-      toast.error("Could not open highlight.");
+      toast.error(tr("Could not open highlight."));
       return;
     }
     const storiesById = new Map((data ?? []).map((story) => [story.id, story]));
@@ -370,7 +371,7 @@ export function StoriesExperience() {
     else if (storiesTool === "close-friends") {
       void loadCloseFriends().catch((error: unknown) => {
         console.error("[stories] Could not load Close Friends", error);
-        toast.error("Could not load Close Friends.");
+        toast.error(tr("Could not load Close Friends."));
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -382,9 +383,9 @@ export function StoriesExperience() {
         <div className="scrollbar-hide flex gap-2 overflow-x-auto">
           {!ownGroup && (
             <button
-              onClick={() => user ? fileInputRef.current?.click() : toast.info("Sign in to share a story.")}
+              onClick={() => user ? fileInputRef.current?.click() : toast.info(tr("Sign in to share a story."))}
               className="relative flex h-48 w-28 shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
-              aria-label="Create story"
+              aria-label={tr("Create story")}
             >
               <div className="h-[72%] w-full overflow-hidden bg-zinc-800">
                 {ownAvatar
@@ -394,7 +395,7 @@ export function StoriesExperience() {
               <span className="absolute left-1/2 top-[72%] flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-zinc-900 bg-primary text-primary-foreground">
                 <Plus className="h-4 w-4" />
               </span>
-              <span className="flex flex-1 items-end justify-center pb-2 text-xs font-semibold text-white">Create story</span>
+              <span className="flex flex-1 items-end justify-center pb-2 text-xs font-semibold text-white">{tr("Create story")}</span>
             </button>
           )}
           <Input ref={fileInputRef} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={handleFilesSelected} />
@@ -406,7 +407,7 @@ export function StoriesExperience() {
                 <button
                   onClick={() => openGroup(group)}
                   className="relative h-full w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
-                  aria-label={`Open ${isOwn ? "your" : `${group.profile?.username ?? "PIXEL user"}'s`} story`}
+                  aria-label={isOwn ? tr("Open your story") : tr("Open {username}'s story", { username: group.profile?.username ?? tr("PIXEL user") })}
                 >
                   {cover.media_type === "video" && cover.video_url
                     ? <ProtectedVideo src={cover.video_url} bucket="posts" className="pointer-events-none h-full w-full object-cover" muted playsInline preload={IS_LITE ? "none" : "metadata"} />
@@ -420,13 +421,13 @@ export function StoriesExperience() {
                     </Avatar>
                   </span>
                   <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold text-white drop-shadow">
-                    {isOwn ? "Your story" : group.profile?.username ?? "PIXEL user"}
+                    {isOwn ? tr("Your story") : group.profile?.username ?? tr("PIXEL user")}
                   </span>
                 </button>
                 {isOwn && (
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    aria-label="Add to your story"
+                    aria-label={tr("Add to your story")}
                     className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
                   >
                     <Plus className="h-4 w-4" />
@@ -440,7 +441,7 @@ export function StoriesExperience() {
 
       <Dialog open={highlightsOpen} onOpenChange={setHighlightsOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Story highlights</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("Story highlights")}</DialogTitle></DialogHeader>
           <div className="max-h-80 space-y-2 overflow-y-auto">
             {highlights.map((highlight) => (
               <button
@@ -451,25 +452,25 @@ export function StoriesExperience() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted"><Heart className="h-4 w-4 text-primary" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{highlight.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{highlight.owner_id === user?.id ? "You" : highlight.profile?.username ?? "PIXEL user"} · {highlight.storyIds.length} {highlight.storyIds.length === 1 ? "story" : "stories"}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{highlight.storyIds.length === 1 ? tr("{owner_id} · {count} story", { owner_id: highlight.owner_id === user?.id ? tr("You") : highlight.profile?.username ?? tr("PIXEL user"), count: highlight.storyIds.length }) : tr("{owner_id} · {count} stories", { owner_id: highlight.owner_id === user?.id ? tr("You") : highlight.profile?.username ?? tr("PIXEL user"), count: highlight.storyIds.length })}</span>
                 </span>
               </button>
             ))}
-            {!highlights.length && <p className="py-6 text-center text-sm text-muted-foreground">No highlights yet. Open one of your stories and tap Highlight.</p>}
+            {!highlights.length && <p className="py-6 text-center text-sm text-muted-foreground">{tr("No highlights yet. Open one of your stories and tap Highlight.")}</p>}
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={selectedFiles.length > 0} onOpenChange={(open) => { if (!open && !uploading) setSelectedFiles([]); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Share {selectedFiles.length} {selectedFiles.length === 1 ? "story" : "stories"}</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Stories stay visible for 24 hours. You can add them to a highlight to keep them.</p>
+          <DialogHeader><DialogTitle>{selectedFiles.length === 1 ? tr("Share {count} story", { count: selectedFiles.length }) : tr("Share {count} stories", { count: selectedFiles.length })}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{tr("Stories stay visible for 24 hours. You can add them to a highlight to keep them.")}</p>
           <Select value={audience} onValueChange={(value) => setAudience(value as typeof audience)}>
-            <SelectTrigger aria-label="Story audience"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={tr("Story audience")}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="followers">Followers</SelectItem>
-              <SelectItem value="close_friends">Close Friends</SelectItem>
-              <SelectItem value="public">Public</SelectItem>
+              <SelectItem value="followers">{tr("Followers")}</SelectItem>
+              <SelectItem value="close_friends">{tr("Close Friends")}</SelectItem>
+              <SelectItem value="public">{tr("Public")}</SelectItem>
             </SelectContent>
           </Select>
           <div className="flex flex-wrap gap-2">
@@ -478,24 +479,24 @@ export function StoriesExperience() {
           </div>
           <Button onClick={() => void publishStories()} disabled={uploading}>
             {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-            Share stories
+            {tr("Share stories")}
           </Button>
         </DialogContent>
       </Dialog>
 
       <Dialog open={closeFriendsOpen} onOpenChange={setCloseFriendsOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Close Friends</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Only you can see this list. Close Friends stories are shared only with these accounts.</p>
+          <DialogHeader><DialogTitle>{tr("Close Friends")}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{tr("Only you can see this list. Close Friends stories are shared only with these accounts.")}</p>
           <div className="max-h-80 space-y-2 overflow-y-auto">
             {closeFriends.map((friend) => (
               <button key={friend.id} onClick={() => void toggleCloseFriend(friend)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted">
                 <Avatar className="h-9 w-9"><AvatarImage src={friend.avatar_url ?? undefined} /><AvatarFallback>{friend.username?.[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 <span className="flex-1 text-sm font-medium">{friend.username}</span>
-                <span className="text-xs text-primary">{friend.selected ? "Added" : "Add"}</span>
+                <span className="text-xs text-primary">{friend.selected ? tr("Added") : tr("Add")}</span>
               </button>
             ))}
-            {!closeFriends.length && <p className="py-6 text-center text-sm text-muted-foreground">Follow someone to add them to Close Friends.</p>}
+            {!closeFriends.length && <p className="py-6 text-center text-sm text-muted-foreground">{tr("Follow someone to add them to Close Friends.")}</p>}
           </div>
         </DialogContent>
       </Dialog>
@@ -503,7 +504,7 @@ export function StoriesExperience() {
 
       <Dialog open={highlightPickerOpen} onOpenChange={setHighlightPickerOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Add to highlight</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("Add to highlight")}</DialogTitle></DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto">
             {highlights.filter((highlight) => highlight.owner_id === user?.id).map((highlight) => (
               <Button key={highlight.id} variant="outline" className="w-full justify-start" onClick={() => void addStoryToHighlight(highlight)}>
@@ -511,10 +512,10 @@ export function StoriesExperience() {
               </Button>
             ))}
             {!highlights.some((highlight) => highlight.owner_id === user?.id) && (
-              <p className="py-2 text-sm text-muted-foreground">No highlights yet. Create one for this story.</p>
+              <p className="py-2 text-sm text-muted-foreground">{tr("No highlights yet. Create one for this story.")}</p>
             )}
             <Button className="w-full" onClick={() => { setHighlightPickerOpen(false); void createHighlight(); }}>
-              <Plus className="mr-2 h-4 w-4" /> Create a highlight
+              <Plus className="mr-2 h-4 w-4" /> {tr("Create a highlight")}
             </Button>
           </div>
         </DialogContent>

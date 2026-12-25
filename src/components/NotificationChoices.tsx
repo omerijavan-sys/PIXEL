@@ -6,18 +6,19 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/db";
+import { tr } from "@/lib/i18n";
 
 // The database knows which notices belong to each of these: notification_kind().
 const KINDS = [
-  ["messages", "Messages", "New messages and group chats"],
-  ["reactions", "Reactions", "On your posts, reels and comments"],
-  ["comments", "Comments", "And replies to yours"],
-  ["mentions", "Mentions and tags", "When someone names or tags you"],
-  ["followers", "Followers", "New followers and accepted requests"],
-  ["friends", "Friends", "Friend requests and new friends"],
-  ["stories", "Stories", "Replies and reactions to your story"],
-  ["events", "Events", "Invitations"],
-  ["aura", "Aura and crews", "Gifts, results and crew news"],
+  ["messages", tr("Messages"), tr("New messages and group chats")],
+  ["reactions", tr("Reactions"), tr("On your posts, reels and comments")],
+  ["comments", tr("Comments"), tr("And replies to yours")],
+  ["mentions", tr("Mentions and tags"), tr("When someone names or tags you")],
+  ["followers", tr("Followers"), tr("New followers and accepted requests")],
+  ["friends", tr("Friends"), tr("Friend requests and new friends")],
+  ["stories", tr("Stories"), tr("Replies and reactions to your story")],
+  ["events", tr("Events"), tr("Invitations")],
+  ["aura", tr("Aura and crews"), tr("Gifts, results and crew news")],
 ] as const;
 
 /** Turn kinds of notification off, both in the app and on your phone. */
@@ -50,7 +51,7 @@ export function NotificationChoices() {
     if (!error) return;
     console.error("[notifications] Could not save your choices", error);
     setQuiet(quiet);
-    toast.error("Couldn't save that. Try again.");
+    toast.error(tr("Couldn't save that. Try again."));
   };
 
   return (
@@ -58,10 +59,10 @@ export function NotificationChoices() {
       <CardContent className="p-4">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-4 text-left">
           <BellOff className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">Choose your notifications</span><span className="block text-xs text-muted-foreground">Turn off the ones you don't want</span></span>
-          <span className="text-xs font-semibold text-primary">{open ? "Close" : "Open"}</span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{tr("Choose your notifications")}</span><span className="block text-xs text-muted-foreground">{tr("Turn off the ones you don't want")}</span></span>
+          <span className="text-xs font-semibold text-primary">{open ? tr("Close") : tr("Open")}</span>
         </button>
-        {open && (quiet === "failed" ? <Button variant="outline" size="sm" className="mt-4" onClick={() => { setQuiet(null); setAttempt((n) => n + 1); }}>Couldn't load this. Try again</Button> : (
+        {open && (quiet === "failed" ? <Button variant="outline" size="sm" className="mt-4" onClick={() => { setQuiet(null); setAttempt((n) => n + 1); }}>{tr("Couldn't load this. Try again")}</Button> : (
           <div className="mt-4 space-y-4 border-t border-border pt-4">
             {KINDS.map(([kind, label, description]) => (
               <div key={kind} className="flex items-center justify-between gap-4">
@@ -69,7 +70,7 @@ export function NotificationChoices() {
                 <Switch id={`notify-${kind}`} checked={Array.isArray(quiet) && !quiet.includes(kind)} disabled={!quiet || saving} onCheckedChange={(on) => void toggle(kind, on)} />
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">You always hear about calls, message and follow requests, group invites, sign-ins, your plan and safety. You can mute a single group inside it.</p>
+            <p className="text-xs text-muted-foreground">{tr("You always hear about calls, message and follow requests, group invites, sign-ins, your plan and safety. You can mute a single group inside it.")}</p>
           </div>
         ))}
       </CardContent>

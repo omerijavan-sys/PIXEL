@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
+import { tr } from "@/lib/i18n";
 
 interface Album { id: string; owner_id: string; title: string }
 interface Photo { id: string; image_url: string | null }
@@ -50,24 +51,24 @@ export default function Albums() {
   };
   const addPhoto = async (albumId: string, postId: string) => {
     const { error } = await db.from("album_posts").insert({ album_id: albumId, post_id: postId });
-    if (error) return toast.error(error.code === "23505" ? "Already in this album" : errMessage(error));
+    if (error) return toast.error(error.code === "23505" ? tr("Already in this album") : errMessage(error));
     void load();
   };
 
   return (
-    <PageLayout title="Photo albums" subtitle={isMine ? "Organise your photos into albums" : undefined}>
+    <PageLayout title={tr("Photo albums")} subtitle={isMine ? tr("Organise your photos into albums") : undefined}>
       {isMine && (
-        <div className="flex gap-2"><Input placeholder="New album name" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <Button onClick={() => void create()} className="gap-1"><Plus className="h-4 w-4" />Create</Button></div>
+        <div className="flex gap-2"><Input placeholder={tr("New album name")} maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Button onClick={() => void create()} className="gap-1"><Plus className="h-4 w-4" />{tr("Create")}</Button></div>
       )}
-      {albums.length === 0 && <Empty>No albums yet.</Empty>}
+      {albums.length === 0 && <Empty>{tr("No albums yet.")}</Empty>}
       {albums.map((al) => (
         <Card key={al.id} className="space-y-2 p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">{al.title} <span className="text-xs font-normal text-muted-foreground">({photos[al.id]?.length ?? 0})</span></h2>
             {isMine && <div className="flex gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setPicking(picking === al.id ? null : al.id)}>Add photos</Button>
-              <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { await db.from("albums").delete().eq("id", al.id); void load(); }}>Delete</Button>
+              <Button size="sm" variant="secondary" onClick={() => setPicking(picking === al.id ? null : al.id)}>{tr("Add photos")}</Button>
+              <Button size="sm" variant="ghost" className="text-destructive" onClick={async () => { await db.from("albums").delete().eq("id", al.id); void load(); }}>{tr("Delete")}</Button>
             </div>}
           </div>
           <div className="grid grid-cols-3 gap-1">
@@ -76,7 +77,7 @@ export default function Albums() {
           {picking === al.id && (
             <div className="grid max-h-60 grid-cols-4 gap-1 overflow-y-auto rounded border border-white/10 p-1">
               {myPhotos.map((p) => p.image_url && (
-                <button key={p.id} onClick={() => void addPhoto(al.id, p.id)} aria-label="Add this photo"><ProtectedImage src={p.image_url} bucket="posts" alt="" className="aspect-square w-full rounded object-cover" /></button>
+                <button key={p.id} onClick={() => void addPhoto(al.id, p.id)} aria-label={tr("Add this photo")}><ProtectedImage src={p.image_url} bucket="posts" alt="" className="aspect-square w-full rounded object-cover" /></button>
               ))}
             </div>
           )}

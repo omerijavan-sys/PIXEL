@@ -4,6 +4,7 @@ import { Loader2, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Slider } from "@/components/ui/slider";
 import { loadImage } from "@/lib/media-edit";
+import { tr } from "@/lib/i18n";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const MAX_ZOOM = 5;
@@ -29,7 +30,7 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
   cancelRef.current = onCancel;
   useEffect(() => {
     let active = true;
-    loadImage(url).then((i) => { if (active) setImg(i); }).catch(() => { toast.error("Could not open this photo"); cancelRef.current(); });
+    loadImage(url).then((i) => { if (active) setImg(i); }).catch(() => { toast.error(tr("Could not open this photo")); cancelRef.current(); });
     return () => { active = false; };
   }, [url]);
 
@@ -99,7 +100,7 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, outW); canvas.height = Math.max(1, outH);
     const ctx = canvas.getContext("2d");
-    if (!ctx) return toast.error("Could not crop the photo");
+    if (!ctx) return toast.error(tr("Could not crop the photo"));
     // The frame's top-left, in the photo's own pixels.
     const sx = img.naturalWidth / 2 - (frame.w / 2 + offset.x) / scale;
     const sy = img.naturalHeight / 2 - (frame.h / 2 + offset.y) / scale;
@@ -107,10 +108,10 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
     ctx.drawImage(img, sx, sy, frame.w / scale, frame.h / scale, 0, 0, canvas.width, canvas.height);
     setSaving(true);
     try {
-      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not save the photo"))), "image/jpeg", 0.9));
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Could not save the photo")))), "image/jpeg", 0.9));
       await onDone(blob);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the photo");
+      toast.error(error instanceof Error ? error.message : tr("Could not save the photo"));
       setSaving(false);
     }
   };
@@ -124,10 +125,10 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex select-none flex-col bg-black text-white">
       <div className="flex items-center justify-between px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button type="button" onClick={onCancel} disabled={saving} aria-label="Cancel" className="rounded-full p-2 hover:bg-white/10"><X className="h-6 w-6" /></button>
+        <button type="button" onClick={onCancel} disabled={saving} aria-label={tr("Cancel")} className="rounded-full p-2 hover:bg-white/10"><X className="h-6 w-6" /></button>
         <span className="text-base font-semibold">{title}</span>
         <button type="button" onClick={() => void save()} disabled={!img || saving} className="flex items-center gap-1 rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />} {tr("Save")}
         </button>
       </div>
 
@@ -152,11 +153,11 @@ export function PhotoCropper({ file, shape, aspect, outputWidth, title, onDone, 
       </div>
 
       <div className="space-y-2 px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
-        <p className="text-center text-xs text-white/60">Drag to choose what shows. Pinch or use the slider to zoom.</p>
+        <p className="text-center text-xs text-white/60">{tr("Drag to choose what shows. Pinch or use the slider to zoom.")}</p>
         <div className="flex items-center gap-3">
-          <button type="button" aria-label="Zoom out" onClick={() => setZoomKeep(zoom / 1.2)} className="rounded-full bg-white/15 p-1.5"><Minus className="h-4 w-4" /></button>
-          <Slider aria-label="Zoom" value={[zoom]} min={1} max={MAX_ZOOM} step={0.01} onValueChange={([v]) => setZoomKeep(v)} className="flex-1" />
-          <button type="button" aria-label="Zoom in" onClick={() => setZoomKeep(zoom * 1.2)} className="rounded-full bg-white/15 p-1.5"><Plus className="h-4 w-4" /></button>
+          <button type="button" aria-label={tr("Zoom out")} onClick={() => setZoomKeep(zoom / 1.2)} className="rounded-full bg-white/15 p-1.5"><Minus className="h-4 w-4" /></button>
+          <Slider aria-label={tr("Zoom")} value={[zoom]} min={1} max={MAX_ZOOM} step={0.01} onValueChange={([v]) => setZoomKeep(v)} className="flex-1" />
+          <button type="button" aria-label={tr("Zoom in")} onClick={() => setZoomKeep(zoom * 1.2)} className="rounded-full bg-white/15 p-1.5"><Plus className="h-4 w-4" /></button>
         </div>
       </div>
     </div>,

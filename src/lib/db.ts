@@ -1,6 +1,7 @@
 import { mediaStorage } from "@/lib/media-storage";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { tr, trText } from "@/lib/i18n";
 
 /**
  * Client for tables added after the generated types were last refreshed.
@@ -9,9 +10,9 @@ import { supabase } from "@/integrations/supabase/client";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const db = supabase as unknown as SupabaseClient<any>;
 
-export const errMessage = (error: unknown, fallback = "Something went wrong") =>
+export const errMessage = (error: unknown, fallback = tr("Something went wrong")) =>
   typeof error === "object" && error && "message" in error && typeof (error as { message: unknown }).message === "string"
-    ? (error as { message: string }).message
+    ? trText((error as { message: string }).message)
     : fallback;
 
 /** Uploads to the private `posts` bucket and returns the stored URL the media components can sign. */

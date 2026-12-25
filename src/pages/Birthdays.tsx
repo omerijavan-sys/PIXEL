@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
 import { normalizePosts, queryPosts, type FeedPost } from "@/lib/posts";
+import { tr } from "@/lib/i18n";
 
 interface Birthday { id: string; username: string; full_name: string | null; avatar_url: string | null; birthday: string; days_until: number }
 
@@ -42,36 +43,36 @@ export default function Birthdays() {
       ? await db.from("birthdays").upsert({ user_id: user.id, ...mine })
       : await db.from("birthdays").delete().eq("user_id", user.id);
     if (error) return toast.error(errMessage(error));
-    toast.success("Saved");
+    toast.success(tr("Saved##done"));
   };
 
   return (
-    <PageLayout title="Birthdays & memories" subtitle="Celebrate friends and look back on your posts">
-      <h2 className="font-semibold">Upcoming birthdays</h2>
-      {upcoming.length === 0 && <Empty>No friend birthdays in the next 45 days.</Empty>}
+    <PageLayout title={tr("Birthdays & memories")} subtitle={tr("Celebrate friends and look back on your posts")}>
+      <h2 className="font-semibold">{tr("Upcoming birthdays")}</h2>
+      {upcoming.length === 0 && <Empty>{tr("No friend birthdays in the next 45 days.")}</Empty>}
       {upcoming.map((b) => (
         <Card key={b.id} className="flex items-center gap-3 p-3">
           <Avatar><AvatarImage src={b.avatar_url ?? undefined} /><AvatarFallback>{b.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
           <div className="flex-1">
             <Link to={`/profile/${b.id}`} className="font-semibold hover:underline">{b.full_name || b.username}</Link>
-            <p className="text-xs text-muted-foreground">{b.days_until === 0 ? "Today 🎉" : b.days_until === 1 ? "Tomorrow" : `In ${b.days_until} days`}</p>
+            <p className="text-xs text-muted-foreground">{b.days_until === 0 ? tr("Today 🎉") : b.days_until === 1 ? tr("Tomorrow") : tr("In {days_until} days", { days_until: b.days_until })}</p>
           </div>
-          <Button size="sm" variant="secondary" asChild><Link to={`/messages?with=${b.id}`}><Cake className="mr-1 h-4 w-4" />Wish</Link></Button>
+          <Button size="sm" variant="secondary" asChild><Link to={`/messages?with=${b.id}`}><Cake className="mr-1 h-4 w-4" />{tr("Wish")}</Link></Button>
         </Card>
       ))}
-      <h2 className="font-semibold">On this day</h2>
-      {memories.length === 0 && <Empty>No memories from past years today.</Empty>}
+      <h2 className="font-semibold">{tr("On this day")}</h2>
+      {memories.length === 0 && <Empty>{tr("No memories from past years today.")}</Empty>}
       {memories.map((p) => <PostCard key={p.id} post={p} />)}
-      <h2 className="font-semibold">Your birthday</h2>
+      <h2 className="font-semibold">{tr("Your birthday")}</h2>
       <Card className="space-y-3 p-4">
-        <label className="block text-sm">Birthday<Input type="date" value={mine.birthday} onChange={(e) => setMine({ ...mine, birthday: e.target.value })} /></label>
-        <label className="block text-sm">Who is told about your birthday
+        <label className="block text-sm">{tr("Birthday")}<Input type="date" value={mine.birthday} onChange={(e) => setMine({ ...mine, birthday: e.target.value })} /></label>
+        <label className="block text-sm">{tr("Who is told about your birthday")}
           <select className="mt-1 w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={mine.visibility} onChange={(e) => setMine({ ...mine, visibility: e.target.value })}>
-            <option value="friends" className="text-black">Friends</option><option value="public" className="text-black">Everyone</option><option value="hidden" className="text-black">Only me</option>
+            <option value="friends" className="text-black">{tr("Friends")}</option><option value="public" className="text-black">{tr("Everyone")}</option><option value="hidden" className="text-black">{tr("Only me")}</option>
           </select>
         </label>
-        <p className="text-xs text-muted-foreground">They see the day, never the year.</p>
-        <Button onClick={() => void save()}>Save</Button>
+        <p className="text-xs text-muted-foreground">{tr("They see the day, never the year.")}</p>
+        <Button onClick={() => void save()}>{tr("Save")}</Button>
       </Card>
     </PageLayout>
   );

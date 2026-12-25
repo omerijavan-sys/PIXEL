@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { normalizePosts, queryPosts, type FeedPost } from "@/lib/posts";
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 const SavedPosts = () => {
   const { user, loading: authLoading } = useAuth();
@@ -44,7 +45,7 @@ const SavedPosts = () => {
         }));
       } catch (error) {
         console.error("[saved-posts] Could not load saved posts", error);
-        if (active) toast.error("Could not load saved posts.");
+        if (active) toast.error(tr("Could not load saved posts."));
       } finally {
         if (active) setLoading(false);
       }
@@ -62,12 +63,12 @@ const SavedPosts = () => {
     <div className="min-h-screen pb-24 relative z-10">
       <Header />
       <main className="container mx-auto max-w-2xl px-4 py-6">
-        <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold"><Bookmark className="h-6 w-6" /> Saved posts</h1>
-        <p className="mb-6 text-sm text-muted-foreground">Only you can see your saved posts.</p>
+        <h1 className="mb-1 flex items-center gap-2 text-2xl font-bold"><Bookmark className="h-6 w-6" /> {tr("Saved posts")}</h1>
+        <p className="mb-6 text-sm text-muted-foreground">{tr("Only you can see your saved posts.")}</p>
         {!user ? (
           <div className="py-12 text-center">
-            <p className="mb-4 text-muted-foreground">Sign in to view your saved posts.</p>
-            <Button asChild><Link to="/auth">Sign in</Link></Button>
+            <p className="mb-4 text-muted-foreground">{tr("Sign in to view your saved posts.")}</p>
+            <Button asChild><Link to="/auth">{tr("Sign in")}</Link></Button>
           </div>
         ) : posts.length ? (
           <div className="space-y-6">
@@ -79,7 +80,7 @@ const SavedPosts = () => {
             ))}
           </div>
         ) : (
-          <div className="py-12 text-center text-muted-foreground">You haven’t saved any posts yet.</div>
+          <div className="py-12 text-center text-muted-foreground">{tr("You haven’t saved any posts yet.")}</div>
         )}
       </main>
       <BottomNav />

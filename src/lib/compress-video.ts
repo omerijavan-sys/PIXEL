@@ -1,4 +1,5 @@
 import { IS_LITE } from "@/lib/lite";
+import { tr } from "@/lib/i18n";
 
 export interface CompressedVideo { file: File | Blob; ext: string; contentType: string; compressed: boolean }
 
@@ -46,7 +47,7 @@ export async function compressVideo(file: File, onProgress?: (fraction: number) 
   try {
     await new Promise<void>((resolve, reject) => {
       video.onloadedmetadata = () => resolve();
-      video.onerror = () => reject(new Error("Could not read the video"));
+      video.onerror = () => reject(new Error(tr("Could not read the video")));
     });
     const { videoWidth, videoHeight, duration } = video;
     if (!videoWidth || !videoHeight || !Number.isFinite(duration) || duration > MAX_SECONDS) return original(file);
@@ -74,7 +75,7 @@ export async function compressVideo(file: File, onProgress?: (fraction: number) 
     recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
     const finished = new Promise<void>((resolve, reject) => {
       recorder.onstop = () => resolve();
-      recorder.onerror = () => reject(new Error("Recording failed"));
+      recorder.onerror = () => reject(new Error(tr("Recording failed")));
     });
 
     let stopped = false;

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
 import type { GroupPerson } from "@/lib/group-invites";
+import { tr } from "@/lib/i18n";
 
 type Person = { id: string; username: string; avatar_url: string | null };
 
@@ -25,7 +26,7 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
     <div className="space-y-2">
       <label className="relative block">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search people" aria-label="Search people" className="pl-9" />
+        <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tr("Search people")} aria-label={tr("Search people")} className="pl-9" />
       </label>
       <ul className="max-h-52 space-y-1 overflow-y-auto">
         {shown.map((person) => {
@@ -41,7 +42,7 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
             </li>
           );
         })}
-        {!shown.length && <li className="py-4 text-center text-sm text-muted-foreground">Nobody found.</li>}
+        {!shown.length && <li className="py-4 text-center text-sm text-muted-foreground">{tr("Nobody found.")}</li>}
       </ul>
     </div>
   );
@@ -68,19 +69,19 @@ export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLef
     setBusy(true);
     const { error } = await db.rpc(fn, { _group: groupId, ...args });
     setBusy(false);
-    if (error) { toast.error(errMessage(error, "That didn't work. Try again.")); return false; }
+    if (error) { toast.error(errMessage(error, tr("That didn't work. Try again."))); return false; }
     toast.success(done);
     return true;
   };
   const leave = async () => {
-    if (window.confirm(`Leave ${name}? You won't see its messages any more.`) && await run("leave_chat_group", {}, "You left the group")) onLeft();
+    if (window.confirm(tr("Leave {name}? You won't see its messages any more.", { name })) && await run("leave_chat_group", {}, tr("You left the group"))) onLeft();
   };
   const remove = async (person: GroupPerson) => {
-    if (!person.invited && !window.confirm(`Remove ${person.username} from ${name}?`)) return;
-    if (await run("leave_chat_group", { _person: person.id }, person.invited ? "Invite taken back" : "Removed")) void load();
+    if (!person.invited && !window.confirm(tr("Remove {username} from {name}?", { username: person.username, name }))) return;
+    if (await run("leave_chat_group", { _person: person.id }, person.invited ? tr("Invite taken back") : tr("Removed"))) void load();
   };
   const invite = async () => {
-    if (!await run("invite_to_chat_group", { _people: picked }, picked.length === 1 ? "Invite sent" : "Invites sent")) return;
+    if (!await run("invite_to_chat_group", { _people: picked }, picked.length === 1 ? tr("Invite sent") : tr("Invites sent"))) return;
     setPicked([]);
     setInviting(false);
     void load();
@@ -92,35 +93,35 @@ export function GroupPeople({ groupId, name, everyone, open, onOpenChange, onLef
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="glass max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="break-words pr-6">{inviting ? "Invite people" : name}</DialogTitle>
-          <DialogDescription>{inviting ? "They choose whether to join." : "People who join can read everything sent in this group."}</DialogDescription>
+          <DialogTitle className="break-words pr-6">{inviting ? tr("Invite people") : name}</DialogTitle>
+          <DialogDescription>{inviting ? tr("They choose whether to join.") : tr("People who join can read everything sent in this group.")}</DialogDescription>
         </DialogHeader>
         {inviting ? (
           <>
             <PeoplePicker people={everyone.filter((person) => !list.some((other) => other.id === person.id))} picked={picked} onChange={setPicked} />
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" disabled={busy} onClick={() => setInviting(false)}>Back</Button>
-              <Button disabled={busy || !picked.length} onClick={() => void invite()}>Send {picked.length > 1 ? `${picked.length} invites` : "invite"}</Button>
+              <Button variant="outline" disabled={busy} onClick={() => setInviting(false)}>{tr("Back")}</Button>
+              <Button disabled={busy || !picked.length} onClick={() => void invite()}>{picked.length > 1 ? tr("Send {count} invites", { count: picked.length }) : tr("Send invite")}</Button>
             </div>
           </>
-        ) : people === null ? <Loader2 className="mx-auto my-6 h-6 w-6 animate-spin" aria-label="Loading" />
-          : people === "failed" ? <Button variant="outline" onClick={() => { setPeople(null); void load(); }}>Couldn't load the people. Try again</Button> : (
+        ) : people === null ? <Loader2 className="mx-auto my-6 h-6 w-6 animate-spin" aria-label={tr("Loading")} />
+          : people === "failed" ? <Button variant="outline" onClick={() => { setPeople(null); void load(); }}>{tr("Couldn't load the people. Try again")}</Button> : (
           <>
             <ul className="space-y-1">
               {list.map((person) => (
                 <li key={person.id} className="flex items-center gap-3 py-1.5">
                   <Link to={`/profile/${person.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <Face person={person} />
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{person.id === user?.id ? "You" : person.username}</span>
-                      {(person.owner || person.invited) && <span className="flex items-center gap-1 text-xs text-muted-foreground">{person.owner ? <><Crown className="h-3 w-3" />Owner</> : "Invited"}</span>}</span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{person.id === user?.id ? tr("You") : person.username}</span>
+                      {(person.owner || person.invited) && <span className="flex items-center gap-1 text-xs text-muted-foreground">{person.owner ? <><Crown className="h-3 w-3" />{tr("Owner")}</> : tr("Invited")}</span>}</span>
                   </Link>
-                  {owner && person.id !== user?.id && <Button size="sm" variant="ghost" disabled={busy} aria-label={`${person.invited ? "Take back invite for" : "Remove"} ${person.username}`} onClick={() => void remove(person)}>{person.invited ? "Undo" : "Remove"}</Button>}
+                  {owner && person.id !== user?.id && <Button size="sm" variant="ghost" disabled={busy} aria-label={person.invited ? tr("Take back invite for {username}", { username: person.username }) : tr("Remove {username}", { username: person.username })} onClick={() => void remove(person)}>{person.invited ? tr("Undo") : tr("Remove")}</Button>}
                 </li>
               ))}
             </ul>
             <div className={`grid gap-2 ${owner ? "grid-cols-2" : ""}`}>
-              <Button variant="outline" disabled={busy} onClick={() => void leave()}>Leave group</Button>
-              {owner && <Button disabled={busy} onClick={() => setInviting(true)}>Invite people</Button>}
+              <Button variant="outline" disabled={busy} onClick={() => void leave()}>{tr("Leave group")}</Button>
+              {owner && <Button disabled={busy} onClick={() => setInviting(true)}>{tr("Invite people")}</Button>}
             </div>
           </>
         )}

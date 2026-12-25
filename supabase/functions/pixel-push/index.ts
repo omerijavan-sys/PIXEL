@@ -16,7 +16,7 @@ import { buildPush, parseRequest, safeEqual, type NotificationRow, type PushMess
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-type Subscription = { id: string; kind: "web" | "fcm"; endpoint: string; p256dh: string | null; auth: string | null };
+type Subscription = { id: string; kind: "web" | "fcm"; endpoint: string; p256dh: string | null; auth: string | null; language: string };
 
 const getPrivate = async (db: SupabaseClient, key: string) =>
   (await db.from("push_private").select("value").eq("key", key).maybeSingle()).data?.value as string | undefined;
@@ -82,8 +82,8 @@ function serviceAccount(): ServiceAccount | null {
 }
 
 // ── Delivery ───────────────────────────────────────────────────────────────
-async function deliver(db: SupabaseClient, userId: string, push: PushMessage) {
-  const { data } = await db.from("push_subscriptions").select("id, kind, endpoint, p256dh, auth").eq("user_id", userId);
+async function deliver(db: SupabaseClient, userId: string, pushIn: (language: string) => PushMessage) {
+  const { data } = await db.from("push_subscriptions").select("id, kind, endpoint, p256dh, auth, language").eq("user_id", userId);
   const subs = (data ?? []) as Subscription[];
   let sent = 0;
   const dead: string[] = [];
@@ -92,12 +92,12 @@ async function deliver(db: SupabaseClient, userId: string, push: PushMessage) {
   if (web.length) {
     const { publicKey, privateKey } = await vapidKeys(db);
     webpush.setVapidDetails("mailto:support@primegramx.co.ke", publicKey, privateKey);
-    const payload = JSON.stringify(push);
     await Promise.all(web.map(async (s) => {
+      const push = pushIn(s.language);
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh!, auth: s.auth! } },
-          payload,
+          JSON.stringify(push),
           { TTL: push.ttl ?? 86400, urgency: "high", topic: push.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || undefined },
         );
         sent++;
@@ -114,6 +114,7 @@ async function deliver(db: SupabaseClient, userId: string, push: PushMessage) {
   if (sa) {
     const token = await fcmAccessToken(sa);
     for (const s of android) {
+      const push = pushIn(s.language);
       const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -173,7 +174,7 @@ Deno.serve(async (req) => {
         const { data: p } = await db.from("profiles").select("full_name, username").eq("id", row.from_user_id).maybeSingle();
         actor = (p?.full_name as string | null) || (p?.username as string | null) || null;
       }
-      return json(await deliver(db, row.user_id, buildPush(row, actor)));
+      return json(await deliver(db, row.user_id, (language) => buildPush(row, actor, language)));
     }
 
     // Signed-in user actions.
@@ -185,9 +186,9 @@ Deno.serve(async (req) => {
 
     if (request.action === "public_key") return json({ public_key: (await vapidKeys(db)).publicKey });
 
-    return json(await deliver(db, userId, {
-      title: "PIXEL", body: "Push notifications are working ✅", url: "/notifications", tag: "pixel-test",
-    }));
+    return json(await deliver(db, userId, (language) => ({
+      title: "PIXEL", body: language === "sw" ? "Arifa za simu zinafanya kazi ✅" : "Push notifications are working ✅", url: "/notifications", tag: "pixel-test",
+    })));
   } catch (e) {
     console.error("pixel-push", e);
     return json({ error: "Push failed" }, 500);

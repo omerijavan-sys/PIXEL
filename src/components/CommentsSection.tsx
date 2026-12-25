@@ -11,6 +11,7 @@ import { CommentReaction, type Reaction } from "@/components/CommentReaction";
 import { db } from "@/lib/db";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
+import { tr, trRich } from "@/lib/i18n";
 
 interface Comment {
   id: string;
@@ -72,7 +73,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
       setComments(list);
       onCountChangeRef.current?.(list.length);
     } catch {
-      toast.error("Failed to load comments");
+      toast.error(tr("Failed to load comments"));
     } finally {
       setLoading(false);
     }
@@ -110,7 +111,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
       setReplyingTo(null);
       await fetchComments();
     } catch {
-      toast.error("Failed to post comment");
+      toast.error(tr("Failed to post comment"));
     } finally {
       setSubmitting(false);
     }
@@ -131,7 +132,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
       });
       if (replyingTo && (replyingTo.id === commentId || replyingTo.parent_id === commentId)) setReplyingTo(null);
     } catch {
-      toast.error("Failed to delete comment");
+      toast.error(tr("Failed to delete comment"));
     }
   };
 
@@ -168,14 +169,14 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
             <CommentReaction type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} userId={user?.id} initial={comment.reactions} />
             {user && (
               <button type="button" onClick={() => startReply(comment)} className="font-semibold hover:text-foreground">
-                Reply
+                {tr("Reply")}
               </button>
             )}
-            <ReportButton type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} ownerId={comment.user_id} className="hover:text-foreground">Report</ReportButton>
+            <ReportButton type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} ownerId={comment.user_id} className="hover:text-foreground">{tr("Report")}</ReportButton>
           </div>
         </div>
         {user?.id === comment.user_id && (
-          <button onClick={() => void handleDelete(comment.id)} aria-label="Delete comment" className="self-start pt-2 text-muted-foreground hover:text-destructive">
+          <button onClick={() => void handleDelete(comment.id)} aria-label={tr("Delete comment")} className="self-start pt-2 text-muted-foreground hover:text-destructive">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         )}
@@ -186,8 +187,8 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
   return (
     <div className="border-t border-border px-4 py-3 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold">Comments</p>
-        <button onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">Hide</button>
+        <p className="text-sm font-semibold">{tr("Comments")}</p>
+        <button onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground">{tr("Hide")}</button>
       </div>
 
       {loading && comments.length === 0 ? (
@@ -195,7 +196,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
       ) : (
         <div className="space-y-3 max-h-80 overflow-y-auto">
           {topLevel.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-2">No comments yet</p>
+            <p className="text-sm text-muted-foreground text-center py-2">{tr("No comments yet")}</p>
           )}
           {topLevel.map((comment) => {
             const replies = repliesFor(comment.id);
@@ -213,7 +214,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
                         onClick={() => setExpanded((prev) => new Set(prev).add(comment.id))}
                         className="text-xs font-semibold text-muted-foreground hover:text-foreground"
                       >
-                        View {hiddenCount} more {hiddenCount === 1 ? "reply" : "replies"}
+                        {hiddenCount === 1 ? tr("View {hiddenCount} more reply", { hiddenCount }) : tr("View {hiddenCount} more replies", { hiddenCount })}
                       </button>
                     )}
                     {visibleReplies.map((reply) => renderComment(reply, true))}
@@ -229,8 +230,8 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
         <div className="space-y-1.5">
           {replyingTo && (
             <div className="flex items-center justify-between rounded-md bg-white/[0.04] px-2 py-1 text-xs text-muted-foreground">
-              <span>Replying to <span className="font-semibold text-foreground">{replyingTo.profiles?.username ?? "comment"}</span></span>
-              <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply" className="hover:text-foreground">
+              <span>{trRich("Replying to <b>{name}</b>", { b: (t) => <span className="font-semibold text-foreground">{t}</span> }, { name: replyingTo.profiles?.username ?? "…" })}</span>
+              <button type="button" onClick={() => setReplyingTo(null)} aria-label={tr("Cancel reply")} className="hover:text-foreground">
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -244,11 +245,11 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
                 if (e.key === "Enter") void handleSubmit();
                 if (e.key === "Escape" && replyingTo) setReplyingTo(null);
               }}
-              placeholder={replyingTo ? "Write a reply..." : "Add a comment..."}
+              placeholder={replyingTo ? tr("Write a reply...") : tr("Add a comment...")}
               maxLength={2000}
               className="flex-1 h-9 text-sm"
             />
-            <Button onClick={() => void handleSubmit()} disabled={submitting || !newComment.trim()} size="icon" className="h-9 w-9" aria-label={replyingTo ? "Send reply" : "Send comment"}>
+            <Button onClick={() => void handleSubmit()} disabled={submitting || !newComment.trim()} size="icon" className="h-9 w-9" aria-label={replyingTo ? tr("Send reply") : tr("Send comment")}>
               <Send className="h-4 w-4" />
             </Button>
           </div>

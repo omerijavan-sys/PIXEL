@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { PhotoCropper } from "@/components/PhotoCropper";
+import { tr } from "@/lib/i18n";
 
 interface AvatarUploadProps {
   userId: string;
@@ -22,8 +23,8 @@ export const AvatarUpload = ({ userId, currentAvatarUrl, username, onUploadCompl
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > 20 * 1024 * 1024) return void toast.error("Photo too large. Maximum size is 20MB.");
-    if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) return void toast.error("Invalid file type. Please upload an image.");
+    if (file.size > 20 * 1024 * 1024) return void toast.error(tr("Photo too large. Maximum size is 20MB."));
+    if (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)) return void toast.error(tr("Invalid file type. Please upload an image."));
     setPicked(file);
   };
 
@@ -38,10 +39,10 @@ export const AvatarUpload = ({ userId, currentAvatarUrl, username, onUploadCompl
       const { error: updateError } = await supabase.from("profiles").update({ avatar_url: publicUrl }).eq("id", userId);
       if (updateError) throw updateError;
       setPicked(null);
-      toast.success("Profile picture updated!");
+      toast.success(tr("Profile picture updated!"));
       onUploadComplete();
     } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error("Failed to upload avatar");
+      throw error instanceof Error ? error : new Error(tr("Failed to upload avatar"));
     } finally {
       setUploading(false);
     }
@@ -76,7 +77,7 @@ export const AvatarUpload = ({ userId, currentAvatarUrl, username, onUploadCompl
         className="hidden"
       />
       {picked && (
-        <PhotoCropper file={picked} shape="circle" aspect={1} outputWidth={640} title="Profile picture"
+        <PhotoCropper file={picked} shape="circle" aspect={1} outputWidth={640} title={tr("Profile picture")}
           onDone={upload} onCancel={() => setPicked(null)} />
       )}
     </div>

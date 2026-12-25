@@ -4,6 +4,7 @@ import { PageLayout, Empty } from "@/components/PageLayout";
 import { PostCard } from "@/components/PostCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { normalizePosts, queryPosts, type FeedPost } from "@/lib/posts";
+import { tr } from "@/lib/i18n";
 
 /** One post on its own page, so shared links and notifications open the right thing. */
 export default function PostDetail() {
@@ -22,12 +23,12 @@ export default function PostDetail() {
   }, [load, loading, user?.id]);
 
   return (
-    <PageLayout title="Post">
-      {post === undefined && <Empty>Loading…</Empty>}
+    <PageLayout title={tr("Post")}>
+      {post === undefined && <Empty>{tr("Loading…")}</Empty>}
       {post === null && (
         <Empty>
-          This post isn't available. It may have been deleted, or shared with a smaller audience.
-          {!user && <> <Link to={`/auth?next=${encodeURIComponent(`/post/${postId}`)}`} className="text-primary underline">Sign in</Link> to check.</>}
+          {tr("This post isn't available. It may have been deleted, or shared with a smaller audience.")}
+          {!user && <> <Link to={`/auth?next=${encodeURIComponent(`/post/${postId}`)}`} className="text-primary underline">{tr("Sign in")}</Link> {tr("to check.")}</>}
         </Empty>
       )}
       {post && <PostCard key={post.id} post={post} isGuest={!user} onLikeChange={() => void load()} />}

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { makesOffer, videoLimits, type CallType } from "@/lib/group-calls";
 import { iceConfiguration, prepareIce } from "@/lib/ice";
 import { IS_LITE } from "@/lib/lite";
+import { tr } from "@/lib/i18n";
 
 export type CallPerson = { id: string; username: string; full_name: string | null; avatar_url: string | null; session: string; muted: boolean; camera: boolean };
 /** What the screen shows. `media` and `connected` are by session: one visit of one person to the call. */
@@ -123,7 +124,7 @@ export class GroupCallEngine {
 
   private listen() {
     return new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Could not reach PIXEL. Check your connection and try again.")), 10_000);
+      const timeout = setTimeout(() => reject(new Error(tr("Could not reach PIXEL. Check your connection and try again."))), 10_000);
       this.channel = supabase.channel(`group-call-${this.session}`)
         .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "group_call_signals", filter: `to_session=eq.${this.session}` }, ({ new: signal }) => this.receive([signal as Signal]))
         .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "group_calls", filter: `group_id=eq.${this.groupId}` }, () => void this.checkIn())
@@ -142,7 +143,7 @@ export class GroupCallEngine {
     if (this.closed) return;
     if (ticks % CHECK_IN_EVERY === 0) void this.checkIn();
     if (this.peers.size) this.aloneSince = Date.now();
-    else if (Date.now() - this.aloneSince > ALONE_FOR) return this.finish("Nobody else is in the call, so it ended.");
+    else if (Date.now() - this.aloneSince > ALONE_FOR) return this.finish(tr("Nobody else is in the call, so it ended."));
     const waiting = [...this.peers.values()].filter((peer) => peer.pc.connectionState !== "connected");
     if (!waiting.length) return;
     // Live updates can miss one, so look as well while someone is still connecting.
@@ -166,7 +167,7 @@ export class GroupCallEngine {
     const { data, error } = await db.rpc("group_call_check_in", { _call: this.callId, _session: this.session, _muted: this.view.muted, _camera: this.view.camera });
     if (this.closed) return;
     if (error) return console.error("[group-calls] Could not check in", error);
-    if (!data) return this.finish("You're no longer in this call.");
+    if (!data) return this.finish(tr("You're no longer in this call."));
     const people = data as CallPerson[];
     const here = new Set(people.map((person) => person.session));
     for (const peer of this.peers.values()) if (!here.has(peer.session)) this.drop(peer);

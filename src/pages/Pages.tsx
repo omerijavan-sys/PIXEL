@@ -12,10 +12,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
+import { tr, trText } from "@/lib/i18n";
 
 interface PageRow { id: string; owner_id: string; name: string; category: string; about: string; website: string | null; created_at: string }
 interface PagePost { id: string; body: string; created_at: string }
-const CATEGORIES = ["Business", "Brand", "Artist or band", "Community", "Public figure", "Education", "Other"];
+const CATEGORIES = ["Business", "Brand", tr("Artist or band"), "Community", tr("Public figure"), "Education", "Other"];
 
 function PageList() {
   const { user } = useAuth();
@@ -35,8 +36,8 @@ function PageList() {
   useEffect(() => { void load(); }, [load]);
 
   const create = async () => {
-    if (!user) return toast.info("Sign in to create a Page");
-    if (form.name.trim().length < 2) return toast.error("Give your Page a name");
+    if (!user) return toast.info(tr("Sign in to create a Page"));
+    if (form.name.trim().length < 2) return toast.error(tr("Give your Page a name"));
     const { data, error } = await db.from("pages").insert({ ...form, name: form.name.trim(), website: form.website.trim() || null, owner_id: user.id }).select("id").single();
     if (error || !data) return toast.error(errMessage(error));
     await db.from("page_followers").insert({ page_id: data.id, user_id: user.id });
@@ -50,28 +51,28 @@ function PageList() {
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-amber-400 text-lg font-bold text-white">{p.name[0]?.toUpperCase()}</div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{p.name}</p>
-        <p className="text-xs text-muted-foreground">{p.category} · {followers.filter((f) => f.page_id === p.id).length} followers</p>
+        <p className="text-xs text-muted-foreground">{tr("{trText} · {count} followers", { trText: trText(p.category), count: followers.filter((f) => f.page_id === p.id).length })}</p>
       </div>
     </Card>
   );
   return (
-    <PageLayout title="Pages" subtitle="Follow businesses, brands and creators"
-      action={<Button onClick={() => setOpen(true)} className="gap-1"><Plus className="h-4 w-4" /> Create Page</Button>}>
-      {mine.length > 0 && <><h2 className="font-semibold">Your Pages</h2>{mine.map(card)}</>}
-      <h2 className="font-semibold">Discover</h2>
-      {others.length === 0 && <Empty>No Pages yet — create the first one.</Empty>}
+    <PageLayout title={tr("Pages")} subtitle={tr("Follow businesses, brands and creators")}
+      action={<Button onClick={() => setOpen(true)} className="gap-1"><Plus className="h-4 w-4" /> {tr("Create Page")}</Button>}>
+      {mine.length > 0 && <><h2 className="font-semibold">{tr("Your Pages")}</h2>{mine.map(card)}</>}
+      <h2 className="font-semibold">{tr("Discover")}</h2>
+      {others.length === 0 && <Empty>{tr("No Pages yet — create the first one.")}</Empty>}
       {others.map(card)}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Create a Page</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("Create a Page")}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <Input placeholder="Page name" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <select aria-label="Category" className="w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-              {CATEGORIES.map((c) => <option key={c} className="text-black">{c}</option>)}
+            <Input placeholder={tr("Page name")} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <select aria-label={tr("Category")} className="w-full rounded-md border border-white/15 bg-transparent p-2 text-sm" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              {CATEGORIES.map((c) => <option key={c} value={c} className="text-black">{trText(c)}</option>)}
             </select>
-            <Textarea placeholder="About" maxLength={1000} value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} />
-            <Input placeholder="Website (optional)" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
-            <Button className="w-full" onClick={() => void create()}>Create Page</Button>
+            <Textarea placeholder={tr("About")} maxLength={1000} value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} />
+            <Input placeholder={tr("Website (optional)")} value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
+            <Button className="w-full" onClick={() => void create()}>{tr("Create Page")}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -109,12 +110,12 @@ function PageDetail({ id }: { id: string }) {
     void db.from("page_post_views").select("id", { count: "exact", head: true }).eq("page_id", id).then(({ count }) => setViews(count ?? 0));
   }, [isAdmin, id]);
 
-  if (page === undefined) return <PageLayout title="Page"><Empty>Loading…</Empty></PageLayout>;
-  if (page === null) return <PageLayout title="Page"><Empty>This Page doesn't exist.</Empty></PageLayout>;
+  if (page === undefined) return <PageLayout title={tr("Page")}><Empty>{tr("Loading…")}</Empty></PageLayout>;
+  if (page === null) return <PageLayout title={tr("Page")}><Empty>{tr("This Page doesn't exist.")}</Empty></PageLayout>;
   const following = Boolean(user && followers.includes(user.id));
 
   const toggleFollow = async () => {
-    if (!user) return toast.info("Sign in to follow");
+    if (!user) return toast.info(tr("Sign in to follow"));
     const { error } = following
       ? await db.from("page_followers").delete().eq("page_id", id).eq("user_id", user.id)
       : await db.from("page_followers").insert({ page_id: id, user_id: user.id });
@@ -129,41 +130,41 @@ function PageDetail({ id }: { id: string }) {
   };
   const addAdmin = async () => {
     const { data: prof } = await db.from("profiles").select("id").ilike("username", newAdmin.trim().replace(/^@/, "")).maybeSingle();
-    if (!prof) return toast.error("No one with that username");
+    if (!prof) return toast.error(tr("No one with that username"));
     const { error } = await db.from("page_admins").insert({ page_id: id, user_id: prof.id });
     if (error) return toast.error(errMessage(error));
-    setNewAdmin(""); toast.success("Admin added"); void load();
+    setNewAdmin(""); toast.success(tr("Admin added")); void load();
   };
 
   return (
-    <PageLayout title={page.name} subtitle={`${page.category} · ${followers.length} followers`}
-      action={<Button variant={following ? "secondary" : "default"} onClick={() => void toggleFollow()}>{following ? "Following" : "Follow"}</Button>}>
+    <PageLayout title={page.name} subtitle={tr("{trText} · {count} followers", { trText: trText(page.category), count: followers.length })}
+      action={<Button variant={following ? "secondary" : "default"} onClick={() => void toggleFollow()}>{following ? tr("Following") : tr("Follow")}</Button>}>
       {page.about && <Card className="p-4 text-sm">{page.about}{page.website && <a className="mt-2 block text-sky-300 hover:underline" href={page.website} target="_blank" rel="noopener noreferrer">{page.website}</a>}</Card>}
       <ReportButton type="page" id={page.id} ownerId={page.owner_id} />
       {isAdmin && (
         <Card className="space-y-3 p-4">
-          <p className="flex items-center gap-2 font-semibold"><BarChart3 className="h-4 w-4" /> Page insights</p>
+          <p className="flex items-center gap-2 font-semibold"><BarChart3 className="h-4 w-4" /> {tr("Page insights")}</p>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div><p className="text-xl font-bold">{followers.length}</p><p className="text-xs text-muted-foreground">Followers</p></div>
-            <div><p className="text-xl font-bold">{posts.length}</p><p className="text-xs text-muted-foreground">Posts</p></div>
-            <div><p className="text-xl font-bold">{views ?? "…"}</p><p className="text-xs text-muted-foreground">Page views</p></div>
+            <div><p className="text-xl font-bold">{followers.length}</p><p className="text-xs text-muted-foreground">{tr("Followers")}</p></div>
+            <div><p className="text-xl font-bold">{posts.length}</p><p className="text-xs text-muted-foreground">{tr("Posts")}</p></div>
+            <div><p className="text-xl font-bold">{views ?? "…"}</p><p className="text-xs text-muted-foreground">{tr("Page views")}</p></div>
           </div>
-          <Textarea placeholder={`Post as ${page.name}…`} maxLength={3000} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <Button onClick={() => void publish()} disabled={!draft.trim()}>Publish</Button>
+          <Textarea placeholder={tr("Post as {name}…", { name: page.name })} maxLength={3000} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <Button onClick={() => void publish()} disabled={!draft.trim()}>{tr("Publish")}</Button>
           {page.owner_id === user?.id && (
             <div className="flex gap-2">
-              <Input placeholder="Add an admin by @username" value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} />
-              <Button variant="secondary" onClick={() => void addAdmin()}>Add</Button>
+              <Input placeholder={tr("Add an admin by @username")} value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} />
+              <Button variant="secondary" onClick={() => void addAdmin()}>{tr("Add")}</Button>
             </div>
           )}
         </Card>
       )}
-      {posts.length === 0 && <Empty>No posts yet.</Empty>}
+      {posts.length === 0 && <Empty>{tr("No posts yet.")}</Empty>}
       {posts.map((p) => (
         <Card key={p.id} className="p-4">
           <p className="whitespace-pre-wrap text-sm">{p.body}</p>
           <p className="mt-2 flex justify-between text-xs text-muted-foreground">{formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
-            {isAdmin && <button className="text-destructive" onClick={async () => { await db.from("page_posts").delete().eq("id", p.id); void load(); }}>Delete</button>}</p>
+            {isAdmin && <button className="text-destructive" onClick={async () => { await db.from("page_posts").delete().eq("id", p.id); void load(); }}>{tr("Delete")}</button>}</p>
         </Card>
       ))}
     </PageLayout>

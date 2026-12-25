@@ -15,6 +15,7 @@ import { db, errMessage } from "@/lib/db";
 import { legalPaths, MINIMUM_AGE, TERMS_VERSION } from "@/lib/legal";
 import { reasonLabel } from "@/lib/reports";
 import { supabase } from "@/integrations/supabase/client";
+import { dateLocale, tr, trRich } from "@/lib/i18n";
 
 const OPEN_PATHS = new Set<string>([...legalPaths, "/about", "/reset-password"]);
 /** Remembers that this account was fine last time, so the app opens without waiting for the check. */
@@ -77,7 +78,7 @@ function Screen({ title, description, children }: { title: string; description: 
         </CardHeader>
         <CardContent className="space-y-4">
           {children}
-          <Button type="button" variant="ghost" className="w-full" onClick={() => void supabase.auth.signOut({ scope: "local" })}>Sign out</Button>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => void supabase.auth.signOut({ scope: "local" })}>{tr("Sign out")}</Button>
         </CardContent>
       </Card>
     </div>
@@ -96,18 +97,18 @@ function ConfirmScreen({ needsBirthDate, onChange }: { needsBirthDate: boolean; 
     const { error } = await db.rpc("confirm_account", { _birth_date: birthDate || null, _terms_version: TERMS_VERSION });
     if (error) {
       console.error("[account] Could not confirm account", error);
-      toast.error(error.code === "P0001" ? errMessage(error) : "Could not save. Try again.");
+      toast.error(error.code === "P0001" ? errMessage(error) : tr("Could not save. Try again."));
     } else await onChange();
     setBusy(false);
   };
 
   return (
-    <Screen title={needsBirthDate ? "Before you continue" : "Our terms have changed"}
-      description={needsBirthDate ? `Enter your date of birth. You must be at least ${MINIMUM_AGE} to use PIXEL. Nobody else will see it.` : "Read the new terms and agree to keep using PIXEL."}>
+    <Screen title={needsBirthDate ? tr("Before you continue") : tr("Our terms have changed")}
+      description={needsBirthDate ? tr("Enter your date of birth. You must be at least {MINIMUM_AGE} to use PIXEL. Nobody else will see it.", { MINIMUM_AGE }) : tr("Read the new terms and agree to keep using PIXEL.")}>
       <form onSubmit={submit} className="space-y-4">
         {needsBirthDate && (
           <label className="block space-y-2 text-sm font-medium">
-            <span>Date of birth</span>
+            <span>{tr("Date of birth")}</span>
             <Input type="date" required autoComplete="bday" min="1905-01-01" max={new Date().toISOString().slice(0, 10)}
               value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
           </label>
@@ -115,12 +116,14 @@ function ConfirmScreen({ needsBirthDate, onChange }: { needsBirthDate: boolean; 
         <div className="flex items-start gap-3 text-sm">
           <Checkbox id="agree-terms" checked={agreed} onCheckedChange={(value) => setAgreed(value === true)} className="mt-0.5" />
           <label htmlFor="agree-terms">
-            I agree to the <Link to="/terms" className="text-primary underline">Terms of Service</Link> and{" "}
-            <Link to="/community-rules" className="text-primary underline">Community Rules</Link>, and I've read the{" "}
-            <Link to="/privacy" className="text-primary underline">Privacy Policy</Link>. If I'm under 18, a parent or guardian has given me permission.
+            {trRich("I agree to the <terms>Terms of Service</terms> and <rules>Community Rules</rules>, and I've read the <privacy>Privacy Policy</privacy>. If I'm under 18, a parent or guardian has given me permission.", {
+              terms: (t) => <Link to="/terms" className="text-primary underline">{t}</Link>,
+              rules: (t) => <Link to="/community-rules" className="text-primary underline">{t}</Link>,
+              privacy: (t) => <Link to="/privacy" className="text-primary underline">{t}</Link>,
+            })}
           </label>
         </div>
-        <Button type="submit" className="w-full" disabled={busy || !agreed || (needsBirthDate && !birthDate)}>{busy ? "Saving…" : "Continue"}</Button>
+        <Button type="submit" className="w-full" disabled={busy || !agreed || (needsBirthDate && !birthDate)}>{busy ? tr("Saving…") : tr("Continue")}</Button>
       </form>
     </Screen>
   );
@@ -138,27 +141,29 @@ function BlockedScreen({ status, onChange }: { status: AccountStatus; onChange: 
     const { error } = await db.rpc("submit_appeal", { _message: message.trim() });
     if (error) {
       console.error("[account] Could not send appeal", error);
-      toast.error(error.code === "P0001" ? errMessage(error) : "Could not send your appeal. Try again.");
+      toast.error(error.code === "P0001" ? errMessage(error) : tr("Could not send your appeal. Try again."));
     } else {
-      toast.success("Appeal sent");
+      toast.success(tr("Appeal sent"));
       await onChange();
     }
     setBusy(false);
   };
 
   return (
-    <Screen title={suspension ? "Your account is suspended" : `You need to be ${MINIMUM_AGE} to use PIXEL`}
+    <Screen title={suspension ? tr("Your account is suspended") : tr("You need to be {MINIMUM_AGE} to use PIXEL", { MINIMUM_AGE })}
       description={suspension
-        ? <>Reason: {reasonLabel(suspension.reason)}. {suspension.until ? `It ends on ${new Date(suspension.until).toLocaleString()}.` : "It has no end date."} Other people can't see what you've posted. Read the <Link to="/community-rules" className="text-primary underline">Community Rules</Link>.</>
-        : "The date of birth you gave says you're too young. Other people can't see your account."}>
+        ? trRich(suspension.until
+            ? "Reason: {reason}. It ends on {date}. Other people can't see what you've posted. Read the <rules>Community Rules</rules>."
+            : "Reason: {reason}. It has no end date. Other people can't see what you've posted. Read the <rules>Community Rules</rules>.", { rules: (t) => <Link to="/community-rules" className="text-primary underline">{t}</Link> }, { reason: reasonLabel(suspension.reason), date: suspension.until && new Date(suspension.until).toLocaleString(dateLocale) })
+        : tr("The date of birth you gave says you're too young. Other people can't see your account.")}>
       {appeal === "pending" ? (
-        <p className="rounded-lg bg-muted p-3 text-center text-sm">We've got your appeal and a person will review it.</p>
+        <p className="rounded-lg bg-muted p-3 text-center text-sm">{tr("We've got your appeal and a person will review it.")}</p>
       ) : (
         <form onSubmit={submit} className="space-y-3">
-          {appeal === "declined" && <p className="text-sm text-muted-foreground">Your last appeal was declined.</p>}
-          <Textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={1000} aria-label="Your appeal"
-            placeholder={suspension ? "Tell us why you think this is a mistake" : "Entered the wrong date? Tell us here"} />
-          <Button type="submit" className="w-full" disabled={busy || !message.trim()}>{busy ? "Sending…" : "Send appeal"}</Button>
+          {appeal === "declined" && <p className="text-sm text-muted-foreground">{tr("Your last appeal was declined.")}</p>}
+          <Textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={1000} aria-label={tr("Your appeal")}
+            placeholder={suspension ? tr("Tell us why you think this is a mistake") : tr("Entered the wrong date? Tell us here")} />
+          <Button type="submit" className="w-full" disabled={busy || !message.trim()}>{busy ? tr("Sending…") : tr("Send appeal")}</Button>
         </form>
       )}
       <AccountData />
@@ -174,14 +179,14 @@ function DeactivatedScreen({ onChange }: { onChange: () => Promise<void> }) {
       await setDeactivated(false);
     } catch (error) {
       console.error("[account] Could not reactivate", error);
-      toast.error("Could not reactivate your account. Try again.");
+      toast.error(tr("Could not reactivate your account. Try again."));
     }
     await onChange();
     setBusy(false);
   };
   return (
-    <Screen title="Your account is deactivated" description="People can't see your profile, posts or comments. Everything is still here.">
-      <Button className="w-full" disabled={busy} onClick={() => void reactivate()}>{busy ? "Reactivating…" : "Reactivate"}</Button>
+    <Screen title={tr("Your account is deactivated")} description={tr("People can't see your profile, posts or comments. Everything is still here.")}>
+      <Button className="w-full" disabled={busy} onClick={() => void reactivate()}>{busy ? tr("Reactivating…") : tr("Reactivate")}</Button>
       <AccountData />
     </Screen>
   );
@@ -195,14 +200,14 @@ function DeletedScreen({ onChange }: { onChange: () => Promise<void> }) {
     const { error: profileError } = error ? { error } : await db.rpc("ensure_profile");
     if (profileError) {
       console.error("[account] Could not start again", profileError);
-      toast.error("Could not start again. Try again.");
+      toast.error(tr("Could not start again. Try again."));
     }
     await onChange();
     setBusy(false);
   };
   return (
-    <Screen title="You deleted your PIXEL account" description="Your old profile, posts and messages are gone. You can start again with an empty account.">
-      <Button className="w-full" disabled={busy} onClick={() => void restart()}>{busy ? "Setting up…" : "Start a new account"}</Button>
+    <Screen title={tr("You deleted your PIXEL account")} description={tr("Your old profile, posts and messages are gone. You can start again with an empty account.")}>
+      <Button className="w-full" disabled={busy} onClick={() => void restart()}>{busy ? tr("Setting up…") : tr("Start a new account")}</Button>
     </Screen>
   );
 }

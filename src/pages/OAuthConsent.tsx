@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
+import { tr, trRich } from "@/lib/i18n";
 
 type OAuthResult = { data: any; error: { message: string } | null };
 type OAuthApi = {
@@ -14,7 +15,7 @@ type OAuthApi = {
 const oauth = () => (supabase.auth as unknown as { oauth: OAuthApi }).oauth;
 
 const scopeLabel = (s: string) =>
-  s === "openid" ? "Confirm your identity" : s === "email" ? "Share your email address" : s === "profile" ? "Share your basic profile" : `Additional permission requested: ${s}`;
+  s === "openid" ? tr("Confirm your identity") : s === "email" ? tr("Share your email address") : s === "profile" ? tr("Share your basic profile") : tr("Additional permission requested: {s}", { s });
 
 export default function OAuthConsent() {
   const [params] = useSearchParams();
@@ -28,7 +29,7 @@ export default function OAuthConsent() {
     let active = true;
     (async () => {
       try {
-        if (!authorizationId) return setError("This connection request is missing or invalid.");
+        if (!authorizationId) return setError(tr("This connection request is missing or invalid."));
         const { data: sess } = await supabase.auth.getSession();
         if (!sess.session) {
           const next = window.location.pathname + window.location.search;
@@ -43,7 +44,7 @@ export default function OAuthConsent() {
         if (immediate && !data?.client) { window.location.href = immediate; return; }
         setDetails(data);
       } catch (e: any) {
-        if (active) setError(e?.message ?? "Something went wrong.");
+        if (active) setError(e?.message ?? tr("Something went wrong."));
       }
     })();
     return () => { active = false; };
@@ -57,15 +58,15 @@ export default function OAuthConsent() {
         : await oauth().denyAuthorization(authorizationId);
       if (error) throw new Error(error.message);
       const target = data?.redirect_url ?? data?.redirect_to;
-      if (!target) throw new Error("No redirect was returned.");
+      if (!target) throw new Error(tr("No redirect was returned."));
       window.location.href = target;
     } catch (e: any) {
       setBusy(false);
-      setError(`${approve ? "Approval" : "Cancelling"} failed: ${e?.message ?? "unknown error"}`);
+      setError((approve ? tr("Approval failed: {message}", { message: e?.message ?? tr("unknown error") }) : tr("Cancelling failed: {message}", { message: e?.message ?? tr("unknown error") })));
     }
   }
 
-  const clientName = details?.client?.name ?? details?.client?.client_name ?? "An app";
+  const clientName = details?.client?.name ?? details?.client?.client_name ?? tr("An app");
   const scopes: string[] = String(details?.scope ?? details?.scopes ?? "").split(/[\s,]+/).filter(Boolean);
 
   return (
@@ -73,7 +74,7 @@ export default function OAuthConsent() {
       <Card className="w-full max-w-md">
         {error ? (
           <CardHeader>
-            <CardTitle>Could not load this request</CardTitle>
+            <CardTitle>{tr("Could not load this request")}</CardTitle>
             <CardDescription>{error}</CardDescription>
           </CardHeader>
         ) : !details ? (
@@ -81,21 +82,21 @@ export default function OAuthConsent() {
         ) : (
           <>
             <CardHeader>
-              <CardTitle>Connect {clientName} to PIXEL</CardTitle>
+              <CardTitle>{tr("Connect")} {clientName} {tr("to PIXEL")}</CardTitle>
               <CardDescription>
-                {clientName} will be able to read your profile, posts and notifications as you.
+                {clientName} {tr("will be able to read your profile, posts and notifications as you.")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              {email && <p>Signed in as <span className="font-medium">{email}</span></p>}
-              {details?.redirect_uri && <p className="text-muted-foreground break-all">Returns to: {details.redirect_uri}</p>}
+              {email && <p>{trRich("Signed in as <b>{email}</b>", { b: (t) => <span className="font-medium">{t}</span> }, { email })}</p>}
+              {details?.redirect_uri && <p className="text-muted-foreground break-all">{tr("Returns to:")} {details.redirect_uri}</p>}
               {scopes.length > 0 && (
                 <ul className="list-disc pl-5 space-y-1">{scopes.map((s) => <li key={s}>{scopeLabel(s)}</li>)}</ul>
               )}
-              <p className="text-muted-foreground">This does not bypass PIXEL's permissions.</p>
+              <p className="text-muted-foreground">{tr("This does not bypass PIXEL's permissions.")}</p>
               <div className="flex gap-2">
-                <Button className="flex-1" disabled={busy} onClick={() => decide(true)}>Approve</Button>
-                <Button className="flex-1" variant="outline" disabled={busy} onClick={() => decide(false)}>Cancel connection</Button>
+                <Button className="flex-1" disabled={busy} onClick={() => decide(true)}>{tr("Approve")}</Button>
+                <Button className="flex-1" variant="outline" disabled={busy} onClick={() => decide(false)}>{tr("Cancel connection")}</Button>
               </div>
             </CardContent>
           </>

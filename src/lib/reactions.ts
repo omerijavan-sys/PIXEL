@@ -1,10 +1,11 @@
+import { tr } from "@/lib/i18n";
 export const POST_REACTIONS = [
-  { key: "like", emoji: "👍", label: "Like", color: "text-sky-300" },
-  { key: "love", emoji: "❤️", label: "Love", color: "text-rose-400" },
-  { key: "haha", emoji: "😂", label: "Haha", color: "text-amber-300" },
-  { key: "wow", emoji: "😮", label: "Wow", color: "text-amber-300" },
-  { key: "sad", emoji: "😢", label: "Sad", color: "text-amber-300" },
-  { key: "angry", emoji: "😡", label: "Angry", color: "text-orange-400" },
+  { key: "like", emoji: "👍", label: tr("Like"), color: "text-sky-300" },
+  { key: "love", emoji: "❤️", label: tr("Love"), color: "text-rose-400" },
+  { key: "haha", emoji: "😂", label: tr("Haha"), color: "text-amber-300" },
+  { key: "wow", emoji: "😮", label: tr("Wow"), color: "text-amber-300" },
+  { key: "sad", emoji: "😢", label: tr("Sad"), color: "text-amber-300" },
+  { key: "angry", emoji: "😡", label: tr("Angry"), color: "text-orange-400" },
 ] as const;
 
 export type PostReaction = (typeof POST_REACTIONS)[number]["key"];
@@ -28,9 +29,9 @@ export const topReactions = (reactions: { reaction?: string | null }[], limit = 
 export const MESSAGE_REACTIONS = ["❤️", "😂", "😮", "😢", "😡", "👍"] as const;
 
 export const POST_AUDIENCES = [
-  { key: "public", label: "Public", description: "Anyone who can see your profile" },
-  { key: "friends", label: "Friends", description: "Only your PIXEL friends" },
-  { key: "only_me", label: "Only me", description: "Only you" },
+  { key: "public", label: tr("Public"), description: tr("Anyone who can see your profile") },
+  { key: "friends", label: tr("Friends"), description: tr("Only your PIXEL friends") },
+  { key: "only_me", label: tr("Only me"), description: tr("Only you") },
 ] as const;
 
 export type PostAudience = (typeof POST_AUDIENCES)[number]["key"];

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { tr } from "@/lib/i18n";
 
 export type PostMusic = {
   title: string;
@@ -30,7 +31,7 @@ export async function searchSpotify(q: string, limit = 20): Promise<PostMusic[]>
     headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
     body: JSON.stringify({ q: q.trim(), limit }),
   });
-  if (!res.ok) throw new Error(`Spotify search failed (${res.status})`);
+  if (!res.ok) throw new Error(tr("Spotify search failed ({status})", { status: res.status }));
   const json = (await res.json()) as { tracks?: SpotifyTrack[]; items?: SpotifyTrack[] };
   return (json.tracks ?? json.items ?? []).map((t) => ({
     title: t.title, artist: t.artist ?? "", art: t.artwork ?? null, url: t.previewUrl ?? null,

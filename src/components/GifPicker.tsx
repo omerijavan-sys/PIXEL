@@ -3,6 +3,7 @@ import { Loader2, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
+import { tr } from "@/lib/i18n";
 
 type Gif = { id: string; url: string; preview: string };
 
@@ -29,10 +30,10 @@ export function GifPicker({ open, onOpenChange, onPick }: { open: boolean; onOpe
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-zinc-950 text-white">
-        <DialogHeader><DialogTitle>Choose a GIF</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tr("Choose a GIF")}</DialogTitle></DialogHeader>
         <div className="relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-zinc-400" />
-          <Input autoFocus className="pl-8" placeholder="Search GIFs" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input autoFocus className="pl-8" placeholder={tr("Search GIFs")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto">
           {loading && <Loader2 className="col-span-2 mx-auto my-4 h-5 w-5 animate-spin" />}
@@ -41,9 +42,9 @@ export function GifPicker({ open, onOpenChange, onPick }: { open: boolean; onOpe
               <img src={g.preview || g.url} alt="" loading="lazy" className="h-full w-full object-cover" />
             </button>
           ))}
-          {!loading && !gifs.length && <p className="col-span-2 py-6 text-center text-sm text-zinc-400">No GIFs found.</p>}
+          {!loading && !gifs.length && <p className="col-span-2 py-6 text-center text-sm text-zinc-400">{tr("No GIFs found.")}</p>}
         </div>
-        <p className="text-center text-[10px] text-zinc-500">Powered by GIPHY</p>
+        <p className="text-center text-[10px] text-zinc-500">{tr("Powered by GIPHY")}</p>
       </DialogContent>
     </Dialog>
   );

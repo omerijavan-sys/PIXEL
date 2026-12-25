@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { MusicPlayback, DEFAULT_CLIP } from "@/components/MusicPlayback";
 import { PostMusic, findYoutubeId, formatDuration, searchPrimegramMusic } from "@/lib/music";
+import { tr } from "@/lib/i18n";
 
 /** Spotify's mark, drawn small next to Spotify results. */
 export const SpotifyMark = ({ className = "h-3.5 w-3.5" }: { className?: string }) => (
@@ -33,11 +34,11 @@ export function MusicTrimPanel({ music, onChange, onDone }: { music: PostMusic; 
       </div>
       <MusicPlayback music={{ ...music, ...committed }} play />
       <div>
-        <p className="mb-2 flex justify-between text-xs text-zinc-400"><span>Start at {fmt(draft.start)}</span><span>Plays until {fmt(Math.min(total, draft.start + draft.len))}</span></p>
+        <p className="mb-2 flex justify-between text-xs text-zinc-400"><span>{tr("Start at {fmt}", { fmt: fmt(draft.start) })}</span><span>{tr("Plays until {fmt}", { fmt: fmt(Math.min(total, draft.start + draft.len)) })}</span></p>
         <Slider min={0} max={maxStart || 1} step={1} value={[Math.min(draft.start, maxStart)]} onValueChange={([v]) => setDraft((d) => ({ ...d, start: v }))} disabled={!maxStart} />
       </div>
       <div>
-        <p className="mb-2 text-xs text-zinc-400">Length</p>
+        <p className="mb-2 text-xs text-zinc-400">{tr("Length")}</p>
         <div className="flex gap-2">
           {[10, 15, 20, 30, 45, 60].filter((n) => n <= total).map((n) => (
             <button type="button" key={n} onClick={() => setDraft((d) => ({ ...d, len: n, start: Math.min(d.start, Math.max(0, total - n)) }))}
@@ -45,7 +46,7 @@ export function MusicTrimPanel({ music, onChange, onDone }: { music: PostMusic; 
           ))}
         </div>
       </div>
-      <Button className="w-full" onClick={() => { onChange({ ...music, ...draft }); onDone(); }}>Done</Button>
+      <Button className="w-full" onClick={() => { onChange({ ...music, ...draft }); onDone(); }}>{tr("Done")}</Button>
     </div>
   );
 }
@@ -55,7 +56,7 @@ export function MusicTrimDialog({ music, open, onOpenChange, onChange }: { music
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-zinc-950 text-white">
-        <DialogHeader><DialogTitle>Trim song</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tr("Trim song")}</DialogTitle></DialogHeader>
         {open && <MusicTrimPanel music={music} onChange={onChange} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
@@ -101,24 +102,24 @@ export function MusicSearchDialog({ open, onOpenChange, onPick }: { open: boolea
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-zinc-950 text-white">
-        <DialogHeader><DialogTitle className="flex items-center gap-2"><SpotifyMark className="h-5 w-5" /> {staged ? "Trim song" : "Music"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><SpotifyMark className="h-5 w-5" /> {staged ? tr("Trim song") : tr("Music")}</DialogTitle></DialogHeader>
         {staged ? (
           <div className="space-y-2">
             <MusicTrimPanel music={staged} onChange={(m) => { onPick(m); }} onDone={() => onOpenChange(false)} />
-            <button type="button" className="w-full text-center text-sm text-zinc-400" onClick={() => setStaged(null)}>Choose a different song</button>
+            <button type="button" className="w-full text-center text-sm text-zinc-400" onClick={() => setStaged(null)}>{tr("Choose a different song")}</button>
           </div>
         ) : (<>
         <div className="relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input autoFocus className="pl-8" placeholder="Search Spotify songs or artists" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input autoFocus className="pl-8" placeholder={tr("Search Spotify songs or artists")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="max-h-[55vh] space-y-1 overflow-y-auto">
           {(loading || choosing) && <Loader2 className="mx-auto my-3 h-5 w-5 animate-spin" />}
-          {spotify.length > 0 && <p className="flex items-center gap-1.5 px-2 pt-1 text-xs font-semibold text-muted-foreground"><SpotifyMark /> {q.trim() ? "Spotify" : "Popular on Spotify"}</p>}
+          {spotify.length > 0 && <p className="flex items-center gap-1.5 px-2 pt-1 text-xs font-semibold text-muted-foreground"><SpotifyMark /> {q.trim() ? "Spotify" : tr("Popular on Spotify")}</p>}
           {spotify.map(row)}
-          {own.length > 0 && <p className="px-2 pt-3 text-xs font-semibold text-muted-foreground">Uploaded to Primegram</p>}
+          {own.length > 0 && <p className="px-2 pt-3 text-xs font-semibold text-muted-foreground">{tr("Uploaded to Primegram")}</p>}
           {own.map(row)}
-          {!loading && !results.length && <p className="py-6 text-center text-sm text-muted-foreground">No songs found.</p>}
+          {!loading && !results.length && <p className="py-6 text-center text-sm text-muted-foreground">{tr("No songs found.")}</p>}
         </div>
         </>)}
       </DialogContent>
@@ -136,12 +137,12 @@ export function MusicPicker({ value, onChange }: { value: PostMusic | null; onCh
           {value.art ? <img src={value.art} alt="" className="h-8 w-8 rounded object-cover" /> : <Music className="h-4 w-4 text-primary" />}
           <span className="min-w-0 flex-1 truncate">{value.title}{value.artist ? ` · ${value.artist}` : ""}</span>
           {value.source === "spotify" && <SpotifyMark />}
-          <button type="button" aria-label="Trim song" onClick={() => setTrimOpen(true)}><Scissors className="h-4 w-4" /></button>
-          <button type="button" aria-label="Remove music" onClick={() => onChange(null)}><X className="h-4 w-4" /></button>
+          <button type="button" aria-label={tr("Trim song")} onClick={() => setTrimOpen(true)}><Scissors className="h-4 w-4" /></button>
+          <button type="button" aria-label={tr("Remove music")} onClick={() => onChange(null)}><X className="h-4 w-4" /></button>
         </div>
       ) : (
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <Music className="mr-1 h-4 w-4" /> Add music
+          <Music className="mr-1 h-4 w-4" /> {tr("Add music")}
         </Button>
       )}
       <MusicSearchDialog open={open} onOpenChange={setOpen} onPick={onChange} />

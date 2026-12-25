@@ -5,6 +5,7 @@ import { Slider } from "@/components/ui/slider";
 import { Camera as CameraIcon, RotateCw, Sparkles, X, Check, Loader2, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 import { enhancePhoto } from "@/lib/enhance-photo";
+import { tr, trText } from "@/lib/i18n";
 
 const Camera = () => {
   const navigate = useNavigate();
@@ -36,7 +37,7 @@ const Camera = () => {
       if (caps?.zoom) setMaxZoom(Math.max(caps.zoom.max, 8));
       setReady(true);
     } catch (e: any) {
-      toast.error(e?.message || "Camera access denied");
+      toast.error(trText(e?.message as string) || tr("Camera access denied"));
     }
   };
 
@@ -91,9 +92,9 @@ const Camera = () => {
     setEnhancing(true);
     try {
       setCaptured(await enhancePhoto(captured));
-      toast.success("Enhanced ✨");
+      toast.success(tr("Enhanced ✨"));
     } catch (e: any) {
-      toast.error(e?.message || "Enhance failed");
+      toast.error(trText(e?.message as string) || tr("Enhance failed"));
     } finally {
       setEnhancing(false);
     }
@@ -109,17 +110,17 @@ const Camera = () => {
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
       {captured ? (
         <>
-          <img src={captured} alt="Captured" className="flex-1 w-full object-contain bg-black" />
+          <img src={captured} alt={tr("Captured")} className="flex-1 w-full object-contain bg-black" />
           <div className="p-4 flex items-center justify-between gap-3 bg-black/90 safe-bottom">
             <Button variant="ghost" size="icon" onClick={retake} className="text-white h-12 w-12 rounded-full">
               <RotateCw className="h-6 w-6" />
             </Button>
             <Button onClick={enhance} disabled={enhancing} variant="secondary" className="rounded-full px-5 gap-2">
               {enhancing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {enhancing ? "Enhancing..." : "Enhance"}
+              {enhancing ? tr("Enhancing...") : tr("Enhance")}
             </Button>
             <Button onClick={usePhoto} className="rounded-full px-6 gap-2 bg-gradient-to-r from-primary to-accent">
-              <Check className="h-5 w-5" /> Use
+              <Check className="h-5 w-5" /> {tr("Use")}
             </Button>
           </div>
         </>
@@ -133,7 +134,7 @@ const Camera = () => {
               muted
               className="w-full h-full object-cover"
               style={{
-                transform: `${facing === "user" ? "scaleX(-1)" : ""} scale(${zoom})`,
+                transform: (facing === "user" ? `scaleX(-1) scale(${zoom})` : ` scale(${zoom})`),
                 transformOrigin: "center",
                 transition: "transform 120ms ease-out",
               }}
@@ -141,14 +142,14 @@ const Camera = () => {
             <button
               onClick={() => navigate(-1)}
               className="absolute top-4 left-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
-              aria-label="Close"
+              aria-label={tr("Close")}
             >
               <X className="h-5 w-5" />
             </button>
             <button
               onClick={() => setFacing((f) => (f === "user" ? "environment" : "user"))}
               className="absolute top-4 right-4 h-10 w-10 rounded-full bg-black/50 text-white flex items-center justify-center"
-              aria-label="Flip camera"
+              aria-label={tr("Flip camera")}
             >
               <RotateCw className="h-5 w-5" />
             </button>
@@ -170,7 +171,7 @@ const Camera = () => {
             <button
               onClick={capture}
               disabled={!ready}
-              aria-label="Capture"
+              aria-label={tr("Capture")}
               className="h-20 w-20 rounded-full border-4 border-white bg-white/20 active:bg-white/40 transition-colors flex items-center justify-center"
             >
               <CameraIcon className="h-8 w-8 text-white" />

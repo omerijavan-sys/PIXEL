@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
 import { installNativeMediaPicker } from "./lib/pick-media";
+import { loadLanguage } from "@/lib/i18n";
 
 installNativeMediaPicker();
 
@@ -80,6 +81,7 @@ async function boot() {
     // Dynamic import: if anything inside App's module graph throws at init
     // (e.g. supabase createClient with bad env), we still render an error
     // instead of a blank page.
+    await loadLanguage(); // before anything that holds text
     preloadEntryPage();
     const { default: App } = await import("./App.tsx");
     createRoot(root).render(

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import pixelIcon from "@/assets/pixel-icon.png";
+import { tr } from "@/lib/i18n";
 
 const Welcome = () => {
   const navigate = useNavigate();
@@ -22,7 +23,7 @@ const Welcome = () => {
       }`}
     >
       <div className="mb-8 animate-pulse rounded-[28%] shadow-[0_0_60px_rgba(126,34,206,0.45)]">
-        <img src={pixelIcon} alt="PIXEL" className="h-28 w-28 rounded-[28%]" width={112} height={112} />
+        <img src={pixelIcon} alt={null} className="h-28 w-28 rounded-[28%]" width={112} height={112} />
       </div>
 
       <h1 className="text-5xl font-extrabold text-white tracking-tight mb-3">
@@ -30,17 +31,17 @@ const Welcome = () => {
       </h1>
 
       <p className="text-white/70 text-lg mb-4">
-        Share Your Moments
+        {tr("Share Your Moments")}
       </p>
 
       <p className="text-white/40 text-sm mb-12">
-        Sponsored by <span className="text-white/70 font-semibold">JAVA PRIME</span> & <span className="text-white/70 font-semibold">JP7 ULTRA</span>
+        {tr("Sponsored by")} <span className="text-white/70 font-semibold">JAVA PRIME</span> & <span className="text-white/70 font-semibold">JP7 ULTRA</span>
       </p>
 
       <div className="absolute bottom-8 text-center">
-        <p className="text-white/50 text-sm">Created by</p>
+        <p className="text-white/50 text-sm">{tr("Created by")}</p>
         <p className="text-white font-semibold text-lg tracking-wide">
-          Aurora
+          {tr("Aurora")}
         </p>
       </div>
     </div>

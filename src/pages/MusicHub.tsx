@@ -11,6 +11,7 @@ import { PostMusic, searchSpotify } from "@/lib/music";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { tr } from "@/lib/i18n";
 
 const toTrack = (m: PostMusic): Track => ({
   id: m.spotifyId!, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "spotify", previewUrl: "",
@@ -99,7 +100,7 @@ const MusicHub = () => {
     } catch (error) {
       if (request !== latest.current) return;
       console.error("[music] Could not load songs", error);
-      if (query) toast.error("Search isn't working right now. Try again in a moment.");
+      if (query) toast.error(tr("Search isn't working right now. Try again in a moment."));
       else { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); }
     } finally {
       if (request === latest.current) setLoading(false);
@@ -117,29 +118,29 @@ const MusicHub = () => {
   const createPlaylist = async () => {
     if (!newPlaylistName.trim() || !user) return;
     const { error } = await supabase.from("playlists").insert({ user_id: user.id, name: newPlaylistName.trim() });
-    if (error) { toast.error("Failed to create playlist"); return; }
+    if (error) { toast.error(tr("Failed to create playlist")); return; }
     setNewPlaylistName("");
-    toast.success("Playlist created!");
+    toast.success(tr("Playlist created!"));
     fetchPlaylists();
   };
 
   const addToPlaylist = async (playlistId: string, track: Track) => {
     const songs = playlistSongs[playlistId] || [];
-    if (songs.some(s => s.track_id === track.id)) { toast.info("Already in playlist"); return; }
+    if (songs.some(s => s.track_id === track.id)) { toast.info(tr("Already in playlist")); return; }
     const { error } = await supabase.from("playlist_songs").insert({
       playlist_id: playlistId, track_id: track.id, title: track.title,
       artist: track.artist, album_art: track.albumArt, preview_url: track.previewUrl,
       platform: track.platform, position: songs.length,
     });
-    if (error) { toast.error("Failed to add"); return; }
-    toast.success("Added to playlist");
+    if (error) { toast.error(tr("Failed to add")); return; }
+    toast.success(tr("Added to playlist"));
     fetchPlaylistSongs(playlistId);
   };
 
   const playPlaylist = async (playlistId: string) => {
     if (!playlistSongs[playlistId]) await fetchPlaylistSongs(playlistId);
     const songs = playlistSongs[playlistId] || [];
-    if (songs.length === 0) { toast.info("Playlist is empty"); return; }
+    if (songs.length === 0) { toast.info(tr("Playlist is empty")); return; }
     const mapped: Track[] = songs.map(s => ({
       id: s.track_id, title: s.title, artist: s.artist,
       albumArt: s.album_art || "", platform: s.platform as Track["platform"],
@@ -151,14 +152,14 @@ const MusicHub = () => {
 
   const deletePlaylist = async (id: string) => {
     await supabase.from("playlists").delete().eq("id", id);
-    toast.success("Playlist deleted");
+    toast.success(tr("Playlist deleted"));
     fetchPlaylists();
   };
 
   const removeSongFromPlaylist = async (songId: string, playlistId: string) => {
     await supabase.from("playlist_songs").delete().eq("id", songId);
     fetchPlaylistSongs(playlistId);
-    toast.success("Removed");
+    toast.success(tr("Removed"));
   };
 
   if (showPlaylists) {
@@ -169,17 +170,17 @@ const MusicHub = () => {
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
               <ListMusic className="h-7 w-7 text-primary" />
-              <h1 className="text-2xl font-bold">My Playlists</h1>
+              <h1 className="text-2xl font-bold">{tr("My Playlists")}</h1>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setShowPlaylists(false)}>Back to Music</Button>
+            <Button variant="outline" size="sm" onClick={() => setShowPlaylists(false)}>{tr("Back to Music")}</Button>
           </div>
           <div className="flex gap-2 mb-6">
-            <Input placeholder="New playlist name..." value={newPlaylistName} onChange={e => setNewPlaylistName(e.target.value)}
+            <Input placeholder={tr("New playlist name...")} value={newPlaylistName} onChange={e => setNewPlaylistName(e.target.value)}
               onKeyDown={e => e.key === "Enter" && createPlaylist()} className="flex-1" />
             <Button onClick={createPlaylist} size="icon" disabled={!newPlaylistName.trim()}><Plus className="h-4 w-4" /></Button>
           </div>
           {playlists.length === 0 ? (
-            <p className="text-center text-muted-foreground py-12">No playlists yet. Create one!</p>
+            <p className="text-center text-muted-foreground py-12">{tr("No playlists yet. Create one!")}</p>
           ) : (
             <div className="space-y-3">
               {playlists.map(pl => {
@@ -192,17 +193,17 @@ const MusicHub = () => {
                         <h3 className="font-semibold">{pl.name}</h3>
                         <div className="flex gap-1">
                           <Button size="sm" variant="ghost" onClick={() => playPlaylist(pl.id)}>
-                            <Play className="h-4 w-4 mr-1" /> Play
+                            <Play className="h-4 w-4 mr-1" /> {tr("Play")}
                           </Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deletePlaylist(pl.id)}>Delete</Button>
+                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deletePlaylist(pl.id)}>{tr("Delete")}</Button>
                         </div>
                       </div>
-                      <p className="text-sm text-muted-foreground">{songs.length} tracks</p>
+                      <p className="text-sm text-muted-foreground">{tr("{count} tracks", { count: songs.length })}</p>
                       <Button size="sm" variant="ghost" className="mt-1 text-xs" onClick={() => {
                         if (!isExpanded) fetchPlaylistSongs(pl.id);
                         setSelectedPlaylistId(isExpanded ? null : pl.id);
                       }}>
-                        {isExpanded ? "Hide tracks" : "Show tracks"}
+                        {isExpanded ? tr("Hide tracks") : tr("Show tracks")}
                       </Button>
                       {isExpanded && (
                         <div className="mt-3 space-y-1">
@@ -247,15 +248,15 @@ const MusicHub = () => {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <Music className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold">Music Hub</h1>
+            <h1 className="text-2xl font-bold">{tr("Music Hub")}</h1>
           </div>
           <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
-            <ListMusic className="h-4 w-4 mr-1" /> Playlists
+            <ListMusic className="h-4 w-4 mr-1" /> {tr("Playlists")}
           </Button>
         </div>
 
         <div className="flex gap-2 mb-6">
-          <Input placeholder="Search any song, artist..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+          <Input placeholder={tr("Search any song, artist...")} value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleSearch()} className="flex-1" />
           <Button onClick={handleSearch} size="icon" disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -264,15 +265,15 @@ const MusicHub = () => {
 
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="h-5 w-5 text-accent" />
-          <h2 className="text-lg font-semibold">{searched ? `Results for "${searched}"` : "Popular songs"}</h2>
+          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : tr("Popular songs")}</h2>
         </div>
 
-        <p className="text-xs text-muted-foreground mb-4">Search by Spotify, full songs played through YouTube</p>
+        <p className="text-xs text-muted-foreground mb-4">{tr("Search by Spotify, full songs played through YouTube")}</p>
 
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
         ) : tracks.length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">No tracks found</p>
+          <p className="text-center text-muted-foreground py-12">{tr("No tracks found")}</p>
         ) : (
           <div className="space-y-2">
             {tracks.map((track, i) => {
@@ -295,7 +296,7 @@ const MusicHub = () => {
                             </Button>
                           </DialogTrigger>
                           <DialogContent className="sm:max-w-xs" onClick={e => e.stopPropagation()}>
-                            <DialogHeader><DialogTitle>Add to Playlist</DialogTitle></DialogHeader>
+                            <DialogHeader><DialogTitle>{tr("Add to Playlist")}</DialogTitle></DialogHeader>
                             <div className="space-y-2 mt-2">
                               {playlists.map(pl => (
                                 <button key={pl.id} onClick={() => addToPlaylist(pl.id, track)}

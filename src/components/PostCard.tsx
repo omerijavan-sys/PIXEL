@@ -65,12 +65,13 @@ interface PostCardProps {
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
 import { Music as MusicIcon } from "lucide-react";
+import { tr } from "@/lib/i18n";
 
 function PostMusicChip({ music }: { music: PostMusic }) {
   const [on, setOn] = useState(false);
   return (
-    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-left sm:mx-4" aria-label="Play song">
-      {on ? <MusicPlayback music={music} play /> : <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs"><MusicIcon className="h-3.5 w-3.5" />{music.title}{music.artist ? ` · ${music.artist}` : ""} · tap to play</span>}
+    <button type="button" onClick={() => setOn((v) => !v)} className="mx-3 mt-2 flex items-center gap-2 text-left sm:mx-4" aria-label={tr("Play song")}>
+      {on ? <MusicPlayback music={music} play /> : <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs"><MusicIcon className="h-3.5 w-3.5" />{music.artist ? tr("{title} · {artist} · tap to play", { title: music.title, artist: music.artist }) : tr("{title} · tap to play", { title: music.title })}</span>}
     </button>
   );
 }
@@ -189,7 +190,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const handleReact = async (next: PostReaction | null) => {
     setPickerOpen(false);
     if (!user || isGuest) {
-      toast.info("Sign in to react to posts");
+      toast.info(tr("Sign in to react to posts"));
       return;
     }
     if (loading) return;
@@ -208,7 +209,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     } catch (error: unknown) {
       console.error("[post-card] Could not update reaction", error);
       setReactions(previous);
-      toast.error("Failed to update reaction");
+      toast.error(tr("Failed to update reaction"));
     } finally {
       setLoading(false);
     }
@@ -238,7 +239,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
   const reactionSummary = topReactions(reactions);
   const AudienceIcon = audience === "only_me" ? Lock : audience === "friends" ? Users : Globe;
-  const audienceLabel = POST_AUDIENCES.find((option) => option.key === audience)?.label ?? "Public";
+  const audienceLabel = POST_AUDIENCES.find((option) => option.key === audience)?.label ?? tr("Public");
 
   const handleAudienceChange = async (next: PostAudience) => {
     setShowMenu(false);
@@ -249,10 +250,10 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     if (error) {
       console.error("[post-card] Could not change audience", error);
       setAudience(previous);
-      toast.error("Could not change who can see this post.");
+      toast.error(tr("Could not change who can see this post."));
       return;
     }
-    toast.success(`Post is now visible to: ${POST_AUDIENCES.find((option) => option.key === next)?.label}`);
+    toast.success(tr("Post is now visible to: {label}", { label: POST_AUDIENCES.find((option) => option.key === next)?.label }));
   };
 
   const isVideo = post.media_type === "video" && securedVideoUrl && !videoFailed;
@@ -262,7 +263,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
 
   const handleHide = async (hide: boolean) => {
     setShowMenu(false);
-    if (!user || isGuest) return void toast.info("Sign in to hide posts");
+    if (!user || isGuest) return void toast.info(tr("Sign in to hide posts"));
     setHidden(hide);
     const { error } = hide
       ? await db.from("hidden_posts").upsert({ user_id: user.id, post_id: post.id }, { ignoreDuplicates: true })
@@ -270,52 +271,52 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     if (!error) return;
     console.error("[post-card] Could not change whether the post is hidden", error);
     setHidden(!hide);
-    toast.error(hide ? "Couldn't hide this post. Try again." : "Couldn't bring it back. Try again.");
+    toast.error(hide ? tr("Couldn't hide this post. Try again.") : tr("Couldn't bring it back. Try again."));
   };
   if (hidden) {
     return (
       <Card className="flex items-center justify-between gap-3 border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">
-        <span className="flex items-center gap-2"><EyeOff className="h-4 w-4 shrink-0" />Post hidden. You won't see it in your feed.</span>
-        <Button size="sm" variant="outline" onClick={() => void handleHide(false)}>Undo</Button>
+        <span className="flex items-center gap-2"><EyeOff className="h-4 w-4 shrink-0" />{tr("Post hidden. You won't see it in your feed.")}</span>
+        <Button size="sm" variant="outline" onClick={() => void handleHide(false)}>{tr("Undo")}</Button>
       </Card>
     );
   }
 
   const saveTags = async (people: TaggedPerson[]) => {
     const { error } = await db.rpc("tag_people", { _post: post.id, _people: people.map((person) => person.id) });
-    if (error) return void toast.error(errMessage(error, "Couldn't save the tags"));
+    if (error) return void toast.error(errMessage(error, tr("Couldn't save the tags")));
     // Someone who took their tag off before can't be tagged here again, so show what was really saved.
     const { data } = await db.from("post_tags").select("profiles:user_id (id, username)").eq("post_id", post.id);
     const saved = ((data ?? []) as unknown as { profiles: TaggedPerson | null }[]).flatMap((tag) => tag.profiles ?? []);
     setTagged(saved);
     setTagOpen(false);
-    if (people.some((person) => !saved.some((other) => other.id === person.id))) toast.info("Some people can't be tagged in this post");
-    else toast.success("Tags saved");
+    if (people.some((person) => !saved.some((other) => other.id === person.id))) toast.info(tr("Some people can't be tagged in this post"));
+    else toast.success(tr("Tags saved"));
   };
   const removeMyTag = async () => {
     setShowMenu(false);
     const { error } = await db.rpc("remove_my_tag", { _post: post.id });
-    if (error) return void toast.error(errMessage(error, "Couldn't remove your tag"));
+    if (error) return void toast.error(errMessage(error, tr("Couldn't remove your tag")));
     setTagged((current) => current.filter((person) => person.id !== user?.id));
-    toast.success("Your tag is gone from this post");
+    toast.success(tr("Your tag is gone from this post"));
   };
 
   const handleDelete = async () => {
     if (!user || !isOwnPost) return;
     try {
       await deleteMyContent("post", post.id);
-      toast.success("Post deleted");
+      toast.success(tr("Post deleted"));
       onLikeChange?.();
     } catch {
-      toast.error("Failed to delete post");
+      toast.error(tr("Failed to delete post"));
     }
     setShowMenu(false);
   };
 
   const handleEditSave = async () => {
     const { error } = await db.from("posts").update({ caption: editText, edited_at: new Date().toISOString() }).eq("id", post.id);
-    if (error) return toast.error(errMessage(error, "Couldn't save changes"));
-    setCaption(editText); setEdited(true); setEditOpen(false); toast.success("Post updated");
+    if (error) return toast.error(errMessage(error, tr("Couldn't save changes")));
+    setCaption(editText); setEdited(true); setEditOpen(false); toast.success(tr("Post updated"));
   };
 
   const handleTogglePin = async () => {
@@ -323,24 +324,24 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     const next = !pinned;
     if (next) await db.from("posts").update({ is_pinned: false }).eq("user_id", post.profiles.id).eq("is_pinned", true);
     const { error } = await db.from("posts").update({ is_pinned: next }).eq("id", post.id);
-    if (error) return toast.error(errMessage(error, "Couldn't update pin"));
-    setPinned(next); toast.success(next ? "Pinned to your profile" : "Unpinned"); onLikeChange?.();
+    if (error) return toast.error(errMessage(error, tr("Couldn't update pin")));
+    setPinned(next); toast.success(next ? tr("Pinned to your profile") : tr("Unpinned")); onLikeChange?.();
   };
 
   const handlePublishNow = async () => {
     setShowMenu(false);
     const { data, error } = await db.from("posts").update({ created_at: new Date().toISOString() }).eq("id", post.id).select("created_at").single();
-    if (error) return toast.error(errMessage(error, "Couldn't publish the post"));
-    setPostedAt((data as { created_at: string }).created_at); toast.success("Post published"); onLikeChange?.();
+    if (error) return toast.error(errMessage(error, tr("Couldn't publish the post")));
+    setPostedAt((data as { created_at: string }).created_at); toast.success(tr("Post published")); onLikeChange?.();
   };
 
   const handleRepost = async () => {
     setShowMenu(false);
-    if (!user || isGuest) return toast.info("Sign in to repost");
+    if (!user || isGuest) return toast.info(tr("Sign in to repost"));
     const target = post.repost_of ?? post.id;
     const { error } = await db.from("posts").insert({ user_id: user.id, repost_of: target, media_type: "image", caption: "", audience: "public" });
-    if (error) return toast.error(errMessage(error, "Couldn't repost"));
-    toast.success("Reposted to your timeline"); onLikeChange?.();
+    if (error) return toast.error(errMessage(error, tr("Couldn't repost")));
+    toast.success(tr("Reposted to your timeline")); onLikeChange?.();
   };
 
   const handleShare = async () => {
@@ -348,7 +349,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     const url = shareUrl(`/post/${post.id}`);
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Post by ${post.profiles.username}`, text: post.caption || "", url });
+        await navigator.share({ title: tr("Post by {username}", { username: post.profiles.username }), text: post.caption || "", url });
         return;
       }
     } catch (error: unknown) {
@@ -356,15 +357,15 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast.success("Link copied — paste it anywhere to share!");
+      toast.success(tr("Link copied — paste it anywhere to share!"));
     } catch {
-      window.prompt("Copy this link to share:", url);
+      window.prompt(tr("Copy this link to share:"), url);
     }
   };
 
   const handleSave = async () => {
     if (!user || isGuest) {
-      toast.info("Sign in to save posts");
+      toast.info(tr("Sign in to save posts"));
       return;
     }
     if (savingPost) return;
@@ -375,32 +376,32 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
     setSavingPost(false);
     if (result.error) {
       console.error("[post-card] Could not update saved status", result.error);
-      toast.error("Could not update saved posts.");
+      toast.error(tr("Could not update saved posts."));
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ["saved-post-ids", user.id] });
-    toast.success(saved ? "Removed from saved" : "Post saved");
+    toast.success(saved ? tr("Removed from saved") : tr("Post saved"));
   };
 
   const handleBlock = async () => {
     if (!user || isGuest) {
-      toast.info("Sign in to block accounts");
+      toast.info(tr("Sign in to block accounts"));
       return;
     }
-    if (!window.confirm(`Block @${post.profiles.username}? You won't see each other's posts or be able to follow one another.`)) return;
+    if (!window.confirm(tr("Block @{username}? You won't see each other's posts or be able to follow one another.", { username: post.profiles.username }))) return;
     const { error } = await supabase.rpc("block_user", { p_target_id: post.profiles.id });
     if (error) {
       console.error("[post-card] Could not block account", error);
-      toast.error("Could not block this account.");
+      toast.error(tr("Could not block this account."));
       return;
     }
     setBlocked(true);
-    toast.success(`@${post.profiles.username} blocked`);
+    toast.success(tr("@{username} blocked", { username: post.profiles.username }));
   };
 
   const handleCopyLink = async () => {
     await navigator.clipboard.writeText(shareUrl(`/post/${post.id}`));
-    toast.success("Link copied!");
+    toast.success(tr("Link copied!"));
     setShowMenu(false);
   };
 
@@ -415,56 +416,56 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             </AvatarFallback>
           </Avatar>
           <span className="flex flex-col">
-            <span className="font-semibold text-white"><StyledName userId={post.profiles.id} name={post.profiles.username} /><span className="ml-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> is feeling {post.feeling}</span>}{post.location && <span className="font-normal text-zinc-300"> · at {post.location}</span>}</span>
+            <span className="font-semibold text-white"><StyledName userId={post.profiles.id} name={post.profiles.username} /><span className="ml-1 inline-block align-middle"><PixelBadge userId={post.profiles.id} /></span>{post.feeling && <span className="font-normal text-zinc-300"> {tr("is feeling {feeling}", { feeling: post.feeling })}</span>}{post.location && <span className="font-normal text-zinc-300"> {tr("· at {location}", { location: post.location })}</span>}</span>
             <span className="flex items-center gap-1 text-[11px] text-zinc-400">
-              {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label="Pinned" />}
+              {pinned && <Pin className="h-3 w-3 text-fuchsia-300" aria-label={tr("Pinned")} />}
               {scheduled
-                ? <span className="flex items-center gap-1 text-amber-300"><CalendarClock className="h-3 w-3" /> Scheduled for {format(new Date(postedAt), "PPp")}</span>
-                : formatDistanceToNow(new Date(postedAt), { addSuffix: true })}{edited && " · edited"} · <AudienceIcon className="h-3 w-3" aria-label={`Visible to: ${audienceLabel}`} />
+                ? <span className="flex items-center gap-1 text-amber-300"><CalendarClock className="h-3 w-3" /> {tr("Scheduled for {format}", { format: format(new Date(postedAt), "PPp") })}</span>
+                : formatDistanceToNow(new Date(postedAt), { addSuffix: true })}{edited && tr(" · edited")} · <AudienceIcon className="h-3 w-3" aria-label={tr("Visible to: {audienceLabel}", { audienceLabel })} />
             </span>
           </span>
         </Link>
         <div className="relative flex shrink-0">
           {!isOwnPost && user && <GiveAura compact userId={post.profiles.id} username={post.profiles.username} />}
-          <Button variant="ghost" size="icon" aria-label="Post options" onClick={() => setShowMenu(!showMenu)}>
+          <Button variant="ghost" size="icon" aria-label={tr("Post options")} onClick={() => setShowMenu(!showMenu)}>
             <MoreHorizontal className="h-5 w-5" />
           </Button>
           {showMenu && (
             <div className="absolute right-0 top-full z-50 mt-1 min-w-[160px] overflow-hidden rounded-lg border border-white/10 bg-[#15131a]/95 shadow-lg backdrop-blur-xl">
               <button onClick={handleShare} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                <Share2 className="h-4 w-4" /> Share
+                <Share2 className="h-4 w-4" /> {tr("Share")}
               </button>
               <button onClick={() => void handleRepost()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                <Repeat2 className="h-4 w-4" /> Repost to my timeline
+                <Repeat2 className="h-4 w-4" /> {tr("Repost to my timeline")}
               </button>
               <button onClick={handleCopyLink} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                <Copy className="h-4 w-4" /> Copy Link
+                <Copy className="h-4 w-4" /> {tr("Copy Link")}
               </button>
               {tagged.some((person) => person.id === user?.id) && (
                 <button onClick={() => void removeMyTag()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                  <UserRoundX className="h-4 w-4" /> Remove my tag
+                  <UserRoundX className="h-4 w-4" /> {tr("Remove my tag")}
                 </button>
               )}
               {!isOwnPost && (
                 <>
                   {user && !isGuest && <button onClick={() => void handleHide(true)} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                    <EyeOff className="h-4 w-4" /> Hide post
+                    <EyeOff className="h-4 w-4" /> {tr("Hide post")}
                   </button>}
                   <button onClick={() => { setReportOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
-                    <Flag className="h-4 w-4" /> Report
+                    <Flag className="h-4 w-4" /> {tr("Report")}
                   </button>
                   <button onClick={() => { setShowMenu(false); void handleBlock(); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2 text-destructive">
-                    <Ban className="h-4 w-4" /> Block @{post.profiles.username}
+                    <Ban className="h-4 w-4" /> {tr("Block @{username}", { username: post.profiles.username })}
                   </button>
                 </>
               )}
               {isOwnPost && (
                 <div className="border-y border-white/10 py-1">
-                  <p className="px-4 py-1 text-[11px] uppercase tracking-wide text-zinc-500">Who can see this</p>
+                  <p className="px-4 py-1 text-[11px] uppercase tracking-wide text-zinc-500">{tr("Who can see this")}</p>
                   {POST_AUDIENCES.map((option) => (
                     <button key={option.key} onClick={() => void handleAudienceChange(option.key)} className={`w-full px-4 py-2 text-sm hover:bg-accent/10 flex items-center justify-between gap-2 ${audience === option.key ? "text-fuchsia-200" : ""}`}>
                       {option.label}
-                      {audience === option.key && <span aria-label="Current audience">✓</span>}
+                      {audience === option.key && <span aria-label={tr("Current audience")}>✓</span>}
                     </button>
                   ))}
                 </div>
@@ -473,23 +474,23 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                 <>
                   {scheduled && (
                     <button onClick={() => void handlePublishNow()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                      <Send className="h-4 w-4" /> Publish now
+                      <Send className="h-4 w-4" /> {tr("Publish now")}
                     </button>
                   )}
                   <button onClick={() => { setEditText(caption); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                    <Pencil className="h-4 w-4" /> Edit post
+                    <Pencil className="h-4 w-4" /> {tr("Edit post")}
                   </button>
                   {!post.repost_of && <button onClick={() => { setTagOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                    <UserRoundPlus className="h-4 w-4" /> Tag people
+                    <UserRoundPlus className="h-4 w-4" /> {tr("Tag people")}
                   </button>}
                   <button onClick={() => void handleTogglePin()} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
-                    {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} {pinned ? "Unpin from profile" : "Pin to profile"}
+                    {pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} {pinned ? tr("Unpin from profile") : tr("Pin to profile")}
                   </button>
                 </>
               )}
               {isOwnPost && (
                 <button onClick={handleDelete} className="w-full px-4 py-2.5 text-sm hover:bg-destructive/10 flex items-center gap-2 text-destructive">
-                  <Trash2 className="h-4 w-4" /> Delete
+                  <Trash2 className="h-4 w-4" /> {tr("Delete")}
                 </button>
               )}
             </div>
@@ -551,7 +552,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
         </div>
-      ) : photos ? <PhotoCarousel photos={photos} alt={`Post by ${post.profiles.username}`} /> : securedImageUrl && !imageFailed ? (
+      ) : photos ? <PhotoCarousel photos={photos} alt={tr("Post by {username}", { username: post.profiles.username })} /> : securedImageUrl && !imageFailed ? (
         <div className="absolute inset-0">
           {imageLoading && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-zinc-900/80">
@@ -560,7 +561,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
           )}
           <img
             src={securedImageUrl}
-            alt={`Post by ${post.profiles.username}`}
+            alt={tr("Post by {username}", { username: post.profiles.username })}
             loading="lazy"
             decoding="async"
             onLoad={() => setImageLoading(false)}
@@ -571,7 +572,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-zinc-900 via-zinc-950 to-fuchsia-950/30 text-zinc-400">
           <ImageOff className="h-8 w-8" />
-          <span className="text-sm">Media unavailable</span>
+          <span className="text-sm">{tr("Media unavailable")}</span>
         </div>
       )}
       </div>}
@@ -586,7 +587,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
             {pickerOpen && (
               <div
                 role="menu"
-                aria-label="Choose a reaction"
+                aria-label={tr("Choose a reaction")}
                 className="absolute bottom-full left-0 z-30 mb-2 flex gap-1 rounded-full border border-white/10 bg-[#15131a]/95 px-2 py-1.5 shadow-xl backdrop-blur-xl"
                 onMouseEnter={() => clearTimeout(pickerTimer.current)}
                 onMouseLeave={closePickerSoon}
@@ -614,26 +615,26 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
               onTouchEnd={() => clearTimeout(pickerTimer.current)}
               onContextMenu={(event) => event.preventDefault()}
               disabled={loading}
-              aria-label={currentReaction ? `Remove ${currentReaction.label} reaction` : "Like post (hold for more reactions)"}
+              aria-label={currentReaction ? tr("Remove {label} reaction", { label: currentReaction.label }) : tr("Like post (hold for more reactions)")}
               className={`w-full gap-1 px-0 hover:bg-white/5 sm:gap-2 ${currentReaction ? currentReaction.color : "text-zinc-300"}`}
             >
               <span className="text-base leading-none sm:text-lg" aria-hidden>{currentReaction ? currentReaction.emoji : "👍"}</span>
-              <span className="text-[11px] font-medium sm:text-sm">{currentReaction ? currentReaction.label : "Like"}</span>
+              <span className="text-[11px] font-medium sm:text-sm">{currentReaction ? currentReaction.label : tr("Like")}</span>
             </Button>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => isGuest ? toast.info("Sign in to comment") : setShowComments(!showComments)} aria-label="Comment on post" className="gap-1 px-0 text-zinc-300 hover:bg-fuchsia-400/10 hover:text-fuchsia-200 sm:gap-2">
-            <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">Comment</span>
+          <Button variant="ghost" size="sm" onClick={() => isGuest ? toast.info(tr("Sign in to comment")) : setShowComments(!showComments)} aria-label={tr("Comment on post")} className="gap-1 px-0 text-zinc-300 hover:bg-fuchsia-400/10 hover:text-fuchsia-200 sm:gap-2">
+            <MessageCircle className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">{tr("Comment")}</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleShare} aria-label="Share post" className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
-            <Share2 className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">Share</span>
+          <Button variant="ghost" size="sm" onClick={handleShare} aria-label={tr("Share post")} className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
+            <Share2 className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" /><span className="text-[11px] sm:text-sm">{tr("Share")}</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => void handleSave()} disabled={savingPost} aria-label={saved ? "Remove saved post" : "Save post"} className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
-            {saved ? <BookmarkCheck className="h-4 w-4 shrink-0 text-fuchsia-300 sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />}<span className="text-[11px] sm:text-sm">Bookmark</span>
+          <Button variant="ghost" size="sm" onClick={() => void handleSave()} disabled={savingPost} aria-label={saved ? tr("Remove saved post") : tr("Save post")} className="gap-1 px-0 text-zinc-300 hover:bg-amber-400/10 hover:text-amber-200 sm:gap-2">
+            {saved ? <BookmarkCheck className="h-4 w-4 shrink-0 text-fuchsia-300 sm:h-5 sm:w-5" /> : <Bookmark className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />}<span className="text-[11px] sm:text-sm">{tr("Bookmark")}</span>
           </Button>
         </div>
 
         <div className="space-y-1.5 pt-1">
-          <p className="text-xs text-zinc-400"><span className="inline-flex items-center gap-1 font-medium text-zinc-200">{reactionSummary.length > 0 && <span aria-hidden className="tracking-tighter">{reactionSummary.map((reaction) => reaction.emoji).join("")}</span>}{reactions.length.toLocaleString()} {reactions.length === 1 ? "reaction" : "reactions"}</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{commentCount.toLocaleString()} comments</button></p>
+          <p className="text-xs text-zinc-400"><span className="inline-flex items-center gap-1 font-medium text-zinc-200">{reactionSummary.length > 0 && <span aria-hidden className="tracking-tighter">{reactionSummary.map((reaction) => reaction.emoji).join("")}</span>}{reactions.length === 1 ? tr("{count} reaction", { count: reactions.length.toLocaleString() }) : tr("{count} reactions", { count: reactions.length.toLocaleString() })}</span><span className="px-2">·</span><button onClick={() => setShowComments(true)} className="hover:text-white">{tr("{commentCount} comments", { commentCount: commentCount.toLocaleString() })}</button></p>
           <p className="text-sm leading-relaxed text-zinc-200">
             <Link to={`/profile/${post.profiles.id}`} className="font-semibold mr-2">
               {post.profiles.username}
@@ -646,9 +647,9 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
       <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Edit post</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("Edit post")}</DialogTitle></DialogHeader>
           <Textarea value={editText} onChange={(event) => setEditText(event.target.value)} maxLength={2200} rows={5} />
-          <Button onClick={() => void handleEditSave()}>Save changes</Button>
+          <Button onClick={() => void handleEditSave()}>{tr("Save changes")}</Button>
         </DialogContent>
       </Dialog>
       {isOwnPost && <TagPeopleDialog open={tagOpen} onOpenChange={setTagOpen} tagged={tagged} onSave={saveTags} />}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { Crown, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { tr } from "@/lib/i18n";
 
 /** A Primegram X account's own badge, for the list of linked accounts. PIXEL's badges are in PixelBadge. */
 export type PrimegramStatus = { badge: string | null; premium_tier: string | null; premium_until: string | null; is_verified: boolean; is_official: boolean };
@@ -44,10 +45,10 @@ const isFuture = (d: string | null | undefined) => !!d && new Date(d).getTime() 
 /** Ultra is black on Primegram X, but that is hard to see on PIXEL's dark background, so it gets PIXEL's colours here. */
 const ULTRA = "ultra";
 const TIERS: Record<string, { name: string; tick: string }> = {
-  standard: { name: "Standard", tick: "#0866FF" },
-  pro: { name: "Pro", tick: "#8A8D91" },
-  max: { name: "Max", tick: "#E8A800" },
-  ultra: { name: "Ultra", tick: ULTRA },
+  standard: { name: tr("Standard"), tick: "#0866FF" },
+  pro: { name: tr("Pro"), tick: "#8A8D91" },
+  max: { name: tr("Max"), tick: "#E8A800" },
+  ultra: { name: tr("Ultra"), tick: ULTRA },
 };
 const GLOW = "drop-shadow(0 0 3px rgba(255,255,255,0.6))";
 
@@ -90,17 +91,17 @@ export function PrimegramBadge({ userId, className = "h-4 w-4" }: { userId: stri
   const wrap = (title: string, node: React.ReactNode) => (
     <span title={title} aria-label={title} role="img" className="inline-flex shrink-0 items-center align-middle">{node}</span>
   );
-  if (status.is_official) return wrap("Official Primegram account", <ShieldCheck className={className} style={{ color: "#F5B800", filter: "drop-shadow(0 0 6px rgba(245,184,0,0.8))" }} />);
+  if (status.is_official) return wrap(tr("Official Primegram account"), <ShieldCheck className={className} style={{ color: "#F5B800", filter: "drop-shadow(0 0 6px rgba(245,184,0,0.8))" }} />);
   const tier = isFuture(status.premium_until) ? TIERS[status.premium_tier ?? "standard"] : undefined;
-  if (tier && tier.name !== "Standard") return wrap(`Primegram Premium ${tier.name}`, <Tick color={tier.tick} glow={tier.name === "Ultra"} className={className} />);
+  if (tier && tier.name !== "Standard") return wrap(tr("Primegram Premium {name}", { name: tier.name }), <Tick color={tier.tick} glow={tier.name === "Ultra"} className={className} />);
   switch (status.badge) {
-    case "gold": return wrap("Prime Gold", <Tick color="#E8A800" className={className} />);
-    case "grey": return wrap("Prime Grey", <Tick color="#8A8D91" className={className} />);
-    case "black": return wrap("Founder Black", <Tick color="#111" glow className={className} />);
-    case "all_access": return wrap("Prime All Access", <Crown className={className} style={{ color: "#F5B800", filter: "drop-shadow(0 0 6px rgba(236,72,153,0.8))" }} />);
+    case "gold": return wrap(tr("Prime Gold"), <Tick color="#E8A800" className={className} />);
+    case "grey": return wrap(tr("Prime Grey"), <Tick color="#8A8D91" className={className} />);
+    case "black": return wrap(tr("Founder Black"), <Tick color="#111" glow className={className} />);
+    case "all_access": return wrap(tr("Prime All Access"), <Crown className={className} style={{ color: "#F5B800", filter: "drop-shadow(0 0 6px rgba(236,72,153,0.8))" }} />);
   }
-  if (status.is_verified) return wrap("Verified", <Tick className={className} />);
-  if (tier) return wrap("Primegram Premium Standard", <Tick className={className} />);
-  if (status.badge === "blue") return wrap("Verified", <Tick className={className} />);
+  if (status.is_verified) return wrap(tr("Verified"), <Tick className={className} />);
+  if (tier) return wrap(tr("Primegram Premium Standard"), <Tick className={className} />);
+  if (status.badge === "blue") return wrap(tr("Verified"), <Tick className={className} />);
   return null;
 }

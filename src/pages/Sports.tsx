@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, Trophy, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { tr } from "@/lib/i18n";
 
 interface SportEvent {
   idEvent: string;
@@ -22,9 +23,9 @@ interface SportEvent {
 
 // Free TheSportsDB test key "3" — limited but no signup needed
 const LEAGUES = [
-  { id: "4328", name: "Premier League" },
-  { id: "4335", name: "La Liga" },
-  { id: "4332", name: "Serie A" },
+  { id: "4328", name: tr("Premier League") },
+  { id: "4335", name: tr("La Liga") },
+  { id: "4332", name: tr("Serie A") },
   { id: "4387", name: "NBA" },
   { id: "4391", name: "NFL" },
 ];
@@ -70,9 +71,9 @@ const Sports = () => {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Trophy className="h-6 w-6 text-[hsl(25,95%,53%)]" />
-            <h1 className="text-2xl font-bold">Sports</h1>
+            <h1 className="text-2xl font-bold">{tr("Sports")}</h1>
           </div>
-          <Button variant="ghost" size="icon" onClick={load} aria-label="Refresh">
+          <Button variant="ghost" size="icon" onClick={load} aria-label={tr("Refresh")}>
             <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} />
           </Button>
         </div>
@@ -84,7 +85,7 @@ const Sports = () => {
             onClick={() => setTab("live")}
             className={tab === "live" ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
           >
-            Recent results
+            {tr("Recent results")}
           </Button>
           <Button
             size="sm"
@@ -92,7 +93,7 @@ const Sports = () => {
             onClick={() => setTab("upcoming")}
             className={tab === "upcoming" ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
           >
-            Upcoming
+            {tr("Upcoming##matches")}
           </Button>
         </div>
 
@@ -101,7 +102,7 @@ const Sports = () => {
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : events.length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">No fixtures available</p>
+          <p className="text-center text-muted-foreground py-12">{tr("No fixtures available")}</p>
         ) : (
           <div className="space-y-3">
             {events.map((e) => (

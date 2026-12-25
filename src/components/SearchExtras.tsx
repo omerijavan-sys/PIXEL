@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Briefcase, CalendarDays, Flag, Hash, Store } from "lucide-react";
 import { db } from "@/lib/db";
+import { tr, trText } from "@/lib/i18n";
 
 interface Hit { to: string; label: string; sub: string; icon: typeof Flag }
 
@@ -22,11 +23,11 @@ export function SearchExtras({ query }: { query: string }) {
       if (cancelled) return;
       const tag = q.replace(/^#/, "").replace(/\s+/g, "");
       setHits([
-        ...(tag ? [{ to: `/tag/${encodeURIComponent(tag.toLowerCase())}`, label: `#${tag}`, sub: "Hashtag", icon: Hash }] : []),
-        ...((pages.data ?? []) as { id: string; name: string; category: string }[]).map((p) => ({ to: `/pages/${p.id}`, label: p.name, sub: `Page · ${p.category}`, icon: Flag })),
-        ...((events.data ?? []) as { id: string; title: string; location: string }[]).map((e) => ({ to: "/events", label: e.title, sub: `Event${e.location ? ` · ${e.location}` : ""}`, icon: CalendarDays })),
-        ...((items.data ?? []) as { id: string; title: string; price: number; currency: string }[]).map((i) => ({ to: "/marketplace", label: i.title, sub: `Marketplace · ${i.currency} ${Number(i.price).toLocaleString()}`, icon: Store })),
-        ...((jobs.data ?? []) as { id: string; title: string; company: string }[]).map((j) => ({ to: "/jobs", label: j.title, sub: `Job · ${j.company}`, icon: Briefcase })),
+        ...(tag ? [{ to: `/tag/${encodeURIComponent(tag.toLowerCase())}`, label: `#${tag}`, sub: tr("Hashtag"), icon: Hash }] : []),
+        ...((pages.data ?? []) as { id: string; name: string; category: string }[]).map((p) => ({ to: `/pages/${p.id}`, label: p.name, sub: tr("Page · {trText}", { trText: trText(p.category) }), icon: Flag })),
+        ...((events.data ?? []) as { id: string; title: string; location: string }[]).map((e) => ({ to: "/events", label: e.title, sub: (e.location ? tr("Event · {location}", { location: e.location }) : tr("Event")), icon: CalendarDays })),
+        ...((items.data ?? []) as { id: string; title: string; price: number; currency: string }[]).map((i) => ({ to: "/marketplace", label: i.title, sub: tr("Marketplace · {currency} {Number}", { currency: i.currency, Number: Number(i.price).toLocaleString() }), icon: Store })),
+        ...((jobs.data ?? []) as { id: string; title: string; company: string }[]).map((j) => ({ to: "/jobs", label: j.title, sub: tr("Job · {company}", { company: j.company }), icon: Briefcase })),
       ]);
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -35,7 +36,7 @@ export function SearchExtras({ query }: { query: string }) {
   if (hits.length === 0) return null;
   return (
     <div className="mb-4 space-y-1 rounded-2xl liquid-glass p-2">
-      <p className="px-2 pt-1 text-xs uppercase tracking-wide text-muted-foreground">Also on PIXEL</p>
+      <p className="px-2 pt-1 text-xs uppercase tracking-wide text-muted-foreground">{tr("Also on PIXEL")}</p>
       {hits.map((h, i) => (
         <Link key={i} to={h.to} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/10">
           <h.icon className="h-4 w-4 text-fuchsia-300" />

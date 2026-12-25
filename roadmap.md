@@ -58,7 +58,6 @@
 - [x] Went live: `20270103090000_pixel_group_calls`, `pixel-push`, PIXEL 2.7.0 and PIXEL Lite 1.2.0 (2026-12-25)
 - [ ] Test a group call between three phones on mobile data
 - [x] Swahili: the whole app, dates, database notices and phone notifications, chosen per device
-- [ ] Put Swahili live: `20270104090000_pixel_push_language` first, then `pixel-push`, then the site, PIXEL and PIXEL Lite
 - [ ] Have a fluent Swahili speaker read it through; translate the legal pages properly
 - [x] Everyday extras: Friends and Following feeds, text backgrounds, who can comment, drafts, editing and pinning comments, chat search, forwarding, muting and archiving, photos/comments/reactions on group and Page posts, Marketplace filters and saved items, event covers, guest lists and reminders, wider search, themes and text size
-- [ ] Put the everyday extras live together with Swahili: `20270105090000_pixel_everyday_extras` after `20270104090000`, then `pixel-push`, then the site, PIXEL and PIXEL Lite
+- [x] Went live: `20270104090000_pixel_push_language`, `20270105090000_pixel_everyday_extras`, `pixel-push`, PIXEL 2.8.0 and PIXEL Lite 1.3.0, with Swahili (2026-12-25)

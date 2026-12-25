@@ -62,11 +62,15 @@ interface PostCardProps {
     poll_options?: string[] | null;
     backdrop?: string | null;
     comments_from?: string;
+    series_id?: string | null;
+    episode?: number | null;
+    video_series?: { title: string } | null;
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
 }
 
+import { SeriesChip } from "@/components/SeriesPicker";
 import { MusicPlayback } from "@/components/MusicPlayback";
 import type { PostMusic } from "@/lib/music";
 import { Music as MusicIcon } from "lucide-react";
@@ -592,6 +596,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       )}
       </div>}
+      {post.series_id && post.video_series && <div className="px-3 pt-3 sm:px-4"><SeriesChip video={post} className="bg-primary/15 text-primary hover:bg-primary/25" /></div>}
       {viewing && <VideoViewer start={post} onClose={() => setViewing(false)} />}
 
       <div className="space-y-2 p-3 sm:p-4">

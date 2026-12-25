@@ -17,6 +17,8 @@ import { TagPeopleDialog } from "@/components/TagPeople";
 import { MAX_PHOTOS, type TaggedPerson } from "@/lib/posts";
 import { db, errMessage } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
+import { SeriesPicker } from "@/components/SeriesPicker";
+import { pickIsReady, seriesFor, type SeriesPick } from "@/lib/series";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock, Wand2, ArrowLeft, ArrowRight, Plus, Trash2, UserRoundPlus, FileText, Ban } from "lucide-react";
@@ -52,6 +54,7 @@ const Create = () => {
   const [media, setMedia] = useState<Media[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Media | null>(null);
+  const [series, setSeries] = useState<SeriesPick>(null);
   const [tagged, setTagged] = useState<TaggedPerson[]>([]);
   const [tagOpen, setTagOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -195,6 +198,7 @@ const Create = () => {
     const options = pollOn ? pollOptions.map((o) => o.trim()).filter(Boolean) : [];
     if (!media.length && pollOn && options.length < 2) return toast.error(tr("A poll needs at least two options"));
     if (!media.length && !caption.trim() && !pollOn) return toast.error(tr("Add a photo, video or some text"));
+    if (mediaType === "video" && !pickIsReady(series)) return toast.error(tr("Give the series a name"));
     let scheduledFor: Date | null = null;
     if (scheduleOn && canSchedule) {
       scheduledFor = new Date(scheduleAt);
@@ -235,9 +239,11 @@ const Create = () => {
         const { error: uploadError } = await mediaStorage.from("posts").upload(fileName, video.file, { contentType: video.contentType });
         if (uploadError) throw uploadError;
         const url = mediaStorage.from("posts").getPublicUrl(fileName).data.publicUrl;
-        await runSafetyCheck({ caption });
+        await runSafetyCheck({ caption: [caption, series && "title" in series ? series.title : ""].filter(Boolean).join("\n") });
+        const seriesId = await seriesFor(user.id, series);
+        if (seriesId) setSeries({ id: seriesId }); // so a second try doesn't start it again
         saving = true;
-        const { error: insertError } = await db.from("posts").insert({ ...extra, user_id: user.id, image_url: url, video_url: url, media_type: "video", caption, audience });
+        const { error: insertError } = await db.from("posts").insert({ ...extra, user_id: user.id, image_url: url, video_url: url, media_type: "video", caption, audience, series_id: seriesId });
         if (insertError) throw insertError;
       } else {
         const urls: string[] = [];
@@ -367,6 +373,8 @@ const Create = () => {
                     ) : <Button type="button" size="sm" variant="ghost" disabled={loading} onClick={() => fileInputRef.current?.click()}>{tr("Change")}</Button>}
                   </div>
                 )}
+
+                {current && mediaType === "video" && <SeriesPicker value={series} onChange={setSeries} />}
 
                 {backdrop ? (
                   <div className="flex min-h-[220px] items-center rounded-xl px-5 py-8" style={{ background: backdrop.css }}>

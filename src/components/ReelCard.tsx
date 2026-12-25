@@ -19,6 +19,8 @@ import type { PostMusic } from "@/lib/music";
 import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { IS_LITE, useAutoLoad } from "@/lib/lite";
 import { TapToLoad } from "@/components/TapToLoad";
+import { DubControls } from "@/components/DubControls";
+import { SeriesChip } from "@/components/SeriesPicker";
 import { tr } from "@/lib/i18n";
 
 export interface ReelCardReel {
@@ -29,6 +31,9 @@ export interface ReelCardReel {
   views: number | null;
   likes_count?: number;
   comments_count?: number;
+  series_id?: string | null;
+  episode?: number | null;
+  video_series?: { title: string } | null;
   profiles: {
     id: string;
     username: string;
@@ -237,6 +242,9 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
       </button>
 
+      {!liteHold && <DubControls videoRef={videoRef} kind="reel" id={reel.id} series={reel.series_id} active={!!isActive} muted={muted} onSound={() => setMuted(false)}
+        buttonClass="absolute end-3 top-28 z-10 !bg-black/40" wordsClass="absolute inset-x-0 bottom-52 z-20" />}
+
       <div className="absolute bottom-5 end-3 z-10 flex flex-col items-center gap-6">
         <button onClick={handleLike} className="flex flex-col items-center gap-1" aria-label={tr("Like")}>
           <ThumbsUp className={`h-7 w-7 drop-shadow transition-transform active:scale-125 ${liked ? "fill-[#1877F2] text-[#1877F2]" : "text-white"}`} />
@@ -262,7 +270,8 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
         )}
       </div>
 
-      <div className="absolute bottom-5 left-4 right-20 z-10 text-white">
+      <div className="absolute bottom-5 end-20 start-4 z-10 text-white">
+        {reel.series_id && <div className="mb-2"><SeriesChip video={reel} className="bg-white/20 text-white backdrop-blur" /></div>}
         <div className="mb-2 flex items-center gap-2">
           <Link to={`/profile/${reel.profiles.id}`}>
             <Avatar className="h-10 w-10 border border-white/70">

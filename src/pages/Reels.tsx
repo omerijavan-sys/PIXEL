@@ -43,7 +43,7 @@ const Reels = () => {
 
   const fetchReels = async () => {
     try {
-      const columns = "id, video_url, caption, music, views, thumbnail_url, created_at, user_id, profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)";
+      const columns = "id, video_url, caption, music, views, thumbnail_url, created_at, user_id, series_id, episode, video_series (title), profiles:user_id (id, username, avatar_url), reel_likes(count), reel_comments(count)";
       const [{ data: latest, error }, linked] = await Promise.all([
         db.from("reels").select(columns).order("created_at", { ascending: false }).limit(30),
         reelId ? db.from("reels").select(columns).eq("id", reelId).maybeSingle() : null,

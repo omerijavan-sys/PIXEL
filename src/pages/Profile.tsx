@@ -548,7 +548,7 @@ const Profile = () => {
             <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
           ) : badge?.sky && SHOP_ITEMS[badge.sky] ? (
             <div className={`shop-sky ${badge.sky} h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]`} />
-          ) : badge?.plan === "eclipse" ? (
+          ) : badge?.plan === "eclipse" || badge?.blue ? (
             <div className="living-sky h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" style={badge.accent ? { ["--ring-colour" as string]: badge.accent } : undefined} />
           ) : (
             <div className="h-full w-full opacity-80 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)]" style={{ background: `linear-gradient(135deg, ${badge?.accent || "hsl(var(--primary))"}, hsl(var(--accent)) 60%, hsl(25 95% 53%))` }} />

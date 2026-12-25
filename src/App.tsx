@@ -20,6 +20,7 @@ import { IS_LITE, useLiteDocumentClass } from "@/lib/lite";
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Index = lazy(() => import("./pages/Index"));
+const SeriesPage = lazy(() => import("./pages/SeriesPage"));
 const CommunityPost = lazy(() => import("./pages/CommunityPost"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Home = lazy(() => import("./pages/Home"));
@@ -162,6 +163,7 @@ const App = () => (
               <Route path="/jobs" element={<Jobs />} />
               <Route path="/fundraisers" element={<Fundraisers />} />
               <Route path="/birthdays" element={<Birthdays />} />
+              <Route path="/series/:seriesId" element={<SeriesPage />} />
               <Route path="/watch" element={<Watch />} />
               <Route path="/albums" element={<Albums />} />
               <Route path="/albums/:userId" element={<Albums />} />

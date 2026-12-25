@@ -7,6 +7,7 @@ import { ProtectedVideo } from "@/components/ProtectedMedia";
 import { Card } from "@/components/ui/card";
 import { useGlobalMute } from "@/hooks/useGlobalMute";
 import { db } from "@/lib/db";
+import { DubControls } from "@/components/DubControls";
 import { tr } from "@/lib/i18n";
 
 interface Clip { id: string; video_url: string; caption: string | null; user_id: string; kind: "post" | "reel"; created_at: string; profiles: { username: string } | null }
@@ -87,6 +88,8 @@ function FullScreenClip({ clip, onClose }: { clip: Clip; onClose: () => void }) 
       <ProtectedVideo ref={ref} src={clip.video_url} bucket={clip.kind === "reel" ? "reels" : "posts"} autoPlay controls loop playsInline
         onLoadedData={(e) => { e.currentTarget.muted = false; e.currentTarget.play().catch(() => { if (ref.current) { ref.current.muted = true; void ref.current.play(); } }); }}
         className="min-h-0 w-full flex-1 object-contain" />
+      <DubControls videoRef={ref} kind={clip.kind} id={clip.id} active muted={false} onSound={() => { if (ref.current) ref.current.muted = false; }}
+        buttonClass="absolute end-16 top-[max(0.75rem,env(safe-area-inset-top))] z-10" wordsClass="absolute inset-x-0 bottom-40 z-10" />
       <ClipInfo clip={clip} className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm" />
     </div>
   );

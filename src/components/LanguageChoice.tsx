@@ -5,9 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { language, setLanguage, tr } from "@/lib/i18n";
-import { closestLanguage, LANGUAGES } from "@/lib/languages";
+import { closestLanguage, LANGUAGES, searchLanguages } from "@/lib/languages";
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Yours first, then English and Swahili, then the rest by their English names; those with only the main buttons go last. */
 const phone = typeof navigator === "undefined" ? "en" : closestLanguage(navigator.language ?? "en");
 const first = [...new Set([language, phone, "en", "sw"])];
@@ -17,8 +16,7 @@ const codes = [...first, ...Object.keys(LANGUAGES).filter((code) => !first.inclu
 function LanguageDialog({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
-  const wanted = plain(query.trim());
-  const found = codes.filter((code) => !wanted || [LANGUAGES[code].name, LANGUAGES[code].english, code].some((name) => plain(name).includes(wanted)));
+  const found = searchLanguages(query, codes);
   const choose = async (code: string) => {
     if (loading) return;
     if (code === language) return onClose();

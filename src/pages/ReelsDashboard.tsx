@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
+import { SeriesPicker } from "@/components/SeriesPicker";
+import { pickIsReady, seriesFor, type SeriesPick } from "@/lib/series";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Upload, Loader2, Video, Play, Wand2 } from "lucide-react";
@@ -24,6 +26,7 @@ const ReelsDashboard = () => {
   const navigate = useNavigate();
   const [caption, setCaption] = useState("");
   const [music, setMusic] = useState<PostMusic | null>(null);
+  const [series, setSeries] = useState<SeriesPick>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -64,6 +67,7 @@ const ReelsDashboard = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file || !user) return;
+    if (!pickIsReady(series)) return void toast.error(tr("Give the series a name"));
 
     setLoading(true);
     try {
@@ -87,11 +91,14 @@ const ReelsDashboard = () => {
         .from("reels")
         .getPublicUrl(fileName);
 
+      const seriesId = await seriesFor(user.id, series);
+      if (seriesId) setSeries({ id: seriesId }); // so a second try doesn't start it again
       const { error: insertError } = await supabase.from("reels").insert({
         user_id: user.id,
         video_url: urlData.publicUrl,
         caption,
         music,
+        series_id: seriesId,
       } as never);
 
       if (insertError) throw insertError;
@@ -165,6 +172,7 @@ const ReelsDashboard = () => {
                     className="resize-none"
                   />
                   <MusicPicker value={music} onChange={setMusic} />
+                  <SeriesPicker value={series} onChange={setSeries} />
                 </div>
 
                 <Button

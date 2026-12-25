@@ -14,7 +14,7 @@ type Row = Omit<FeedPost, "image_url" | "video_url" | "caption" | "profiles"> & 
 };
 
 export const POST_SELECT =
-  "id, image_url, photos, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, music, backdrop, comments_from, profiles:user_id (id, username, avatar_url), likes (user_id, reaction), post_tags (user_id, profiles:user_id (id, username))";
+  "id, image_url, photos, video_url, media_type, caption, created_at, user_id, audience, feeling, location, is_pinned, edited_at, repost_of, poll_options, music, backdrop, comments_from, series_id, episode, video_series (title), profiles:user_id (id, username, avatar_url), likes (user_id, reaction), post_tags (user_id, profiles:user_id (id, username))";
 
 export const normalizePosts = (data: unknown): FeedPost[] =>
   ((data ?? []) as Row[]).flatMap((post) =>

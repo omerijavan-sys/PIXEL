@@ -6,11 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:android": "npm run build && cap sync android",
+    "build:android": "npm run build && rm -rf dist/languages && cap sync android",
     "android:apk": "npm run build:android && cd android && gradlew assembleDebug",
     "build:dev": "vite build --mode development",
     "build:lite": "VITE_LITE=true vite build",
-    "build:android:lite": "VITE_LITE=true PIXEL_LITE=true npm run build && PIXEL_LITE=true cap sync android",
+    "build:android:lite": "VITE_LITE=true PIXEL_LITE=true npm run build && rm -rf dist/languages && PIXEL_LITE=true cap sync android",
     "lint": "eslint .",
     "preview": "vite preview"
   },
@@ -33,6 +33,7 @@
     "@radix-ui/react-collapsible": "^1.1.11",
     "@radix-ui/react-context-menu": "^2.2.15",
     "@radix-ui/react-dialog": "^1.1.14",
+    "@radix-ui/react-direction": "^1.1.1",
     "@radix-ui/react-dropdown-menu": "^2.1.15",
     "@radix-ui/react-hover-card": "^1.1.14",
     "@radix-ui/react-label": "^2.1.7",

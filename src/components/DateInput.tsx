@@ -72,7 +72,7 @@ export function DateInput({ value, onChange, min, max, label = tr("Date"), requi
           <Input id={`${id}-year`} ref={yearRef} inputMode="numeric" autoComplete="bday-year" placeholder={tr("YYYY")} maxLength={4} required={required}
             value={parts.year} onChange={typed("year", 4)} aria-invalid={Boolean(problem)} />
         </label>
-        <span className="relative ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input">
+        <span className="relative ms-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-input">
           <CalendarDays className="h-5 w-5" aria-hidden />
           {/* The real calendar sits over the icon, so a tap opens it even where showPicker() isn't supported. */}
           <input ref={pickerRef} type="date" aria-label={tr("Pick from calendar")} min={min} max={max} tabIndex={-1}

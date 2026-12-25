@@ -11,7 +11,8 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
-import { androidChannel, buildPush, parseRequest, safeEqual, type NotificationRow, type PushMessage } from "./payload.ts";
+import { androidChannel, buildPush, parseRequest, safeEqual, testPush, type NotificationRow, type PushMessage } from "./payload.ts";
+import type { Words } from "./notices-sw.ts";
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -81,10 +82,32 @@ function serviceAccount(): ServiceAccount | null {
   }
 }
 
+// ── Languages ──────────────────────────────────────────────────────────────
+// English and Swahili are in this function; the rest are the files the app itself downloads.
+const LANGUAGE_FILES = "https://omerijavan-sys.github.io/PIXEL/languages/";
+const languages = new Map<string, { words: Words | null; until: number }>();
+async function wordsFor(language: string): Promise<Words | null> {
+  if (language === "en" || language === "sw" || !/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(language)) return null;
+  const kept = languages.get(language);
+  if (kept && kept.until > Date.now()) return kept.words;
+  let words = kept?.words ?? null, minutes = 60;
+  try {
+    const res = await fetch(`${LANGUAGE_FILES}${language}.json`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(String(res.status));
+    words = await res.json() as Words;
+  } catch (e) {
+    minutes = 5; // English meanwhile
+    console.error("language file failed", language, (e as Error).message);
+  }
+  languages.set(language, { words, until: Date.now() + minutes * 60_000 });
+  return words;
+}
+
 // ── Delivery ───────────────────────────────────────────────────────────────
-async function deliver(db: SupabaseClient, userId: string, pushIn: (language: string) => PushMessage) {
+async function deliver(db: SupabaseClient, userId: string, pushIn: (language: string, words: Words | null) => PushMessage) {
   const { data } = await db.from("push_subscriptions").select("id, kind, endpoint, p256dh, auth, language").eq("user_id", userId);
   const subs = (data ?? []) as Subscription[];
+  const words = new Map(await Promise.all([...new Set(subs.map((s) => s.language))].map(async (l) => [l, await wordsFor(l)] as const)));
   let sent = 0;
   const dead: string[] = [];
 
@@ -93,7 +116,7 @@ async function deliver(db: SupabaseClient, userId: string, pushIn: (language: st
     const { publicKey, privateKey } = await vapidKeys(db);
     webpush.setVapidDetails("mailto:support@primegramx.co.ke", publicKey, privateKey);
     await Promise.all(web.map(async (s) => {
-      const push = pushIn(s.language);
+      const push = pushIn(s.language, words.get(s.language) ?? null);
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh!, auth: s.auth! } },
@@ -114,7 +137,7 @@ async function deliver(db: SupabaseClient, userId: string, pushIn: (language: st
   if (sa) {
     const token = await fcmAccessToken(sa);
     for (const s of android) {
-      const push = pushIn(s.language);
+      const push = pushIn(s.language, words.get(s.language) ?? null);
       const res = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -174,7 +197,7 @@ Deno.serve(async (req) => {
         const { data: p } = await db.from("profiles").select("full_name, username").eq("id", row.from_user_id).maybeSingle();
         actor = (p?.full_name as string | null) || (p?.username as string | null) || null;
       }
-      return json(await deliver(db, row.user_id, (language) => buildPush(row, actor, language)));
+      return json(await deliver(db, row.user_id, (language, words) => buildPush(row, actor, language, words)));
     }
 
     // Signed-in user actions.
@@ -186,9 +209,7 @@ Deno.serve(async (req) => {
 
     if (request.action === "public_key") return json({ public_key: (await vapidKeys(db)).publicKey });
 
-    return json(await deliver(db, userId, (language) => ({
-      title: "PIXEL", body: language === "sw" ? "Arifa za simu zinafanya kazi ✅" : "Push notifications are working ✅", url: "/notifications", tag: "pixel-test",
-    })));
+    return json(await deliver(db, userId, testPush));
   } catch (e) {
     console.error("pixel-push", e);
     return json({ error: "Push failed" }, 500);

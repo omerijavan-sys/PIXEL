@@ -16,7 +16,7 @@ export const Logo = ({ className = "" }: { className?: string }) => {
           PIXEL
         </span>
         {/* Sits under the wordmark so the header keeps its width on small screens. */}
-        {IS_LITE && <b className="pointer-events-none absolute -bottom-1.5 right-0 rounded bg-zinc-100 px-1 text-[9px] font-extrabold uppercase leading-[12px] tracking-wider text-zinc-900">Lite</b>}
+        {IS_LITE && <b className="pointer-events-none absolute -bottom-1.5 end-0 rounded bg-zinc-100 px-1 text-[9px] font-extrabold uppercase leading-[12px] tracking-wider text-zinc-900">Lite</b>}
       </div>
     </div>
   );

@@ -58,7 +58,7 @@ export default function Birthdays() {
             <Link to={`/profile/${b.id}`} className="font-semibold hover:underline">{b.full_name || b.username}</Link>
             <p className="text-xs text-muted-foreground">{b.days_until === 0 ? tr("Today 🎉") : b.days_until === 1 ? tr("Tomorrow") : tr("In {days_until} days", { days_until: b.days_until })}</p>
           </div>
-          <Button size="sm" variant="secondary" asChild><Link to={`/messages?with=${b.id}`}><Cake className="mr-1 h-4 w-4" />{tr("Wish")}</Link></Button>
+          <Button size="sm" variant="secondary" asChild><Link to={`/messages?with=${b.id}`}><Cake className="me-1 h-4 w-4" />{tr("Wish")}</Link></Button>
         </Card>
       ))}
       <h2 className="font-semibold">{tr("On this day")}</h2>

@@ -25,14 +25,14 @@ export function CreateSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <SheetHeader className="text-left">
+        <SheetHeader className="text-start">
           <SheetTitle>{tr("Create")}</SheetTitle>
           <SheetDescription>{tr("What would you like to share?")}</SheetDescription>
         </SheetHeader>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {OPTIONS.map(({ label, hint, to, icon: Icon, color }) => (
             <button key={label} type="button" onClick={() => { onOpenChange(false); navigate(to); }}
-              className="flex items-center gap-3 rounded-xl border border-border p-3 text-left transition-colors hover:bg-muted">
+              className="flex items-center gap-3 rounded-xl border border-border p-3 text-start transition-colors hover:bg-muted">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${color}`}><Icon className="h-5 w-5" /></span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold">{label}</span>

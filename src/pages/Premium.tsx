@@ -236,7 +236,7 @@ const Premium = () => {
                       <BadgeIcon kind={plan.id} className="h-10 w-10 shrink-0" />
                       <div><h2 className="text-lg font-bold">{plan.name}</h2><p className="text-sm text-muted-foreground">{plan.tagline}</p></div>
                     </div>
-                    <p className="shrink-0 text-right"><b className="text-lg">{tr("KES {prices}", { prices: prices[plan.id]?.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for 30 days")}</span></p>
+                    <p className="shrink-0 text-end"><b className="text-lg">{tr("KES {prices}", { prices: prices[plan.id]?.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for 30 days")}</span></p>
                   </div>
                   <ul className="space-y-1.5 text-sm">{plan.perks.map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}</ul>
                   {plan.level < level ? (
@@ -261,7 +261,7 @@ const Premium = () => {
                     <BadgeIcon kind="verified" className="h-10 w-10 shrink-0" />
                     <div><h2 className="text-lg font-bold">{tr("Blue Verified")}</h2><p className="text-sm text-muted-foreground">{tr("The blue badge, and a video on your profile")}</p></div>
                   </div>
-                  <p className="shrink-0 text-right"><b className="text-lg">{tr("KES {prices}", { prices: blue.price_kes.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for {days} days", { days: blue.days ?? 30 })}</span></p>
+                  <p className="shrink-0 text-end"><b className="text-lg">{tr("KES {prices}", { prices: blue.price_kes.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for {days} days", { days: blue.days ?? 30 })}</span></p>
                 </div>
                 <ul className="space-y-1.5 text-sm">
                   {[tr("The blue Verified badge next to your name"), tr("A {seconds}-second video that loops behind your profile", { seconds: BLUE_VIDEO_SECONDS }), tr("It doesn't renew by itself")].map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}
@@ -280,7 +280,7 @@ const Premium = () => {
                           <input type="file" accept="video/*" className="hidden" disabled={busy === "video"} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void setVideo(file); }} />
                         </label>
                       </Button>
-                      {me.cover_video_url && <Button size="sm" variant="ghost" disabled={busy === "video"} onClick={() => void setVideo(null)}><Trash2 className="mr-1 h-4 w-4" />{tr("Remove video")}</Button>}
+                      {me.cover_video_url && <Button size="sm" variant="ghost" disabled={busy === "video"} onClick={() => void setVideo(null)}><Trash2 className="me-1 h-4 w-4" />{tr("Remove video")}</Button>}
                     </div>
                   </div>
                 )}
@@ -311,7 +311,7 @@ const Premium = () => {
             {me && (
               <Card id="style" className="space-y-4 p-4">
                 <h2 className="font-semibold">{tr("Your style")}</h2>
-                <div className="flex items-center gap-5 py-2 pl-2">
+                <div className="flex items-center gap-5 py-2 ps-2">
                   <ProfileRing accent={level >= 1 ? me.accent_color : null} effect={level >= (EFFECTS.find((e) => e.id === me.profile_effect)?.level ?? 9) ? me.profile_effect : null}>
                     <Avatar className="h-20 w-20"><AvatarImage src={me.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{me.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                   </ProfileRing>

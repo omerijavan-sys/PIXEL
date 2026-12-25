@@ -37,8 +37,8 @@ export function PollBlock({ postId, options }: { postId: string; options: string
         const count = votes.filter((v) => v.option_index === i).length;
         const pct = votes.length ? Math.round((count / votes.length) * 100) : 0;
         return (
-          <button key={i} onClick={() => void vote(i)} className={`relative w-full overflow-hidden rounded-lg border px-3 py-2 text-left text-sm ${mine === i ? "border-fuchsia-400" : "border-white/15"}`}>
-            <span className="absolute inset-y-0 left-0 bg-fuchsia-500/25" style={{ width: `${pct}%` }} />
+          <button key={i} onClick={() => void vote(i)} className={`relative w-full overflow-hidden rounded-lg border px-3 py-2 text-start text-sm ${mine === i ? "border-fuchsia-400" : "border-white/15"}`}>
+            <span className="absolute inset-y-0 start-0 bg-fuchsia-500/25" style={{ width: `${pct}%` }} />
             <span className="relative flex justify-between gap-2"><span>{option}</span><span className="text-zinc-300">{pct}% · {count}</span></span>
           </button>
         );

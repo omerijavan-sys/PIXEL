@@ -60,8 +60,8 @@ export function CommunityPostCard({ type, post, userId, avatar, heading, canMode
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Post options")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void copyLink()}><Link2 className="mr-2 h-4 w-4" />{tr("Copy link")}</DropdownMenuItem>
-              {(own || canModerate) && <DropdownMenuItem className="text-destructive" onSelect={() => void remove()}><Trash2 className="mr-2 h-4 w-4" />{tr("Remove post")}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => void copyLink()}><Link2 className="me-2 h-4 w-4" />{tr("Copy link")}</DropdownMenuItem>
+              {(own || canModerate) && <DropdownMenuItem className="text-destructive" onSelect={() => void remove()}><Trash2 className="me-2 h-4 w-4" />{tr("Remove post")}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -72,7 +72,7 @@ export function CommunityPostCard({ type, post, userId, avatar, heading, canMode
       <div className="flex items-center gap-4 px-4 py-3 text-sm text-muted-foreground">
         <CommentReaction type={type} id={post.id} userId={userId} initial={post.reactions} />
         <button type="button" onClick={() => setShowComments((shown) => !shown)} aria-expanded={showComments} className="flex items-center gap-1.5 py-1 font-semibold hover:text-foreground"><MessageCircle className="h-4 w-4" />{count === 1 ? tr("{count} comment", { count }) : tr("{count} comments", { count })}</button>
-        <span className="ml-auto text-xs"><ReportButton type={type} id={post.id} ownerId={authorId} /></span>
+        <span className="ms-auto text-xs"><ReportButton type={type} id={post.id} ownerId={authorId} /></span>
       </div>
       {showComments && <CommentsSection targetType={type} targetId={post.id} isOpen onClose={() => setShowComments(false)} onCountChange={setCount} canModerate={canModerate} />}
     </Card>

@@ -105,7 +105,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
   return (
     <>
       {isOpen && (
-        <div className="fixed bottom-20 right-3 z-[60] flex h-[min(28rem,calc(100dvh-6rem))] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111015]/95 shadow-elevated backdrop-blur-xl sm:bottom-24 sm:right-4">
+        <div className="fixed bottom-20 end-3 z-[60] flex h-[min(28rem,calc(100dvh-6rem))] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#111015]/95 shadow-elevated backdrop-blur-xl sm:bottom-24 sm:end-4">
           <div className="flex items-center justify-between p-3 border-b border-border bg-gradient-to-r from-primary to-accent">
             <div className="flex items-center gap-2">
               <Bot className="h-5 w-5 text-primary-foreground" />
@@ -161,7 +161,7 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
         <button
           onClick={() => setIsOpen(!isOpen)}
           aria-label={tr("Open Prime AI")}
-          className="fixed bottom-24 right-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-primary to-accent shadow-elevated ring-2 ring-primary/40 transition-transform hover:scale-105"
+          className="fixed bottom-24 end-4 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-primary to-accent shadow-elevated ring-2 ring-primary/40 transition-transform hover:scale-105"
         >
           <Bot className="h-7 w-7 text-primary-foreground" />
         </button>

@@ -113,7 +113,7 @@ const Sports = () => {
                     <p className="font-semibold truncate">{e.strHomeTeam}</p>
                     <p className="font-semibold truncate text-muted-foreground">{e.strAwayTeam}</p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     {e.intHomeScore !== null && e.intAwayScore !== null ? (
                       <div>
                         <p className="text-xl font-bold">{e.intHomeScore}</p>

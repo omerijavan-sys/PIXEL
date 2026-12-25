@@ -297,7 +297,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
               <div className="relative">
                 <button type="button" aria-label={tr("More")} onClick={() => setMenu((m) => !m)} className="rounded-full p-2 hover:bg-white/15"><MoreHorizontal className="h-5 w-5" /></button>
                 {menu && (
-                  <div className="absolute right-0 top-10 w-48 overflow-hidden rounded-xl bg-zinc-900 text-sm shadow-xl">
+                  <div className="absolute end-0 top-10 w-48 overflow-hidden rounded-xl bg-zinc-900 text-sm shadow-xl">
                     <button type="button" className="flex w-full items-center gap-2 px-4 py-3 hover:bg-white/10" onClick={() => { setMenu(false); onHighlight(); }}><Heart className="h-4 w-4" /> {tr("Add to highlight")}</button>
                     <button type="button" className="flex w-full items-center gap-2 px-4 py-3 text-red-400 hover:bg-white/10" onClick={() => { setMenu(false); void remove(); }}><Trash2 className="h-4 w-4" /> {tr("Delete story")}</button>
                   </div>
@@ -328,7 +328,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
             <button type="button" onClick={() => setSheet(true)} className="flex items-center gap-2 rounded-full bg-black/40 px-3 py-2 text-sm font-medium backdrop-blur">
               <Eye className="h-4 w-4" />
               {viewers === null ? tr("Seen by …") : viewers.length ? tr("Seen by {count}", { count: viewers.length }) : tr("No views yet")}
-              <span className="flex -space-x-2">
+              <span className="flex -space-x-2 rtl:space-x-reverse">
                 {(viewers ?? []).slice(0, 3).map((v) => (
                   <Avatar key={v.id} className="h-6 w-6 border-2 border-black"><AvatarImage src={v.avatar_url ?? undefined} /><AvatarFallback className="text-[10px]">{v.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 ))}
@@ -367,7 +367,7 @@ export function StoryViewer({ group, index, userId, paused: externalPause = fals
       {isOwn && (
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent side="bottom" className="max-h-[70vh] overflow-y-auto rounded-t-2xl">
-            <SheetHeader className="text-left"><SheetTitle className="flex items-center gap-2"><Eye className="h-5 w-5" /> {viewers?.length === 1 ? tr("{count} viewer", { count: viewers?.length ?? 0 }) : tr("{count} viewers", { count: viewers?.length ?? 0 })}</SheetTitle></SheetHeader>
+            <SheetHeader className="text-start"><SheetTitle className="flex items-center gap-2"><Eye className="h-5 w-5" /> {viewers?.length === 1 ? tr("{count} viewer", { count: viewers?.length ?? 0 }) : tr("{count} viewers", { count: viewers?.length ?? 0 })}</SheetTitle></SheetHeader>
             <div className="mt-3 space-y-1">
               {(viewers ?? []).map((v) => (
                 <div key={v.id} className="flex items-center gap-3 rounded-lg p-2">

@@ -91,7 +91,7 @@ export default function OAuthConsent() {
               {email && <p>{trRich("Signed in as <b>{email}</b>", { b: (t) => <span className="font-medium">{t}</span> }, { email })}</p>}
               {details?.redirect_uri && <p className="text-muted-foreground break-all">{tr("Returns to:")} {details.redirect_uri}</p>}
               {scopes.length > 0 && (
-                <ul className="list-disc pl-5 space-y-1">{scopes.map((s) => <li key={s}>{scopeLabel(s)}</li>)}</ul>
+                <ul className="list-disc ps-5 space-y-1">{scopes.map((s) => <li key={s}>{scopeLabel(s)}</li>)}</ul>
               )}
               <p className="text-muted-foreground">{tr("This does not bypass PIXEL's permissions.")}</p>
               <div className="flex gap-2">

@@ -92,7 +92,7 @@ export function MusicSearchDialog({ open, onOpenChange, onPick }: { open: boolea
   const spotify = results.filter((m) => m.source === "spotify");
   const own = results.filter((m) => m.source !== "spotify");
   const row = (m: PostMusic, i: number) => (
-    <button type="button" key={`${m.spotifyId ?? m.title}-${i}`} disabled={choosing} onClick={() => void choose(m)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted">
+    <button type="button" key={`${m.spotifyId ?? m.title}-${i}`} disabled={choosing} onClick={() => void choose(m)} className="flex w-full items-center gap-3 rounded-lg p-2 text-start hover:bg-muted">
       {m.art ? <img src={m.art} alt="" className="h-11 w-11 rounded object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded bg-muted"><Music className="h-4 w-4" /></div>}
       <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{m.title}</p><p className="truncate text-xs text-muted-foreground">{m.artist}</p></div>
       <span className="text-xs text-muted-foreground">{formatDuration(m.duration)}</span>
@@ -110,8 +110,8 @@ export function MusicSearchDialog({ open, onOpenChange, onPick }: { open: boolea
           </div>
         ) : (<>
         <div className="relative">
-          <Search className="absolute left-2 z-10 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input autoFocus className="pl-8" placeholder={tr("Search Spotify songs or artists")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Search className="absolute start-2 z-10 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input autoFocus className="ps-8" placeholder={tr("Search Spotify songs or artists")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="max-h-[55vh] space-y-1 overflow-y-auto">
           {(loading || choosing) && <Loader2 className="mx-auto my-3 h-5 w-5 animate-spin" />}
@@ -142,7 +142,7 @@ export function MusicPicker({ value, onChange }: { value: PostMusic | null; onCh
         </div>
       ) : (
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <Music className="mr-1 h-4 w-4" /> {tr("Add music")}
+          <Music className="me-1 h-4 w-4" /> {tr("Add music")}
         </Button>
       )}
       <MusicSearchDialog open={open} onOpenChange={setOpen} onPick={onChange} />

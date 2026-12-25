@@ -297,7 +297,7 @@ const PrivacySecurity = () => {
               </form>
             ) : (
               <Button variant="outline" className="w-full" disabled={mfaLoading} onClick={() => void beginMfaSetup()}>
-                <KeyRound className="mr-2 h-4 w-4" /> {mfaLoading ? tr("Starting setup…") : tr("Set up authenticator")}
+                <KeyRound className="me-2 h-4 w-4" /> {mfaLoading ? tr("Starting setup…") : tr("Set up authenticator")}
               </Button>
             )}
             <Button variant="outline" className="w-full" onClick={() => navigate("/reset-password")}>{tr("Change password")}</Button>

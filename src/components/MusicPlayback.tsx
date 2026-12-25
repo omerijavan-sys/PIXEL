@@ -85,7 +85,7 @@ export function MusicPlayback({ music, play: wantPlay = true, className = "" }: 
       <Music className="h-3.5 w-3.5" />
       <span className="max-w-[60vw] truncate">{music.title}{music.artist ? ` · ${music.artist}` : ""}</span>
       {music.url && <audio ref={audio} src={music.url} preload="auto" />}
-      <div ref={host} aria-hidden="true" className="pointer-events-none fixed -left-[400px] top-0 h-[200px] w-[200px] opacity-0" />
+      <div ref={host} aria-hidden="true" className="pointer-events-none fixed -start-[400px] top-0 h-[200px] w-[200px] opacity-0" />
     </div>
   );
 }

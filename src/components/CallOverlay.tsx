@@ -124,11 +124,11 @@ export const CallOverlay = ({
   const remotePictureOff = video && isConnected && remote.videoOff && !remote.sharing;
   const bigIsMine = video && swapped;
   const remoteClass = bigIsMine
-    ? "absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl"
+    ? "absolute end-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl"
     : `absolute inset-0 h-full w-full bg-black ${remote.sharing ? "object-contain" : "object-cover"}`;
   const localClass = bigIsMine
     ? `absolute inset-0 h-full w-full bg-black ${isSharing ? "object-contain" : "object-cover"} ${!isSharing && facing === "user" ? "-scale-x-100" : ""}`
-    : `absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl ${!isSharing && facing === "user" ? "-scale-x-100" : ""}`;
+    : `absolute end-4 top-[calc(4.5rem+env(safe-area-inset-top))] z-20 h-40 w-28 cursor-pointer rounded-2xl border-2 border-white/20 bg-black object-cover shadow-xl ${!isSharing && facing === "user" ? "-scale-x-100" : ""}`;
 
   return (
     <div ref={overlayRef} role="dialog" aria-modal="true" aria-label={video ? tr("Video call") : tr("Voice call")}
@@ -139,7 +139,7 @@ export const CallOverlay = ({
         : <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />}
       {video && <video ref={localVideoRef} autoPlay playsInline muted aria-label={tr("Your camera. Tap to swap.")} className={localClass}
         onClick={(event) => { if (!bigIsMine) { event.stopPropagation(); setSwapped(true); } }} />}
-      {video && isVideoOff && !isSharing && <div className={`pointer-events-none z-20 flex items-center justify-center bg-zinc-900 ${bigIsMine ? "absolute inset-0" : "absolute right-4 top-[calc(4.5rem+env(safe-area-inset-top))] h-40 w-28 rounded-2xl"}`}><VideoOffIcon className="h-6 w-6 text-white/60" /></div>}
+      {video && isVideoOff && !isSharing && <div className={`pointer-events-none z-20 flex items-center justify-center bg-zinc-900 ${bigIsMine ? "absolute inset-0" : "absolute end-4 top-[calc(4.5rem+env(safe-area-inset-top))] h-40 w-28 rounded-2xl"}`}><VideoOffIcon className="h-6 w-6 text-white/60" /></div>}
 
       {(!video || !isConnected || (remotePictureOff && !bigIsMine)) && (
         <div className="z-10 flex flex-1 items-center justify-center">
@@ -161,7 +161,7 @@ export const CallOverlay = ({
       )}
 
       {isConnected && (
-        <div className={`absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] z-30 flex max-w-[calc(100%-9rem)] flex-col gap-1.5 transition-opacity ${video && !controls ? "opacity-0" : "opacity-100"}`}>
+        <div className={`absolute start-4 top-[calc(1rem+env(safe-area-inset-top))] z-30 flex max-w-[calc(100%-9rem)] flex-col gap-1.5 transition-opacity ${video && !controls ? "opacity-0" : "opacity-100"}`}>
           {video && <div className="flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 text-sm text-white backdrop-blur">
             <span className="truncate font-medium">{name}</span>
             <span className="font-mono text-white/80">{formatDuration(callDuration)}</span>

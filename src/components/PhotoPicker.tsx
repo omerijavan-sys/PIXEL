@@ -14,7 +14,7 @@ function Thumb({ file, label, onRemove, disabled }: { file: File; label: string;
   return (
     <li className="relative shrink-0">
       {url && <img src={url} alt={label} className="h-16 w-16 rounded-lg object-cover" />}
-      <button type="button" disabled={disabled} onClick={onRemove} aria-label={tr("Remove {label}", { label })} className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/80 text-white ring-1 ring-white/30"><X className="h-3.5 w-3.5" /></button>
+      <button type="button" disabled={disabled} onClick={onRemove} aria-label={tr("Remove {label}", { label })} className="absolute -end-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/80 text-white ring-1 ring-white/30"><X className="h-3.5 w-3.5" /></button>
     </li>
   );
 }

@@ -1,6 +1,6 @@
 import { setDefaultOptions, type Locale } from "date-fns";
 import { enUS } from "date-fns/locale/en-US";
-import { swahiliNotice } from "../../supabase/functions/pixel-push/notices-sw";
+import { swahiliNotice, swahiliNumbered } from "../../supabase/functions/pixel-push/notices-sw";
 
 export { noticeInSwahili } from "../../supabase/functions/pixel-push/notices-sw";
 
@@ -53,15 +53,4 @@ export const swahiliDates: Locale = {
 
 setDefaultOptions({ locale: swahiliDates });
 
-/** Database errors with a number in them. */
-const PATTERNS: [RegExp, string][] = [
-  [/^This call is full\. (\d+) people is the most for a video call\.$/, "Simu hii imejaa. Simu ya video inaweza kuwa na watu $1 tu."],
-  [/^This call is full\. (\d+) people is the most for a voice call\.$/, "Simu hii imejaa. Simu ya sauti inaweza kuwa na watu $1 tu."],
-  [/^You need (\d+) more tokens$/, "Unahitaji tokeni $1 zaidi"],
-  [/^For security purposes, you can only request this after (\d+) seconds?\.?$/, "Kwa usalama, subiri sekunde $1 kabla ya kuomba tena."],
-];
-
-export function swNotice(text: string): string | null {
-  for (const [pattern, swahili] of PATTERNS) if (pattern.test(text)) return text.replace(pattern, swahili);
-  return swahiliNotice(text);
-}
+export const swNotice = (text: string): string | null => swahiliNumbered(text.replace(/ seconds?\.?$/, " seconds.")) ?? swahiliNotice(text);

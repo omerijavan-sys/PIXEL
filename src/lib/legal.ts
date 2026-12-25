@@ -76,6 +76,7 @@ export const legalPages = {
         "Date of birth: used to check your age. It is stored privately and never shown on your profile. If you add a birthday under Birthdays yourself, the people you choose are told the day, not the year.",
         "What you share: posts, reels, stories, comments, reactions, groups, pages, events, listings, jobs, fundraisers and profile details.",
         "Messages and calls: the messages, photos, voice notes, documents and polls you send, how you voted in a chat's poll (which people in that chat can see), who you called and when, and whose message requests you accepted or declined. We don't record calls, and who joined a group call isn't kept once it ends. You can change a message for 15 minutes, and unsend it, which deletes it for everyone, though a copy stays with our team if it was already reported. If a chat has disappearing messages, new ones are deleted for everyone after the time chosen there, unless they were reported; people may have saved them first. Messages are not end-to-end encrypted.",
+        "Live video: we don't record it. The host's own phone does, and nothing is kept unless the host shares the replay afterwards. Then the host's followers can watch it, with the chat, until the host deletes it. You can ask the host to remove something you wrote, or report it.",
         "Connections and activity: friends, followers, people you block, stories and reels you viewed, and when you were last active if you leave Activity status on.",
         "Aura: counted from the reactions, comments, followers and Aura you get. Other people see it only if you join a season. We also store what you got from the shop, which shows on your profile while you wear it, and your crew, which its members and people who see your Aura can see.",
         "Reports and appeals you send us, including a copy of the reported content.",
@@ -106,7 +107,7 @@ export const legalPages = {
         "GitHub: hosting the website and the Android download.",
       ], text: ["Some of these companies store data outside your country, including outside Kenya."] },
       { title: "How long we keep it", text: [
-        "We keep your data while you have an account. Deleting a post, message or story removes it from PIXEL, and deleting a post, story or listing deletes its photo or video too, unless someone has reported it and we still need to review it. Deleting your account removes what the Delete your account page lists.",
+        "We keep your data while you have an account. Deleting a post, message or story removes it from PIXEL, and deleting a post, story, listing or Live replay deletes its photo or video too, unless someone has reported it and we still need to review it. Deleting your account removes what the Delete your account page lists.",
         "We keep reports, suspensions and moderation records after an account is deleted, so that people can't avoid a suspension by starting again. When a moderator removes something, its photo or video is deleted too. If it may show harm to a child, we take it offline and keep a locked copy as evidence. Backups are replaced over time.",
       ] },
       { title: "Your choices and rights", text: [

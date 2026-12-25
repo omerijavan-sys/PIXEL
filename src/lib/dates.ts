@@ -1,6 +1,7 @@
 /** Helpers for dates people type as day, month and year. */
 
-import { dateLocale } from "@/lib/i18n";
+import { format } from "date-fns";
+import { dateLocale, language } from "@/lib/i18n";
 
 export type DateParts = { day: string; month: string; year: string };
 
@@ -45,3 +46,7 @@ export function spellDate(iso: string): string {
   if (!toParts(iso).day) return "";
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString(dateLocale ?? "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+/** "Fri, 25 Dec · 3:00 PM", in the order each language puts it. */
+export const shortEventTime = (date: Date): string => (language === "en" || language === "sw" ? format(date, "EEE, d MMM · h:mm a")
+  : date.toLocaleString(dateLocale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));

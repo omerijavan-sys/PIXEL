@@ -161,8 +161,8 @@ function Members({ role }: { role: TeamRole }) {
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="absolute left-3 z-10 top-3 h-4 w-4 text-muted-foreground" />
-        <Input className="pl-9" placeholder="Search by name or username" aria-label="Search members" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Search className="absolute start-3 z-10 top-3 h-4 w-4 text-muted-foreground" />
+        <Input className="ps-9" placeholder="Search by name or username" aria-label="Search members" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => <Button key={f.id} size="sm" variant={filter === f.id ? "default" : "secondary"} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label}</Button>)}

@@ -258,7 +258,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
               <div key={comment.id} className="space-y-2">
                 {renderComment(comment, false)}
                 {replies.length > 0 && (
-                  <div className="ml-9 space-y-2 border-l border-white/10 pl-3">
+                  <div className="ms-9 space-y-2 border-s border-white/10 ps-3">
                     {hiddenCount > 0 && (
                       <button
                         type="button"

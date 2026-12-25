@@ -271,7 +271,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
       <div className="h-full flex flex-col">
         <div className="p-3 border-b border-border flex items-center gap-1 sm:gap-3 shrink-0">
           <Button variant="ghost" size="icon" className="shrink-0" aria-label={tr("Back to groups")} onClick={() => { setSelectedGroup(null); void refetchGroups(); }}><ArrowLeft className="h-5 w-5" /></Button>
-          <button type="button" disabled={!group} aria-label={tr("About {name}", { name: group?.name ?? "" })} className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-3" onClick={() => setShowPeople(true)}>
+          <button type="button" disabled={!group} aria-label={tr("About {name}", { name: group?.name ?? "" })} className="flex min-w-0 flex-1 items-center gap-2 text-start sm:gap-3" onClick={() => setShowPeople(true)}>
             <GroupFace url={group?.avatar_url} className="h-9 w-9" />
             <span className="min-w-0"><h3 className="truncate font-semibold">{group?.name}</h3>
               {!!group?.disappear_after && <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Timer className="h-3 w-3 shrink-0" /><span className="truncate">{timerName(group.disappear_after)}</span></span>}</span>
@@ -281,16 +281,16 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("Start video call")} title={tr("Start video call")} onClick={() => void startCall("video")}><Video className="h-5 w-5" /></Button>
           </>}
           {group?.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={tr("Muted")} />}
-          <Button variant="outline" size="sm" className="hidden shrink-0 sm:inline-flex" aria-label={tr("People")} onClick={() => setShowPeople(true)}><Users className="mr-1.5 h-4 w-4" />{tr("People")}</Button>
+          <Button variant="outline" size="sm" className="hidden shrink-0 sm:inline-flex" aria-label={tr("People")} onClick={() => setShowPeople(true)}><Users className="me-1.5 h-4 w-4" />{tr("People")}</Button>
           {group && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("More conversation options")}><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[200px] border-white/10 bg-[#15131a] text-zinc-100">
-              <DropdownMenuItem onSelect={() => setSearching(true)}><Search className="mr-2 h-4 w-4" />{tr("Search in chat")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setSearching(true)}><Search className="me-2 h-4 w-4" />{tr("Search in chat")}</DropdownMenuItem>
               <DropdownMenuItem disabled={muting} onSelect={() => void toggleMute(group)}>
-                {group.muted ? <Bell className="mr-2 h-4 w-4" /> : <BellOff className="mr-2 h-4 w-4" />}{group.muted ? tr("Turn on notifications") : tr("Mute notifications")}
+                {group.muted ? <Bell className="me-2 h-4 w-4" /> : <BellOff className="me-2 h-4 w-4" />}{group.muted ? tr("Turn on notifications") : tr("Mute notifications")}
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowPeople(true)}><Users className="mr-2 h-4 w-4" />{tr("Group details and people")}</DropdownMenuItem>
-              {group.owner && <DropdownMenuItem onSelect={() => setTimerOpen(true)}><Timer className="mr-2 h-4 w-4" />{tr("Disappearing messages")}</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => setShowPeople(true)}><Users className="me-2 h-4 w-4" />{tr("Group details and people")}</DropdownMenuItem>
+              {group.owner && <DropdownMenuItem onSelect={() => setTimerOpen(true)}><Timer className="me-2 h-4 w-4" />{tr("Disappearing messages")}</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>}
         </div>
@@ -376,7 +376,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
           <Button variant="ghost" size="icon" aria-label={tr("Back to messages")} onClick={onBack}><ArrowLeft className="h-5 w-5" /></Button>
           <h3 className="font-semibold">{tr("Group chats")}</h3>
         </div>
-        <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> {tr("New")}</Button>
+        <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 me-1" /> {tr("New")}</Button>
       </div>
       <div className="flex-1 overflow-y-auto">
         {invites.map((invite) => (
@@ -396,7 +396,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
         {isPending && <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin" aria-label={tr("Loading")} />}
         {!failed && !isPending && groups.length === 0 && invites.length === 0 && <p className="text-center text-muted-foreground text-sm py-12">{tr("No groups yet. Create one!")}</p>}
         {groups.map(group => (
-          <button type="button" key={group.id} onClick={() => setSelectedGroup(group.id)} className="w-full p-4 text-left hover:bg-accent/10 transition-colors flex items-center gap-3">
+          <button type="button" key={group.id} onClick={() => setSelectedGroup(group.id)} className="w-full p-4 text-start hover:bg-accent/10 transition-colors flex items-center gap-3">
             <GroupFace url={group.avatar_url} />
             <div className="min-w-0 flex-1">
               <p className={`truncate text-sm ${group.unread ? "font-bold" : "font-medium"}`}>{group.name}</p>

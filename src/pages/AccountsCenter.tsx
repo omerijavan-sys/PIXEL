@@ -25,7 +25,7 @@ function AccountRow({ account, onUnlink }: { account: Shown; onUnlink?: () => vo
           <p className="truncate font-medium">{first?.name || tr("Account")}{account.is_me ? ` ${tr("(you)")}` : ""}</p>
           <p className="truncate text-xs text-muted-foreground">{account.email_hint || tr("No email")}</p>
         </div>
-        {onUnlink && <Button size="sm" variant="outline" onClick={onUnlink}><Unlink className="mr-1 h-4 w-4" /> {tr("Unlink")}</Button>}
+        {onUnlink && <Button size="sm" variant="outline" onClick={onUnlink}><Unlink className="me-1 h-4 w-4" /> {tr("Unlink")}</Button>}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {APPS.map((a) => {
@@ -114,7 +114,7 @@ const AccountsCenter = () => {
 
         <Card className="space-y-3 p-4">
           <p className="font-semibold">{tr("Link another account")}</p>
-          <ol className="list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
+          <ol className="list-decimal space-y-1 ps-4 text-xs text-muted-foreground">
             <li>{tr("Show a code here.")}</li>
             <li>{tr("Sign in to your other account in any of the four apps, open Accounts Center there and type the code.")}</li>
           </ol>
@@ -122,7 +122,7 @@ const AccountsCenter = () => {
             <div className="space-y-2 text-center">
               <p className="font-mono text-3xl tracking-[0.3em]">{code.code}</p>
               <p className="text-xs text-muted-foreground">{tr("Works once, for {minutes}. Never give it to anyone else.", { minutes })}</p>
-              <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(code.code); toast.success(tr("Copied")); }}><Copy className="mr-1 h-4 w-4" /> {tr("Copy")}</Button>
+              <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(code.code); toast.success(tr("Copied")); }}><Copy className="me-1 h-4 w-4" /> {tr("Copy")}</Button>
             </div>
           ) : (
             <Button className="w-full" disabled={busy || linked.length >= 5} onClick={showCode}>{linked.length >= 5 ? tr("Unlink one first") : tr("Show my code")}</Button>

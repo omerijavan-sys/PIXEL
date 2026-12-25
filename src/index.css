@@ -363,3 +363,7 @@ html[data-calm] *::after {
 
 /* The message a search or a reply jumped to. */
 .found-message { border-radius: 1rem; background-color: hsl(var(--primary) / 0.2); transition: background-color 0.3s; }
+
+/* Languages written from right to left: arrows point the other way, and what people type follows its own language. */
+[dir="rtl"] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right, .lucide-send, .lucide-reply, .lucide-forward, .lucide-log-out):not([dir="ltr"] *) { transform: scaleX(-1); }
+[dir="rtl"] :is(input, textarea, p, blockquote) { unicode-bidi: plaintext; }

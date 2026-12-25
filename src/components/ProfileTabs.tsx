@@ -118,7 +118,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           <button key={t.id} onClick={() => setTab(t.id)}
             className={`relative shrink-0 px-4 py-3 text-sm font-semibold ${tab === t.id ? "text-primary" : "text-muted-foreground"}`}>
             {t.label}
-            {t.id === "friends" && friends.length > 0 && <span className="ml-1 text-xs font-normal">{friends.length}</span>}
+            {t.id === "friends" && friends.length > 0 && <span className="ms-1 text-xs font-normal">{friends.length}</span>}
             {tab === t.id && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded bg-primary" />}
           </button>
         ))}
@@ -171,7 +171,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           {reels.map((r) => (
             <Link key={r.id} to={`/reels/${r.id}`} className="relative aspect-[9/16] overflow-hidden rounded bg-muted">
               <ProtectedVideo src={r.video_url} bucket="reels" className="h-full w-full object-cover" muted />
-              <Play className="absolute right-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
+              <Play className="absolute end-1.5 top-1.5 h-4 w-4 text-white drop-shadow" />
             </Link>
           ))}
         </div>

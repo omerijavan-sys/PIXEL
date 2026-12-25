@@ -68,7 +68,7 @@ const AuraRecap = () => {
             alt={`${stageOf(recap.stage).name}. ${recapLine(recap)}. ${recapNumbers(recap).map((n) => n.join(" ")).join(", ")}.`} />
             : <div className="aspect-[9/16] w-full animate-pulse rounded-3xl bg-white/5" />}
           {inApp ? <p className="text-center text-sm text-muted-foreground">{tr("Take a screenshot to share it.")}</p>
-            : <Button className="w-full" disabled={!picture} onClick={() => void share()}><Share2 className="mr-2 h-4 w-4" />{tr("Share")}</Button>}
+            : <Button className="w-full" disabled={!picture} onClick={() => void share()}><Share2 className="me-2 h-4 w-4" />{tr("Share")}</Button>}
           {recap.done && !!recap.tokens && <p className="text-center text-sm">{trRich("You got <b>{tokens} tokens</b>. <shop>Go to the shop</shop>", { b: (t) => <b>{t}</b>, shop: (t) => <Link to="/aura/shop" className="text-primary underline">{t}</Link> }, { tokens: recap.tokens })}</p>}
           {recap.supporters.length > 0 && (
             <Card className="p-4">

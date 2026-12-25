@@ -256,7 +256,7 @@ const Friends = () => {
   );
 
   const count = (value: number) => value > 0 && (
-    <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{value}</span>
+    <span className="ms-1.5 rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{value}</span>
   );
 
   return (
@@ -272,8 +272,8 @@ const Friends = () => {
             </p>
           </div>
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search people")} className="pl-9" aria-label={tr("Search people")} />
+            <Search className="pointer-events-none absolute start-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search people")} className="ps-9" aria-label={tr("Search people")} />
           </div>
         </div>
 
@@ -307,7 +307,7 @@ const Friends = () => {
               <h2 className="mb-3 font-semibold">{tr("People you may know")}</h2>
               {visibleSuggestions.length ? <div className="space-y-2">
                 {visibleSuggestions.map((person) => row(person, <>
-                  <Button size="sm" disabled={busyId === person.id} onClick={() => void addFriend(person)}><UserPlus className="mr-1.5 h-4 w-4" />{tr("Add friend")}</Button>
+                  <Button size="sm" disabled={busyId === person.id} onClick={() => void addFriend(person)}><UserPlus className="me-1.5 h-4 w-4" />{tr("Add friend")}</Button>
                   <Button size="sm" variant="secondary" onClick={() => dismiss(person)}>{tr("Remove")}</Button>
                 </>, about(person), true))}
               </div> : empty(<UsersRound className="h-8 w-8" />, tr("No suggestions right now"),
@@ -318,18 +318,18 @@ const Friends = () => {
             <TabsContent value="friends" className="mt-4 space-y-2">
               {visibleFriends.length ? visibleFriends.map((person) => row(person,
                 <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void unfriend(person)} aria-label={tr("Unfriend {displayName}", { displayName: displayName(person) })}>
-                  <UserMinus className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{tr("Unfriend")}</span>
+                  <UserMinus className="h-4 w-4 sm:me-1.5" /><span className="hidden sm:inline">{tr("Unfriend")}</span>
                 </Button>,
                 person.profile?.username ? `@${person.profile.username}` : null,
               )) : empty(<UsersRound className="h-8 w-8" />, query ? tr("No matching friends") : tr("No friends yet"),
                 tr("Friends see your friends-only posts and profile details. Following someone doesn't make them a friend."),
-                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}><UserPlus className="mr-2 h-4 w-4" />{tr("Find friends")}</Button>)}
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}><UserPlus className="me-2 h-4 w-4" />{tr("Find friends")}</Button>)}
             </TabsContent>
 
             <TabsContent value="sent" className="mt-4 space-y-2">
               {visibleOutgoing.length ? visibleOutgoing.map((person) => row(person,
                 <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void cancel(person)}>
-                  <X className="mr-1 h-4 w-4" />{tr("Cancel")}
+                  <X className="me-1 h-4 w-4" />{tr("Cancel")}
                 </Button>,
                 tr("Request sent"),
               )) : empty(<UserPlus className="h-8 w-8" />, tr("No sent requests"), tr("Friend requests you send will wait here until they're answered."))}

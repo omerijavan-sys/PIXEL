@@ -333,14 +333,14 @@ const Auth = () => {
             <div className="space-y-2">
               <Label htmlFor="password">{tr("Password")}</Label>
               <div className="relative">
-                <Input id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="pr-10" />
-                <button type="button" onClick={() => setShowPassword((s) => !s)} aria-label={showPassword ? tr("Hide password") : tr("Show password")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground">
+                <Input id="password" type={showPassword ? "text" : "password"} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="pe-10" />
+                <button type="button" onClick={() => setShowPassword((s) => !s)} aria-label={showPassword ? tr("Hide password") : tr("Show password")} className="absolute end-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
             {isLogin && (
-              <div className="text-right">
+              <div className="text-end">
                 <button type="button" onClick={() => setShowForgotPassword(true)} className="text-sm text-primary hover:underline inline-flex items-center gap-1">
                   <KeyRound className="h-3 w-3" />
                   {tr("Forgot password?")}

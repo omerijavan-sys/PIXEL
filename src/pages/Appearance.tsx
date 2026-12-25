@@ -30,7 +30,7 @@ const Appearance = () => {
           <div role="radiogroup" aria-labelledby="theme" className="grid grid-cols-2 gap-3">
             {THEMES.map((name) => (
               <button key={name} type="button" role="radio" aria-checked={theme === name} data-theme={name} onClick={() => setAppearance({ theme: name })}
-                className={`overflow-hidden rounded-xl border bg-white/[0.04] text-left transition-colors ${theme === name ? "border-primary ring-1 ring-primary" : "border-white/10 hover:border-white/25"}`}>
+                className={`overflow-hidden rounded-xl border bg-white/[0.04] text-start transition-colors ${theme === name ? "border-primary ring-1 ring-primary" : "border-white/10 hover:border-white/25"}`}>
                 <span className="block h-16" style={{ background: "var(--gradient-primary)" }} />
                 <span className="flex items-center justify-between gap-2 p-3 text-sm font-medium">{NAMES[name]}{theme === name && <Check className="h-4 w-4 shrink-0 text-primary" />}</span>
               </button>

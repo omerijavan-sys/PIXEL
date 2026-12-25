@@ -43,7 +43,7 @@ const Tile = ({ person, you, stream, camera, muted, speaking, connected, mirrore
             <AvatarImage src={person.avatar_url ?? undefined} alt="" className="object-cover" />
             <AvatarFallback className="bg-gradient-to-br from-fuchsia-500/50 to-violet-700/50 text-2xl font-semibold text-white">{person.username[0]?.toUpperCase()}</AvatarFallback>
           </Avatar>}
-      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
+      <span className="absolute bottom-2 start-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
         {!connected ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" /> : muted && <MicOff className="h-3 w-3 shrink-0 text-rose-400" />}
         <span className="truncate">{name}</span>
       </span>
@@ -87,8 +87,8 @@ export const GroupCallScreen = ({ name, type, view, userId, small, mirrored, onS
     return (
       <>
         {voices}
-        <div className="fixed right-3 top-[calc(8.5rem+env(safe-area-inset-top))] z-[90] flex items-center gap-1 rounded-full border border-fuchsia-300/30 bg-black/85 p-1 text-white shadow-lg shadow-fuchsia-500/20 backdrop-blur">
-          <button type="button" aria-label={tr("Back to the call in {name}", { name })} onClick={() => onSmall(false)} className="flex items-center gap-2 rounded-full py-1.5 pl-3 pr-2 text-sm font-medium hover:bg-white/10">
+        <div className="fixed end-3 top-[calc(8.5rem+env(safe-area-inset-top))] z-[90] flex items-center gap-1 rounded-full border border-fuchsia-300/30 bg-black/85 p-1 text-white shadow-lg shadow-fuchsia-500/20 backdrop-blur">
+          <button type="button" aria-label={tr("Back to the call in {name}", { name })} onClick={() => onSmall(false)} className="flex items-center gap-2 rounded-full py-1.5 ps-3 pe-2 text-sm font-medium hover:bg-white/10">
             {type === "video" ? <Video className="h-4 w-4 text-fuchsia-300" /> : <Phone className="h-4 w-4 text-fuchsia-300" />}
             <span className="max-w-28 truncate">{name}</span>
             {view?.joinedAt && <span className="text-xs text-white/70"><Clock since={view.joinedAt} /></span>}

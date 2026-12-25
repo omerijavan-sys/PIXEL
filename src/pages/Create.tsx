@@ -341,7 +341,7 @@ const Create = () => {
                           className={`block h-16 w-16 overflow-hidden rounded-lg border-2 ${item.id === current.id ? "border-primary" : "border-transparent"}`}>
                           <img src={item.preview} alt="" className="h-full w-full object-cover" />
                         </button>
-                        <span aria-hidden className="pointer-events-none absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] font-semibold text-white">{index + 1}</span>
+                        <span aria-hidden className="pointer-events-none absolute start-1 top-1 rounded bg-black/70 px-1 text-[10px] font-semibold text-white">{index + 1}</span>
                       </li>
                     ))}
                     {media.length < MAX_PHOTOS && (
@@ -468,7 +468,7 @@ const Create = () => {
               </div>
 
               <Button type="submit" disabled={loading || (!media.length && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90 transition-opacity">
-                {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{progress || (scheduleOn && canSchedule ? tr("Scheduling...") : tr("Posting..."))}</>) : scheduleOn && canSchedule ? tr("Schedule Post") : tr("Share Post")}
+                {loading ? (<><Loader2 className="me-2 h-4 w-4 animate-spin" />{progress || (scheduleOn && canSchedule ? tr("Scheduling...") : tr("Posting..."))}</>) : scheduleOn && canSchedule ? tr("Schedule Post") : tr("Share Post")}
               </Button>
               <Button type="button" variant="ghost" className="w-full gap-2" disabled={loading || (!caption.trim() && !pollOptions.some((option) => option.trim()))} onClick={saveDraft}>
                 <FileText className="h-4 w-4" /> {tr("Save draft")}
@@ -483,7 +483,7 @@ const Create = () => {
           <ul className="space-y-2">
             {drafts.map((draft) => (
               <li key={draft.id} className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04]">
-                <button type="button" onClick={() => openDraft(draft)} className="min-w-0 flex-1 p-3 text-left">
+                <button type="button" onClick={() => openDraft(draft)} className="min-w-0 flex-1 p-3 text-start">
                   <span className="line-clamp-2 break-words text-sm">{draft.caption.trim() || tr("Poll")}</span>
                   <span className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(draft.savedAt), { addSuffix: true })}</span>
                 </button>

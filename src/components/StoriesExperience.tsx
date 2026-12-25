@@ -384,7 +384,7 @@ export function StoriesExperience() {
           {!ownGroup && (
             <button
               onClick={() => user ? fileInputRef.current?.click() : toast.info(tr("Sign in to share a story."))}
-              className="relative flex h-48 w-28 shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
+              className="relative flex h-48 w-28 shrink-0 flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-start"
               aria-label={tr("Create story")}
             >
               <div className="h-[72%] w-full overflow-hidden bg-zinc-800">
@@ -406,7 +406,7 @@ export function StoriesExperience() {
               <div key={group.userId} className="relative h-48 w-28 shrink-0">
                 <button
                   onClick={() => openGroup(group)}
-                  className="relative h-full w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-left"
+                  className="relative h-full w-full overflow-hidden rounded-xl border border-white/10 bg-zinc-900 text-start"
                   aria-label={isOwn ? tr("Open your story") : tr("Open {username}'s story", { username: group.profile?.username ?? tr("PIXEL user") })}
                 >
                   {cover.media_type === "video" && cover.video_url
@@ -414,7 +414,7 @@ export function StoriesExperience() {
                     : <ProtectedImage src={cover.image_url} bucket="posts" alt="" className="h-full w-full object-cover" />}
                   <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/70" />
                   {group.profile?.cover_url && <img src={group.profile.cover_url} alt="" className="absolute inset-x-0 top-0 h-14 w-full object-cover opacity-90 [mask-image:linear-gradient(to_bottom,black,transparent)]" />}
-                  <span className={`absolute left-2 top-2 rounded-full p-[2px] ${!isOwn && group.stories.every((story) => seen.has(story.id)) ? "bg-white/40" : "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-primary"}`}>
+                  <span className={`absolute start-2 top-2 rounded-full p-[2px] ${!isOwn && group.stories.every((story) => seen.has(story.id)) ? "bg-white/40" : "bg-gradient-to-tr from-amber-400 via-fuchsia-500 to-primary"}`}>
                     <Avatar className="h-9 w-9 border-2 border-zinc-900">
                       <AvatarImage src={group.profile?.avatar_url ?? undefined} />
                       <AvatarFallback>{group.profile?.username?.[0]?.toUpperCase() ?? "?"}</AvatarFallback>
@@ -428,7 +428,7 @@ export function StoriesExperience() {
                   <button
                     onClick={() => fileInputRef.current?.click()}
                     aria-label={tr("Add to your story")}
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
+                    className="absolute end-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -447,7 +447,7 @@ export function StoriesExperience() {
               <button
                 key={highlight.id}
                 onClick={() => { setHighlightsOpen(false); void openHighlight(highlight); }}
-                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted"
+                className="flex w-full items-center gap-3 rounded-lg p-2 text-start hover:bg-muted"
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted"><Heart className="h-4 w-4 text-primary" /></span>
                 <span className="min-w-0 flex-1">
@@ -478,7 +478,7 @@ export function StoriesExperience() {
             {selectedFiles.map((file) => <span key={`${file.name}-${file.lastModified}`} className="max-w-full truncate rounded bg-muted px-2 py-1 text-xs">{file.name}</span>)}
           </div>
           <Button onClick={() => void publishStories()} disabled={uploading}>
-            {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+            {uploading ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : <Plus className="me-2 h-4 w-4" />}
             {tr("Share stories")}
           </Button>
         </DialogContent>
@@ -490,7 +490,7 @@ export function StoriesExperience() {
           <p className="text-sm text-muted-foreground">{tr("Only you can see this list. Close Friends stories are shared only with these accounts.")}</p>
           <div className="max-h-80 space-y-2 overflow-y-auto">
             {closeFriends.map((friend) => (
-              <button key={friend.id} onClick={() => void toggleCloseFriend(friend)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted">
+              <button key={friend.id} onClick={() => void toggleCloseFriend(friend)} className="flex w-full items-center gap-3 rounded-lg p-2 text-start hover:bg-muted">
                 <Avatar className="h-9 w-9"><AvatarImage src={friend.avatar_url ?? undefined} /><AvatarFallback>{friend.username?.[0]?.toUpperCase()}</AvatarFallback></Avatar>
                 <span className="flex-1 text-sm font-medium">{friend.username}</span>
                 <span className="text-xs text-primary">{friend.selected ? tr("Added") : tr("Add")}</span>
@@ -508,14 +508,14 @@ export function StoriesExperience() {
           <div className="max-h-72 space-y-2 overflow-y-auto">
             {highlights.filter((highlight) => highlight.owner_id === user?.id).map((highlight) => (
               <Button key={highlight.id} variant="outline" className="w-full justify-start" onClick={() => void addStoryToHighlight(highlight)}>
-                <Heart className="mr-2 h-4 w-4" /> {highlight.title}
+                <Heart className="me-2 h-4 w-4" /> {highlight.title}
               </Button>
             ))}
             {!highlights.some((highlight) => highlight.owner_id === user?.id) && (
               <p className="py-2 text-sm text-muted-foreground">{tr("No highlights yet. Create one for this story.")}</p>
             )}
             <Button className="w-full" onClick={() => { setHighlightPickerOpen(false); void createHighlight(); }}>
-              <Plus className="mr-2 h-4 w-4" /> {tr("Create a highlight")}
+              <Plus className="me-2 h-4 w-4" /> {tr("Create a highlight")}
             </Button>
           </div>
         </DialogContent>

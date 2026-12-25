@@ -43,7 +43,7 @@ export function ShareToPicker({ disabledReason, onChange }: { disabledReason?: s
         const on = !disabledReason && !t.blocked && picked.has(targetKey(t));
         return (
           <button key={targetKey(t)} type="button" onClick={() => toggle(t)} disabled={!!t.blocked || !!disabledReason} aria-pressed={on}
-            className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-muted disabled:opacity-50">
+            className="flex w-full items-center gap-3 rounded-md p-2 text-start hover:bg-muted disabled:opacity-50">
             {t.avatar ? <img src={t.avatar} alt="" className="h-9 w-9 rounded-full object-cover" />
               : <span className="grid h-9 w-9 place-items-center rounded-full bg-muted text-xs font-bold">{(t.name || t.handle || "?").slice(0, 1).toUpperCase()}</span>}
             <span className="min-w-0 flex-1">

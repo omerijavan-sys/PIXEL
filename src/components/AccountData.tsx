@@ -56,10 +56,10 @@ export function AccountData() {
   return (
     <div className="space-y-3">
       <Button variant="outline" className="w-full" disabled={busy !== null} onClick={() => void download()}>
-        <Download className="mr-2 h-4 w-4" /> {busy === "download" ? tr("Preparing…") : tr("Download my data")}
+        <Download className="me-2 h-4 w-4" /> {busy === "download" ? tr("Preparing…") : tr("Download my data")}
       </Button>
       <Button variant="destructive" className="w-full" disabled={busy !== null} onClick={() => { setTyped(""); setConfirming(true); }}>
-        <Trash2 className="mr-2 h-4 w-4" /> {tr("Delete my account")}
+        <Trash2 className="me-2 h-4 w-4" /> {tr("Delete my account")}
       </Button>
       <AlertDialog open={confirming} onOpenChange={(open) => { if (busy !== "delete") setConfirming(open); }}>
         <AlertDialogContent>

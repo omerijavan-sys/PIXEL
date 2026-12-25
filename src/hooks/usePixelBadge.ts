@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/db";
 import type { Effect, PlanId } from "@/lib/plans";
 
-export interface BadgeInfo { plan: PlanId | null; verified: boolean; accent: string | null; effect: Effect | null; name_style?: string | null; title?: string | null; sky?: string | null }
+export interface BadgeInfo { plan: PlanId | null; verified: boolean; accent: string | null; effect: Effect | null; name_style?: string | null; title?: string | null; sky?: string | null; blue?: boolean; cover_video?: string | null }
 
 const cache = new Map<string, BadgeInfo | null>();
 const waiting = new Map<string, ((badge: BadgeInfo | null) => void)[]>();

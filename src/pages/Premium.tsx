@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, Gem, Loader2, Sparkles, Trash2, Video } from "lucide-react";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/BottomNav";
 import { Header } from "@/components/Header";
@@ -18,11 +18,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { refreshBadge } from "@/hooks/usePixelBadge";
 import { shareUrl } from "@/lib/app-url";
 import { db, errMessage } from "@/lib/db";
-import { COLOURS, daysLeft, EFFECTS, planLevel, planName, PLANS, type Effect, type PlanId } from "@/lib/plans";
+import { BLUE_VIDEO_SECONDS, COLOURS, daysLeft, EFFECTS, planLevel, planName, PLANS, type Effect, type PaidExtra, type PlanId } from "@/lib/plans";
+import { mediaStorage } from "@/lib/media-storage";
+import { compressVideo } from "@/lib/compress-video";
 import { dateLocale, tr, trRich } from "@/lib/i18n";
 
 type Mine = { plan: PlanId; expires_at: string };
-type Me = { username: string; avatar_url: string | null; accent_color: string | null; profile_effect: Effect | null; pixel_verified: boolean };
+type Me = { username: string; avatar_url: string | null; accent_color: string | null; profile_effect: Effect | null; pixel_verified: boolean; cover_video_url: string | null };
 type Request = { status: "pending" | "approved" | "denied"; review_note: string };
 
 const CATEGORIES = [["creator", tr("Creator")], ["public_figure", tr("Public figure")], ["business", tr("Business or organisation")]];
@@ -35,6 +37,9 @@ const Premium = () => {
   const [mine, setMine] = useState<Mine | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [request, setRequest] = useState<Request | null>(null);
+  const [extras, setExtras] = useState<PaidExtra[]>([]);
+  const [blueUntil, setBlueUntil] = useState<string | null>(null);
+  const [tokens, setTokens] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState("");
   const checking = useRef(false);
@@ -42,18 +47,24 @@ const Premium = () => {
 
   const load = useCallback(async () => {
     if (!userId) return;
-    const [plans, membership, profile, requests] = await Promise.all([
+    const [plans, membership, profile, requests, extraRows, blue, shop] = await Promise.all([
       db.from("plans").select("plan, price_kes"),
       db.from("memberships").select("plan, expires_at").eq("user_id", userId).maybeSingle(),
-      db.from("profiles").select("username, avatar_url, accent_color, profile_effect, pixel_verified").eq("id", userId).maybeSingle(),
+      db.from("profiles").select("username, avatar_url, accent_color, profile_effect, pixel_verified, cover_video_url").eq("id", userId).maybeSingle(),
       db.from("pixel_verification_requests").select("status, review_note").eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      db.from("paid_extras").select("id, kind, tokens, days, price_kes").order("sort"),
+      db.from("blue_verified").select("expires_at").eq("user_id", userId).maybeSingle(),
+      db.rpc("my_shop"),
     ]);
-    const error = plans.error ?? membership.error ?? profile.error ?? requests.error;
+    const error = plans.error ?? membership.error ?? profile.error ?? requests.error ?? extraRows.error ?? blue.error;
     if (error) { console.error("[plans] Could not load", error); setPrices(null); return; }
     setPrices(Object.fromEntries(plans.data!.map((row) => [row.plan, row.price_kes])));
     setMine(membership.data && daysLeft(membership.data.expires_at) > 0 ? membership.data : null);
     setMe(profile.data);
     setRequest(requests.data);
+    setExtras((extraRows.data ?? []) as PaidExtra[]);
+    setBlueUntil(blue.data && daysLeft(blue.data.expires_at) > 0 ? blue.data.expires_at : null);
+    setTokens(shop.error ? null : ((shop.data as { tokens?: number } | null)?.tokens ?? null));
   }, [userId]);
 
   /** Looks up unfinished payments. Resolves to whether one was just counted. */
@@ -68,7 +79,7 @@ const Premium = () => {
       if (!data?.paid) return false;
       refreshBadge(userId);
       await load();
-      toast.success(tr("Payment received. Your plan is active."), { id: "paid" });
+      toast.success(tr("Payment received. Thank you for supporting PIXEL."), { id: "paid" });
       return true;
     } finally { checking.current = false; }
   }, [load, userId]);
@@ -97,9 +108,9 @@ const Premium = () => {
       if (data?.paid_at) {
         refreshBadge(userId);
         await load();
-        toast.success(tr("Payment received. Your plan is active."), { id: "paid" });
+        toast.success(tr("Payment received. Thank you for supporting PIXEL."), { id: "paid" });
       } else if (tries >= 10) {
-        toast.info(tr("We haven't seen the payment yet. If you paid, your plan starts as soon as it arrives."), { id: "paid" });
+        toast.info(tr("We haven't seen the payment yet. If you paid, it counts as soon as it arrives."), { id: "paid" });
       } else {
         const confirmed = await confirmPayments();
         if (stopped) return;
@@ -113,10 +124,12 @@ const Premium = () => {
 
   useEffect(() => { if (hash && prices) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash, prices]);
 
-  const pay = async (plan: PlanId, method: "mpesa" | "card") => {
-    setBusy(`${plan}:${method}`);
+  /** A plan by its id, or an extra (Aura Tokens, Blue Verified) as "extra:<id>". */
+  const pay = async (item: PlanId | `extra:${string}`, method: "mpesa" | "card") => {
+    setBusy(`${item}:${method}`);
     try {
-      const { data, error } = await db.functions.invoke("pixel-membership", { body: { action: "start", plan, method, email: email.trim(), return_url: shareUrl("/premium") } });
+      const what = item.startsWith("extra:") ? { extra: item.slice(6) } : { plan: item };
+      const { data, error } = await db.functions.invoke("pixel-membership", { body: { action: "start", ...what, method, email: email.trim(), return_url: shareUrl("/premium") } });
       if (error || !data?.url) {
         const answer = await (error?.context as Response | undefined)?.json?.().catch(() => null);
         throw new Error(answer?.error ?? tr("Couldn't start the payment. Try again."));
@@ -147,7 +160,45 @@ const Premium = () => {
     await load();
   };
 
+  /** The looping profile video that comes with Blue Verified: the first 10 seconds play, over and over. */
+  const setVideo = async (file: File | null) => {
+    if (!userId || !me) return;
+    setBusy("video");
+    try {
+      let url: string | null = null;
+      if (file) {
+        if (!file.type.startsWith("video/")) throw new Error(tr("Choose a video."));
+        if (file.size > 100 * 1024 * 1024) throw new Error(tr("Choose a video under 100 MB."));
+        const small = await compressVideo(file);
+        const path = `${userId}/cover-video-${crypto.randomUUID()}.${small.ext}`;
+        const { error } = await mediaStorage.from("avatars").upload(path, small.file, { contentType: small.contentType });
+        if (error) throw error;
+        url = mediaStorage.from("avatars").getPublicUrl(path).data.publicUrl;
+      }
+      const { error } = await db.from("profiles").update({ cover_video_url: url }).eq("id", userId);
+      if (error) throw error;
+      const old = me.cover_video_url;
+      setMe({ ...me, cover_video_url: url });
+      refreshBadge(userId);
+      // The old video isn't used any more.
+      const oldPath = old?.split("/m/avatars/")[1];
+      if (oldPath) void mediaStorage.from("avatars").remove([decodeURIComponent(oldPath)]);
+      toast.success(url ? tr("Your profile video is on") : tr("Profile video removed"));
+    } catch (error) {
+      console.error("[plans] Could not set the profile video", error);
+      toast.error(errMessage(error, tr("Couldn't save your profile video. Try again.")));
+    } finally { setBusy(""); }
+  };
+
   const level = planLevel(mine?.plan);
+  const blue = extras.find((extra) => extra.kind === "blue_verified");
+  const tokenPacks = extras.filter((extra) => extra.kind === "tokens");
+  const payButtons = (item: `extra:${string}`, name: string) => (
+    <div className="grid grid-cols-2 gap-2">
+      <Button aria-label={tr("Pay for {name} with M-Pesa", { name })} disabled={!!busy} onClick={() => void pay(item, "mpesa")}>{busy === `${item}:mpesa` ? tr("Opening…") : "M-Pesa"}</Button>
+      <Button aria-label={tr("Pay for {name} by card", { name })} variant="outline" disabled={!!busy} onClick={() => void pay(item, "card")}>{busy === `${item}:card` ? tr("Opening…") : tr("Card")}</Button>
+    </div>
+  );
   const needsEmail = !!user && !user.email;
 
   return (
@@ -203,6 +254,58 @@ const Premium = () => {
                 </Card>
               );
             })}
+            {blue && (
+              <Card id="blue" className={`space-y-4 p-4 ${blueUntil ? "border-sky-400" : ""}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <BadgeIcon kind="verified" className="h-10 w-10 shrink-0" />
+                    <div><h2 className="text-lg font-bold">{tr("Blue Verified")}</h2><p className="text-sm text-muted-foreground">{tr("The blue badge, and a video on your profile")}</p></div>
+                  </div>
+                  <p className="shrink-0 text-right"><b className="text-lg">{tr("KES {prices}", { prices: blue.price_kes.toLocaleString() })}</b><span className="block text-xs text-muted-foreground">{tr("for {days} days", { days: blue.days ?? 30 })}</span></p>
+                </div>
+                <ul className="space-y-1.5 text-sm">
+                  {[tr("The blue Verified badge next to your name"), tr("A {seconds}-second video that loops behind your profile", { seconds: BLUE_VIDEO_SECONDS }), tr("It doesn't renew by itself")].map((perk) => <li key={perk} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{perk}</li>)}
+                </ul>
+                {blueUntil && <p className="text-sm">{tr("You have Blue Verified until {value}. Paying again adds {days} days.", { value: new Date(blueUntil).toLocaleDateString(dateLocale), days: blue.days ?? 30 })}</p>}
+                {payButtons(`extra:${blue.id}`, tr("Blue Verified"))}
+                {blueUntil && me && (
+                  <div className="space-y-2 border-t pt-3">
+                    <h3 className="flex items-center gap-2 font-semibold"><Video className="h-4 w-4" />{tr("Profile video")}</h3>
+                    <p className="text-sm text-muted-foreground">{tr("The first {seconds} seconds play on a loop, without sound, behind your profile.", { seconds: BLUE_VIDEO_SECONDS })}</p>
+                    {me.cover_video_url && <video src={me.cover_video_url} muted autoPlay playsInline loop className="aspect-video w-full rounded-lg bg-black object-cover"
+                      onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= BLUE_VIDEO_SECONDS) event.currentTarget.currentTime = 0; }} />}
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild size="sm" variant="secondary" disabled={busy === "video"}>
+                        <label className="cursor-pointer">{busy === "video" ? tr("Uploading…") : me.cover_video_url ? tr("Change video") : tr("Choose a video")}
+                          <input type="file" accept="video/*" className="hidden" disabled={busy === "video"} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void setVideo(file); }} />
+                        </label>
+                      </Button>
+                      {me.cover_video_url && <Button size="sm" variant="ghost" disabled={busy === "video"} onClick={() => void setVideo(null)}><Trash2 className="mr-1 h-4 w-4" />{tr("Remove video")}</Button>}
+                    </div>
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {tokenPacks.length > 0 && (
+              <Card id="tokens" className="space-y-4 p-4">
+                <div className="flex items-center gap-3">
+                  <Gem className="h-9 w-9 shrink-0 text-cyan-300" />
+                  <div><h2 className="text-lg font-bold">{tr("Aura Tokens")}</h2><p className="text-sm text-muted-foreground">{trRich("Spend them in the <shop>Aura shop</shop> on titles, name colours and skies.", { shop: (t) => <Link to="/aura/shop" className="underline">{t}</Link> })}</p></div>
+                </div>
+                {tokens !== null && <p className="text-sm">{tr("You have {tokens} tokens.", { tokens: tokens.toLocaleString() })}</p>}
+                {tokenPacks.map((pack) => {
+                  const name = tr("{tokens} Aura Tokens", { tokens: pack.tokens ?? 0 });
+                  return (
+                    <div key={pack.id} className="space-y-2 rounded-lg border p-3">
+                      <p className="flex items-center justify-between gap-2"><b className="flex items-center gap-1.5"><Gem className="h-4 w-4 text-cyan-300" />{name}</b><b>{tr("KES {prices}", { prices: pack.price_kes.toLocaleString() })}</b></p>
+                      {payButtons(`extra:${pack.id}`, name)}
+                    </div>
+                  );
+                })}
+              </Card>
+            )}
+
             <p className="text-center text-xs text-muted-foreground">{trRich("Paystack handles the payment. By paying you agree to the <terms>Terms</terms>.", { terms: (t) => <Link to="/terms" className="underline">{t}</Link> })}</p>
 
             {me && (
@@ -238,7 +341,7 @@ const Premium = () => {
             )}
 
             <Card id="verified" className="space-y-3 p-4">
-              <div className="flex items-center gap-3"><BadgeIcon kind="verified" className="h-9 w-9 shrink-0" /><div><h2 className="font-semibold">{tr("Verified")}</h2><p className="text-sm text-muted-foreground">{tr("Free, and can't be bought. The PIXEL team checks that you are who you say.")}</p></div></div>
+              <div className="flex items-center gap-3"><BadgeIcon kind="verified" className="h-9 w-9 shrink-0" /><div><h2 className="font-semibold">{tr("Verified by the PIXEL team")}</h2><p className="text-sm text-muted-foreground">{tr("Free. The PIXEL team checks that you are who you say, and the badge stays.")}</p></div></div>
               {me?.pixel_verified ? <p className="text-sm">{tr("You're verified.")}</p> : request?.status === "pending" ? <p className="text-sm">{tr("We have your request and will tell you the answer.")}</p> : (
                 <form className="space-y-3" onSubmit={(event) => void askVerified(event)}>
                   {request?.status === "denied" && <p className="text-sm text-muted-foreground">{tr("Your last request wasn't approved. {review_note}", { review_note: request.review_note })}</p>}

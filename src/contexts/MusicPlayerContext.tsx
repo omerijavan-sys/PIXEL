@@ -9,7 +9,7 @@ export interface Track {
   artist: string;
   albumArt: string;
   platform: "youtube" | "deezer" | "spotify" | "apple";
-  previewUrl: string; // YouTube video ID for the youtube platform; Spotify songs are looked up when played
+  previewUrl: string; // YouTube video ID for the youtube platform; Spotify and Deezer songs are looked up when played
   embedUrl?: string;
 }
 
@@ -200,7 +200,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
 
     if (track.platform === "youtube") {
       void initPlayer(track.previewUrl);
-    } else if (track.platform === "spotify") {
+    } else if (track.platform === "spotify" || track.platform === "deezer") {
       try { ytPlayerRef.current?.pauseVideo(); } catch { /* nothing was playing */ }
       setIsPlaying(false);
       setDuration(0);

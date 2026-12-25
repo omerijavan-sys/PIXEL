@@ -100,6 +100,7 @@ export const legalPages = {
         "Open Relay (Metered): the same for calls, only when Cloudflare isn't available.",
         "Google: Google sign-in, push notifications on Android and in Chrome, and YouTube playback and song lookup.",
         "Google Gemini and Groq: automatic safety checks on the photos and words of a post before it is published, and what you type or send to Prime AI. If both are busy, Prime AI may use Pollinations.",
+        "OpenAI and Google Gemini: Aurora AI's safety check on new posts, reels, stories and comments after they are published (OpenAI for words and photos, Gemini for videos). What clearly breaks the Community Rules is taken down and you can ask for a review.",
         "Spotify, GIPHY and TheSportsDB: music search, GIF search and sports information.",
         "Paystack: payments for paid features. It gets your email address and what you are paying for. We don't see your full card number.",
         "GitHub: hosting the website and the Android download.",

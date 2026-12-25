@@ -14,6 +14,10 @@ export const PLANS: { id: PlanId; name: string; level: number; tagline: string; 
     tr("The Eclipse badge"), tr("Corona: a burning ring around your photo"), tr("A living sky behind your profile when you have no cover photo"), tr("Everything in Nova"),
   ] },
 ];
+/** Bought once each time: Aura Tokens, and Blue Verified (the blue badge and a looping profile video, for some days). Prices come from paid_extras. */
+export type PaidExtra = { id: string; kind: "tokens" | "blue_verified"; tokens: number | null; days: number | null; price_kes: number };
+export const BLUE_VIDEO_SECONDS = 10;
+
 export const planName = (id: string | null | undefined) => PLANS.find((plan) => plan.id === id)?.name ?? "";
 export const planLevel = (id: string | null | undefined) => PLANS.find((plan) => plan.id === id)?.level ?? 0;
 

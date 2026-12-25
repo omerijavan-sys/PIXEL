@@ -1,7 +1,8 @@
 // Payments for PIXEL's own plans, through the same Paystack account as Primegram X.
 //
 // Callers:
-// - A signed-in member sends { action: "start", plan, method, return_url } and gets Paystack's checkout address,
+// - A signed-in member sends { action: "start", plan, method, return_url } (or extra in place of plan, for Aura Tokens
+//   or Blue Verified, from paid_extras) and gets Paystack's checkout address,
 //   or { action: "check" } to have their unfinished payments looked up.
 // - Paystack, by way of Primegram X's paystack-webhook: the account has one webhook address, and it passes on
 //   every payment whose reference starts with px_, unchanged and with Paystack's signature.
@@ -30,6 +31,14 @@ async function paystack(secret: string, path: string, body?: unknown) {
   const result = await response.json().catch(() => null);
   if (!response.ok || !result?.status) throw new Error(`Paystack ${response.status}: ${result?.message ?? "no answer"}`);
   return result.data;
+}
+
+/** What the receipt calls an extra, from its row in paid_extras. */
+async function extraName(id: string) {
+  const { data } = await service().from("paid_extras").select("kind, tokens, days").eq("id", id).maybeSingle();
+  if (data?.kind === "tokens") return `PIXEL ${data.tokens} Aura Tokens`;
+  if (data?.kind === "blue_verified") return `PIXEL Blue Verified, ${data.days} days`;
+  return "PIXEL";
 }
 
 /** Asks Paystack about a payment and turns it into a plan. False while it isn't paid. */
@@ -71,7 +80,7 @@ Deno.serve(async (req) => {
   const { data: { user } } = await member.auth.getUser(authorization.replace(/^Bearer /, ""));
   if (!user) return json({ error: "Sign in first." }, 401);
 
-  let body: { action?: unknown; plan?: unknown; method?: unknown; email?: unknown; return_url?: unknown };
+  let body: { action?: unknown; plan?: unknown; extra?: unknown; method?: unknown; email?: unknown; return_url?: unknown };
   try { body = JSON.parse(raw); } catch { return json({ error: "Invalid request" }, 400); }
 
   try {
@@ -87,7 +96,10 @@ Deno.serve(async (req) => {
 
     const email = String(user.email || body.email || "").trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return json({ error: "Enter an email address for your receipt." }, 400);
-    const { data: started, error } = await member.rpc("start_membership_payment", { _plan: String(body.plan ?? "") });
+    const extra = typeof body.extra === "string" ? body.extra : null;
+    const { data: started, error } = extra
+      ? await member.rpc("start_extra_payment", { _extra: extra })
+      : await member.rpc("start_membership_payment", { _plan: String(body.plan ?? "") });
     // P0001 is a message written for the member, such as "You can choose this plan when your current one ends".
     if (error) return json({ error: error.code === "P0001" ? error.message : "Couldn't start the payment. Try again." }, 400);
     const { reference, amount_kes } = started[0];
@@ -95,7 +107,7 @@ Deno.serve(async (req) => {
       email, amount: amount_kes * 100, currency: "KES", reference,
       channels: body.method === "card" ? ["card"] : ["mobile_money"],
       callback_url: returnUrl(body.return_url, HOME),
-      metadata: { app: "pixel", item: `PIXEL ${PLAN_NAMES[String(body.plan)] ?? "plan"}, 30 days` },
+      metadata: { app: "pixel", item: extra ? await extraName(extra) : `PIXEL ${PLAN_NAMES[String(body.plan)] ?? "plan"}, 30 days` },
     });
     return json({ url: checkout.authorization_url });
   } catch (error) {

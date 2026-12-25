@@ -1,3 +1,4 @@
+import { isNativeApp } from "@/lib/permissions";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -134,7 +135,8 @@ const Settings = () => {
     {
       title: tr("Tools and resources"),
       items: [
-        { icon: Download, label: IS_LITE ? tr("Download PIXEL Lite for Android") : tr("Download the Android app"), href: APK_URL },
+        // Already in the app: the download is only for people on the website.
+        ...(isNativeApp() ? [] : [{ icon: Download, label: IS_LITE ? tr("Download PIXEL Lite for Android") : tr("Download the Android app"), href: APK_URL }]),
         { icon: Info, label: tr("About PIXEL"), to: "/about" },
         ...legalLinks.map(({ path, label }) => ({ icon: path === "/delete-account" ? Trash2 : FileText, label: trText(label), to: path })),
       ],

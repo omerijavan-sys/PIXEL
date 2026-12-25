@@ -70,3 +70,25 @@ export async function findYoutubeId(m: PostMusic): Promise<string | null> {
     return null;
   }
 }
+
+/** A song from PIXEL's pixel-music function (Deezer's public catalogue: title, artist and cover art). */
+export type HubSong = { id: string; title: string; artist: string; art: string | null; duration: number | null };
+
+/** Music Hub's shelves, in the order the chips show them. Ids match the pixel-music function. */
+export const MUSIC_SHELVES = ["popular", "kenya", "africa", "amapiano", "gospel", "hiphop", "rnb", "pop"] as const;
+export type MusicShelf = (typeof MUSIC_SHELVES)[number];
+
+/**
+ * A shelf of songs, or search results when `q` is given. Full songs still play through YouTube's
+ * official player (the same lookup Spotify songs use), so Deezer only supplies the list.
+ */
+export async function loadHubSongs(body: { shelf?: string; q?: string }): Promise<HubSong[]> {
+  const res = await fetch(`${BASE}/functions/v1/pixel-music`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(tr("Music search failed ({status})", { status: res.status }));
+  const json = (await res.json()) as { songs?: HubSong[] };
+  return json.songs ?? [];
+}

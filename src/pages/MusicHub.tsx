@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2 } from "lucide-react";
 import { useMusicPlayer, Track } from "@/contexts/MusicPlayerContext";
-import { PostMusic, searchSpotify } from "@/lib/music";
+import { HubSong, MUSIC_SHELVES, MusicShelf, PostMusic, loadHubSongs, searchSpotify } from "@/lib/music";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -16,6 +16,40 @@ import { tr } from "@/lib/i18n";
 const toTrack = (m: PostMusic): Track => ({
   id: m.spotifyId!, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "spotify", previewUrl: "",
 });
+
+const fromHub = (m: HubSong): Track => ({
+  id: m.id, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "deezer", previewUrl: "",
+});
+
+const shelfLabel = (shelf: MusicShelf) => ({
+  popular: tr("Popular"),
+  kenya: tr("Kenya"),
+  africa: tr("Afrobeats & Bongo"),
+  amapiano: tr("Amapiano"),
+  gospel: tr("Gospel"),
+  hiphop: tr("Hip hop"),
+  rnb: tr("R&B"),
+  pop: tr("Pop"),
+})[shelf];
+
+/** Search Deezer's catalogue first; Spotify is the fallback if PIXEL's music function is down. */
+async function searchSongs(query: string): Promise<Track[]> {
+  try {
+    const found = (await loadHubSongs({ q: query })).map(fromHub);
+    if (found.length) return found;
+  } catch (error) {
+    console.error("[music] Deezer search failed", error);
+  }
+  return (await searchSpotify(query, 30)).map(toTrack);
+}
+
+/** A shelf's songs. Popular starts with PIXEL's own picks, then the current chart. */
+async function shelfSongs(shelf: MusicShelf): Promise<Track[]> {
+  const songs = (await loadHubSongs({ shelf: shelf === "popular" ? "top" : shelf })).map(fromHub);
+  if (shelf !== "popular") return songs;
+  const picked = new Set(HARDCODED_TRACKS.map((t) => `${t.title}|${t.artist}`.toLowerCase()));
+  return [...HARDCODED_TRACKS, ...songs.filter((t) => !picked.has(`${t.title}|${t.artist}`.toLowerCase()))];
+}
 
 interface DBPlaylist {
   id: string;
@@ -87,13 +121,14 @@ const MusicHub = () => {
   const [searched, setSearched] = useState("");
   const latest = useRef(0);
 
-  const show = useCallback(async (query: string) => {
+  const [shelf, setShelf] = useState<MusicShelf>("popular");
+
+  const show = useCallback(async (query: string, from: MusicShelf) => {
     const request = ++latest.current;
     setLoading(true);
     try {
-      const found = (await searchSpotify(query, 30)).map(toTrack);
+      const list = query ? await searchSongs(query) : await shelfSongs(from);
       if (request !== latest.current) return;
-      const list = query ? found : [...HARDCODED_TRACKS, ...found];
       setTracks(list);
       setQueue(list);
       setSearched(query);
@@ -101,14 +136,20 @@ const MusicHub = () => {
       if (request !== latest.current) return;
       console.error("[music] Could not load songs", error);
       if (query) toast.error(tr("Search isn't working right now. Try again in a moment."));
-      else { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); }
+      else if (from === "popular") { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); setSearched(""); }
+      else toast.error(tr("Couldn't load these songs. Try again in a moment."));
     } finally {
       if (request === latest.current) setLoading(false);
     }
   }, [setQueue]);
-  const handleSearch = () => void show(searchQuery.trim());
+  const handleSearch = () => void show(searchQuery.trim(), shelf);
+  const pickShelf = (next: MusicShelf) => {
+    setShelf(next);
+    setSearchQuery("");
+    void show("", next);
+  };
 
-  useEffect(() => { void show(""); }, [show]);
+  useEffect(() => { void show("", "popular"); }, [show]);
 
   const handleTrackClick = (track: Track) => {
     if (currentTrack?.id === track.id) togglePlayPause();
@@ -263,12 +304,27 @@ const MusicHub = () => {
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="h-5 w-5 text-accent" />
-          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : tr("Popular songs")}</h2>
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4 scrollbar-hide" role="tablist" aria-label={tr("Music shelves")}>
+          {MUSIC_SHELVES.map((id) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={!searched && shelf === id}
+              onClick={() => pickShelf(id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors ${!searched && shelf === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-accent/10"}`}
+            >
+              {shelfLabel(id)}
+            </button>
+          ))}
         </div>
 
-        <p className="text-xs text-muted-foreground mb-4">{tr("Search by Spotify, full songs played through YouTube")}</p>
+        <div className="flex items-center gap-2 mb-4">
+          <TrendingUp className="h-5 w-5 text-accent" />
+          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : shelf === "popular" ? tr("Popular songs") : shelfLabel(shelf)}</h2>
+          {!loading && tracks.length > 0 && <span className="text-xs text-muted-foreground">{tr("{count} songs", { count: tracks.length })}</span>}
+        </div>
+
+        <p className="text-xs text-muted-foreground mb-4">{tr("Song lists from Deezer, full songs played through YouTube")}</p>
 
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>

@@ -60,3 +60,5 @@
 - [x] Swahili: the whole app, dates, database notices and phone notifications, chosen per device
 - [ ] Put Swahili live: `20270104090000_pixel_push_language` first, then `pixel-push`, then the site, PIXEL and PIXEL Lite
 - [ ] Have a fluent Swahili speaker read it through; translate the legal pages properly
+- [x] Everyday extras: Friends and Following feeds, text backgrounds, who can comment, drafts, editing and pinning comments, chat search, forwarding, muting and archiving, photos/comments/reactions on group and Page posts, Marketplace filters and saved items, event covers, guest lists and reminders, wider search, themes and text size
+- [ ] Put the everyday extras live together with Swahili: `20270105090000_pixel_everyday_extras` after `20270104090000`, then `pixel-push`, then the site, PIXEL and PIXEL Lite

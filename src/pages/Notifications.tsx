@@ -26,6 +26,8 @@ interface Notification {
   reel_id?: string | null;
   event_id?: string | null;
   chat_group_id?: string | null;
+  group_post_id?: string | null;
+  page_post_id?: string | null;
 }
 
 const Notifications = () => {

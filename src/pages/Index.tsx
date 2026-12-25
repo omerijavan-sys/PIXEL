@@ -23,7 +23,7 @@ const Index = () => {
           <Logo className="scale-150" />
         </div>
         
-        <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] bg-clip-text text-transparent">
+        <h1 className="text-4xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] bg-clip-text text-transparent">
           {tr("Share Your Moments")}
         </h1>
         
@@ -34,7 +34,7 @@ const Index = () => {
         <div className="flex gap-4 justify-center">
           <Button
             onClick={() => navigate("/auth")}
-            className="bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity px-8"
+            className="bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90 transition-opacity px-8"
             size="lg"
           >
             {tr("Get Started")}

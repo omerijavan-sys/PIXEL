@@ -119,6 +119,8 @@ export const RealtimeNotifications = () => {
           const msg = payload.new as { sender_id: string };
           // A stranger's messages wait quietly in Messages until they are accepted.
           if ((await getChatState(msg.sender_id))?.request) return;
+          const { data: chat } = await db.from("chat_settings").select("muted").eq("user_id", userId).eq("other_id", msg.sender_id).maybeSingle();
+          if (chat?.muted) return;
           const { data: sender } = await supabase
             .from("profiles")
             .select("username")

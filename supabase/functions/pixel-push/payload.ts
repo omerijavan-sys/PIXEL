@@ -19,6 +19,8 @@ export type NotificationRow = {
   reel_id?: string | null;
   event_id?: string | null;
   chat_group_id?: string | null;
+  group_post_id?: string | null;
+  page_post_id?: string | null;
 };
 
 /** `ttl`: how many seconds a phone that is off or offline may still get it, a day unless given. */
@@ -95,6 +97,7 @@ export function buildPush(notice: NotificationRow, actorName: string | null, lan
       return { title: "PIXEL", body: withStored(n, text, true), url, tag: `like-${n.post_id ?? n.id}` };
     case "comment":
     case "comment_reply":
+    case "community_comment":
       return { title: "PIXEL", body: withStored(n, text), url, tag: `comment-${n.id}` };
     case "reel_like":
       return { title: "PIXEL", body: withStored(n, text, true), url, tag: `reel-like-${n.reel_id ?? n.id}` };
@@ -103,6 +106,8 @@ export function buildPush(notice: NotificationRow, actorName: string | null, lan
       return { title: "PIXEL", body: withStored(n, text), url, tag: `comment-${n.id}` };
     case "tag":
       return { title: "PIXEL", body: withStored(n, text, true), url, tag: `tag-${n.post_id ?? n.id}` };
+    case "community_reaction":
+      return { title: "PIXEL", body: withStored(n, text, true), url, tag: `community-reaction-${n.group_post_id ?? n.page_post_id ?? n.id}` };
     case "comment_reaction":
       return { title: "PIXEL", body: withStored(n, text, true), url, tag: `comment-reaction-${n.id}` };
     // Follows and friend requests: the title already says who and what.
@@ -114,6 +119,7 @@ export function buildPush(notice: NotificationRow, actorName: string | null, lan
       return { title: "PIXEL", body: withStored(n, ""), url, tag: `follow_request-${n.from_user_id ?? n.id}` };
     case "friend_request":
       return { title: "PIXEL", body: withStored(n, ""), url, tag: `friend_request-${n.from_user_id ?? n.id}` };
+    case "event_reminder":
     case "event_invite":
       return { title: "PIXEL", body: withStored(n, text, true), url, tag: `event-${n.event_id ?? n.id}` };
     default:

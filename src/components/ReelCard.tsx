@@ -300,6 +300,7 @@ export const ReelCard = ({ reel, isActive, onDeleted }: ReelCardProps) => {
           <CommentsSection
             targetType="reel"
             targetId={reel.id}
+            ownerId={reel.profiles.id}
             isOpen={showComments}
             onClose={() => setShowComments(false)}
             onCountChange={(n) => setCommentCount(n)}

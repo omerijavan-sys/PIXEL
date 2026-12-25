@@ -7,12 +7,12 @@ export const Logo = ({ className = "" }: { className?: string }) => {
       <img
         src={pixelLogo}
         alt="PIXEL"
-        className="h-8 w-8 rounded-lg"
+        className="h-[32px] w-[32px] rounded-lg"
         width={32}
         height={32}
       />
       <div className="relative">
-        <span className="text-2xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] bg-clip-text text-transparent">
+        <span className="text-[24px] font-bold leading-[32px] bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] bg-clip-text text-transparent">
           PIXEL
         </span>
         {/* Sits under the wordmark so the header keeps its width on small screens. */}

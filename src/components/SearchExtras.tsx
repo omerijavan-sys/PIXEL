@@ -1,32 +1,36 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Briefcase, CalendarDays, Flag, Hash, Store } from "lucide-react";
+import { Briefcase, CalendarDays, Clapperboard, Flag, Hash, Store, UsersRound } from "lucide-react";
 import { db } from "@/lib/db";
 import { tr, trText } from "@/lib/i18n";
 
 interface Hit { to: string; label: string; sub: string; icon: typeof Flag }
 
-/** Search results beyond people and posts: hashtags, Pages, events, Marketplace and jobs. */
+/** Search results beyond people and posts: hashtags, groups, Pages, reels, events, Marketplace and jobs. */
 export function SearchExtras({ query }: { query: string }) {
   const [hits, setHits] = useState<Hit[]>([]);
   useEffect(() => {
-    const q = query.trim().replace(/[%,()]/g, "");
+    const q = query.trim().replace(/[%,()_\\]/g, "");
     if (q.length < 2) { setHits([]); return; }
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const [pages, events, items, jobs] = await Promise.all([
+      const [pages, events, items, jobs, groups, reels] = await Promise.all([
         db.from("pages").select("id, name, category").ilike("name", `%${q}%`).limit(5),
         db.from("events").select("id, title, location").ilike("title", `%${q}%`).limit(5),
         db.from("marketplace_listings").select("id, title, price, currency").ilike("title", `%${q}%`).eq("status", "active").limit(5),
         db.from("job_listings").select("id, title, company").ilike("title", `%${q}%`).limit(5),
+        db.from("community_groups").select("id, name, privacy").ilike("name", `%${q}%`).limit(5),
+        db.from("reels").select("id, caption, profiles:user_id(username)").ilike("caption", `%${q}%`).order("created_at", { ascending: false }).limit(5),
       ]);
       if (cancelled) return;
       const tag = q.replace(/^#/, "").replace(/\s+/g, "");
       setHits([
         ...(tag ? [{ to: `/tag/${encodeURIComponent(tag.toLowerCase())}`, label: `#${tag}`, sub: tr("Hashtag"), icon: Hash }] : []),
+        ...((groups.data ?? []) as { id: string; name: string; privacy: string }[]).map((g) => ({ to: `/groups/${g.id}`, label: g.name, sub: g.privacy === "private" ? tr("Private group") : tr("Public group"), icon: UsersRound })),
         ...((pages.data ?? []) as { id: string; name: string; category: string }[]).map((p) => ({ to: `/pages/${p.id}`, label: p.name, sub: tr("Page · {trText}", { trText: trText(p.category) }), icon: Flag })),
-        ...((events.data ?? []) as { id: string; title: string; location: string }[]).map((e) => ({ to: "/events", label: e.title, sub: (e.location ? tr("Event · {location}", { location: e.location }) : tr("Event")), icon: CalendarDays })),
-        ...((items.data ?? []) as { id: string; title: string; price: number; currency: string }[]).map((i) => ({ to: "/marketplace", label: i.title, sub: tr("Marketplace · {currency} {Number}", { currency: i.currency, Number: Number(i.price).toLocaleString() }), icon: Store })),
+        ...((reels.data ?? []) as unknown as { id: string; caption: string; profiles: { username: string } | null }[]).map((r) => ({ to: `/reels/${r.id}`, label: r.caption, sub: tr("Reel · @{username}", { username: r.profiles?.username ?? tr("user") }), icon: Clapperboard })),
+        ...((events.data ?? []) as { id: string; title: string; location: string }[]).map((e) => ({ to: `/events/${e.id}`, label: e.title, sub: (e.location ? tr("Event · {location}", { location: e.location }) : tr("Event")), icon: CalendarDays })),
+        ...((items.data ?? []) as { id: string; title: string; price: number; currency: string }[]).map((i) => ({ to: `/marketplace?item=${i.id}`, label: i.title, sub: tr("Marketplace · {currency} {Number}", { currency: i.currency, Number: Number(i.price).toLocaleString() }), icon: Store })),
         ...((jobs.data ?? []) as { id: string; title: string; company: string }[]).map((j) => ({ to: "/jobs", label: j.title, sub: tr("Job · {company}", { company: j.company }), icon: Briefcase })),
       ]);
     }, 300);

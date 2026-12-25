@@ -7,8 +7,11 @@ import { tr } from "@/lib/i18n";
 
 export interface Reaction { user_id: string; reaction: string }
 
-/** Like a comment with a tap; hold (or point at it) for the other reactions. */
-export function CommentReaction({ type, id, userId, initial }: { type: "comment" | "reel_comment"; id: string; userId?: string; initial: Reaction[] }) {
+type Target = "comment" | "reel_comment" | "group_post" | "page_post";
+
+/** Like a comment, or a group or Page post, with a tap; hold (or point at it) for the other reactions. */
+export function CommentReaction({ type, id, userId, initial }: { type: Target; id: string; userId?: string; initial: Reaction[] }) {
+  const isPost = type === "group_post" || type === "page_post";
   const [reactions, setReactions] = useState(initial);
   useEffect(() => setReactions(initial), [initial]);
   const [open, setOpen] = useState(false);
@@ -26,7 +29,7 @@ export function CommentReaction({ type, id, userId, initial }: { type: "comment"
     const others = reactions.filter((reaction) => reaction.user_id !== userId);
     setReactions(next ? [...others, { user_id: userId, reaction: next }] : others);
     setSaving(true);
-    const { error } = await db.rpc("react_to_comment", { _type: type, _id: id, _reaction: next });
+    const { error } = await db.rpc(isPost ? "react_to_community_post" : "react_to_comment", { _type: type, _id: id, _reaction: next });
     setSaving(false);
     if (!error) return;
     console.error("[comments] Could not react", error);
@@ -40,7 +43,7 @@ export function CommentReaction({ type, id, userId, initial }: { type: "comment"
       {userId && (
         <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
           <PopoverPrimitive.Anchor asChild>
-            <button type="button" aria-label={shown ? tr("Remove {label} reaction", { label: shown.label }) : tr("Like comment (hold for more reactions)")} aria-pressed={!!shown}
+            <button type="button" aria-label={shown ? tr("Remove {label} reaction", { label: shown.label }) : isPost ? tr("Like post (hold for more reactions)") : tr("Like comment (hold for more reactions)")} aria-pressed={!!shown}
               className={`touch-manipulation select-none py-1 font-semibold hover:text-foreground ${shown?.color ?? ""}`}
               onMouseEnter={() => later(450, () => setOpen(true))} onMouseLeave={() => later(300, () => setOpen(false))}
               onTouchStart={() => { held.current = false; later(400, () => { held.current = true; setOpen(true); }); }} onTouchEnd={() => { if (!held.current) clearTimeout(timer.current); }}

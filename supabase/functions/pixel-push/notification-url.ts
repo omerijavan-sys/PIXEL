@@ -8,6 +8,8 @@ export type NotificationTarget = {
   reel_id?: string | null;
   event_id?: string | null;
   chat_group_id?: string | null;
+  group_post_id?: string | null;
+  page_post_id?: string | null;
 };
 
 /** In-app path, or null when there is nothing specific to open. */
@@ -22,6 +24,8 @@ export function notificationUrl(n: NotificationTarget): string | null {
   if (n.type === "friend_request") return "/friends";
   if (n.post_id) return `/post/${n.post_id}`;
   if (n.reel_id) return `/reels/${n.reel_id}`;
+  if (n.group_post_id) return `/groups/post/${n.group_post_id}`;
+  if (n.page_post_id) return `/pages/post/${n.page_post_id}`;
   if (n.event_id) return `/events/${n.event_id}`;
   return n.from_user_id ? `/profile/${n.from_user_id}` : null;
 }

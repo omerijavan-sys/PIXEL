@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SearchExtras } from "@/components/SearchExtras";
 import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
+import { likePattern } from "@/lib/thread";
 import { Images, Search, Loader2, Users, Image as ImageIcon, Video, Sparkles, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ProtectedImage, ProtectedVideo } from "@/components/ProtectedMedia";
@@ -33,58 +34,68 @@ const Explore = () => {
   const [searchMode, setSearchMode] = useState<"posts" | "people">("posts");
   const [activeTag, setActiveTag] = useState("Trending");
 
+  // The words typed so far, once typing pauses.
+  const [words, setWords] = useState("");
   useEffect(() => {
+    const timer = setTimeout(() => setWords(searchQuery.trim()), searchQuery.trim() ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (searchMode !== "posts") return;
     let current = true;
     setLoading(true);
-    void fetchPosts(activeTag).then((next) => {
+    void fetchPosts(activeTag, words).then((next) => {
       if (!current) return;
       setPosts(next);
       setLoading(false);
     });
     return () => { current = false; };
-  }, [activeTag]);
+  }, [activeTag, words, searchMode]);
 
   useEffect(() => {
-    if (searchQuery.trim() && searchMode === "people") {
-      searchPeople();
-    }
-  }, [searchQuery, searchMode]);
+    if (!words || searchMode !== "people") return void setPeople([]);
+    let current = true;
+    void searchPeople(words).then((found) => { if (current) setPeople(found); });
+    return () => { current = false; };
+  }, [words, searchMode]);
 
-  const fetchPosts = async (tag: string): Promise<any[]> => {
+  const fetchPosts = async (tag: string, text: string): Promise<any[]> => {
     try {
       let request = db
         .from("posts")
         .select("id, image_url, photos, video_url, media_type, caption, user_id, profiles:user_id(username, avatar_url), likes(count), hidden_posts ()")
         .is("hidden_posts", null);
       if (TOPICS[tag]) request = request.filter("caption", "imatch", `\\m(${TOPICS[tag]})\\M`);
+      if (text) request = request.ilike("caption", likePattern(text));
       const { data, error } = await request.order("created_at", { ascending: false }).limit(48);
       if (error) throw error;
       const reactions = (post: { likes: { count: number }[] }) => post.likes[0]?.count ?? 0;
       // Trending: the recent posts with the most reactions first. Topics stay newest first.
-      return tag === "Trending" ? [...(data ?? [])].sort((a, b) => reactions(b) - reactions(a)) : data ?? [];
+      return tag === "Trending" && !text ? [...(data ?? [])].sort((a, b) => reactions(b) - reactions(a)) : data ?? [];
     } catch (error) {
       console.error("[explore] Could not load posts", error);
       return [];
     }
   };
 
-  const searchPeople = async () => {
+  const searchPeople = async (text: string): Promise<any[]> => {
+    const name = text.replace(/^@/, "").replace(/[\\%_,()."]/g, "");
+    if (!name) return [];
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("id, username, avatar_url, full_name")
         .eq("is_deactivated", false)
-        .or(`username.ilike.%${searchQuery}%,full_name.ilike.%${searchQuery}%`)
+        .or(`username.ilike.%${name}%,full_name.ilike.%${name}%`)
         .limit(20);
-      setPeople(data || []);
-    } catch {
-      console.error("Error searching people");
+      if (error) throw error;
+      return data ?? [];
+    } catch (error) {
+      console.error("[explore] Could not search people", error);
+      return [];
     }
   };
-
-  const filteredPosts = posts.filter((post) =>
-    post.caption?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   // Mosaic sizing — make every 7th tile larger
   const tileClass = (i: number) =>
@@ -103,7 +114,7 @@ const Explore = () => {
         </div>
 
         <div className="relative mb-3">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder={searchMode === "people" ? tr("Search people...") : tr("Search posts, captions, tags...")}
@@ -118,7 +129,7 @@ const Explore = () => {
             onClick={() => setSearchMode("posts")}
             className={`flex-1 py-2 rounded-full text-sm font-medium transition-all ${
               searchMode === "posts"
-                ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] text-white shadow-lg"
+                ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] text-white shadow-lg"
                 : "liquid-glass text-muted-foreground"
             }`}
           >
@@ -128,7 +139,7 @@ const Explore = () => {
             onClick={() => setSearchMode("people")}
             className={`flex-1 py-2 rounded-full text-sm font-medium transition-all ${
               searchMode === "people"
-                ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] text-white shadow-lg"
+                ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] text-white shadow-lg"
                 : "liquid-glass text-muted-foreground"
             }`}
           >
@@ -159,9 +170,9 @@ const Explore = () => {
 
         {searchMode === "people" ? (
           <div className="space-y-2">
-            {people.length === 0 && searchQuery.trim() ? (
+            {people.length === 0 && words ? (
               <p className="text-center text-muted-foreground py-12">{tr("No people found")}</p>
-            ) : !searchQuery.trim() ? (
+            ) : !words ? (
               <p className="text-center text-muted-foreground py-12">{tr("Type a name to search")}</p>
             ) : (
               people.map((person) => (
@@ -192,7 +203,7 @@ const Explore = () => {
               </div>
             ) : (
               <div className="grid grid-cols-3 auto-rows-[110px] sm:auto-rows-[140px] gap-1.5">
-                {filteredPosts.map((post, i) => (
+                {posts.map((post, i) => (
                   <Link key={post.id} to={`/post/${post.id}`} aria-label={tr("Open post by {username}", { username: post.profiles?.username ?? tr("user") })} className={tileClass(i)}>
                   <Card className="h-full w-full overflow-hidden group relative border-none">
                     {post.media_type === "video" && post.video_url ? (
@@ -226,7 +237,7 @@ const Explore = () => {
                 ))}
               </div>
             )}
-            {!loading && filteredPosts.length === 0 && (
+            {!loading && posts.length === 0 && (
               <div className="text-center py-12 text-muted-foreground">{tr("No posts found")}</div>
             )}
           </>

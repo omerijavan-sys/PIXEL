@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { InviteFriends } from "@/components/InviteFriends";
 import { shareUrl } from "@/lib/app-url";
-import { ArrowLeft, Link2, MapPin, Plus, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, Bell, Link2, MapPin, Plus, UserPlus, Users } from "lucide-react";
 import { format } from "date-fns";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
@@ -15,10 +15,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
+import { deleteMyContent } from "@/lib/delete-content";
+import { withPhotos } from "@/lib/upload-photos";
+import { PhotoPicker } from "@/components/PhotoPicker";
+import { GuestList } from "@/components/GuestList";
+import { ProtectedImage } from "@/components/ProtectedMedia";
 import { tr } from "@/lib/i18n";
 
 const PRIVACY: Record<string, string> = { public: tr("Public"), friends: tr("Friends only"), private: tr("Private") };
-interface EventRow { id: string; host_id: string; title: string; description: string; location: string; starts_at: string; ends_at: string | null; privacy: string }
+interface EventRow { id: string; host_id: string; title: string; description: string; location: string; starts_at: string; ends_at: string | null; privacy: string; image_url: string | null }
 interface Rsvp { event_id: string; user_id: string; status: string }
 
 export default function Events() {
@@ -32,16 +37,20 @@ export default function Events() {
   const [open, setOpen] = useState(openedForNew);
   const [form, setForm] = useState({ title: "", description: "", location: "", starts_at: "", privacy: "public" });
 
+  const [cover, setCover] = useState<File[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [guestsOf, setGuestsOf] = useState<EventRow | null>(null);
+
   const load = useCallback(async () => {
-    const [{ data: e }, { data: r }] = await Promise.all([
-      eventId
-        ? db.from("events").select("*").eq("id", eventId)
-        : db.from("events").select("*").order("starts_at", { ascending: true }).limit(100),
-      eventId
-        ? db.from("event_rsvps").select("event_id, user_id, status").eq("event_id", eventId)
-        : db.from("event_rsvps").select("event_id, user_id, status"),
+    const recent = new Date(Date.now() - 30 * 24 * 3600_000).toISOString();
+    // What is coming up first, then the latest that are over.
+    const lists = await Promise.all(eventId ? [db.from("events").select("*").eq("id", eventId)] : [
+      db.from("events").select("*").gte("starts_at", recent).order("starts_at", { ascending: true }).limit(100),
+      db.from("events").select("*").lt("starts_at", recent).order("starts_at", { ascending: false }).limit(50),
     ]);
-    setEvents((e ?? []) as EventRow[]);
+    const e = lists.flatMap(({ data }) => (data ?? []) as EventRow[]);
+    const { data: r } = e.length ? await db.from("event_rsvps").select("event_id, user_id, status").in("event_id", e.map((event) => event.id)) : { data: [] };
+    setEvents(e);
     setRsvps((r ?? []) as Rsvp[]);
     setLoaded(true);
   }, [eventId]);
@@ -50,10 +59,13 @@ export default function Events() {
   const create = async () => {
     if (!user) return toast.info(tr("Sign in to create events"));
     if (!form.title.trim() || !form.starts_at) return toast.error(tr("Add a title and a start time"));
-    const { data, error } = await db.from("events").insert({ ...form, title: form.title.trim(), starts_at: new Date(form.starts_at).toISOString(), host_id: user.id }).select("id").single();
-    if (error || !data) return toast.error(errMessage(error));
-    await db.from("event_rsvps").upsert({ event_id: data.id, user_id: user.id, status: "going" });
-    setOpen(false); setForm({ title: "", description: "", location: "", starts_at: "", privacy: "public" });
+    setSaving(true);
+    try {
+      const { data, error } = await withPhotos(user.id, cover, (urls) => db.from("events").insert({ ...form, title: form.title.trim(), starts_at: new Date(form.starts_at).toISOString(), image_url: urls[0] ?? null, host_id: user.id }).select("id").single());
+      if (error || !data) throw error;
+      await db.from("event_rsvps").upsert({ event_id: data.id, user_id: user.id, status: "going" });
+    } catch (error) { return void toast.error(errMessage(error)); } finally { setSaving(false); }
+    setCover([]); setOpen(false); setForm({ title: "", description: "", location: "", starts_at: "", privacy: "public" });
     toast.success(tr("Event created")); void load();
   };
 
@@ -71,8 +83,8 @@ export default function Events() {
   };
 
   const remove = async (id: string) => {
-    const { error } = await db.from("events").delete().eq("id", id);
-    if (error) return toast.error(errMessage(error));
+    if (!window.confirm(tr("Delete this event? Guests won't see it any more."))) return;
+    try { await deleteMyContent("event", id); } catch (error) { return void toast.error(errMessage(error)); }
     void load();
   };
 
@@ -106,7 +118,8 @@ export default function Events() {
         const invited = rsvps.filter((r) => r.event_id === e.id && r.status === "invited").length;
         const interested = rsvps.filter((r) => r.event_id === e.id && r.status === "interested").length;
         return (
-          <Card key={e.id} className="space-y-2 p-4">
+          <Card key={e.id} className="space-y-2 overflow-hidden p-4">
+            {e.image_url && <Link to={`/events/${e.id}`} className="-mx-4 -mt-4 mb-3 block aspect-[16/9] bg-white/5"><ProtectedImage src={e.image_url} bucket="posts" alt={e.title} loading="lazy" className="h-full w-full object-cover" /></Link>}
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase text-fuchsia-300">{format(new Date(e.starts_at), "EEE, d MMM · h:mm a")}</p>
@@ -116,7 +129,8 @@ export default function Events() {
             </div>
             {e.location && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5" />{e.location}</p>}
             {e.description && <p className="text-sm">{e.description}</p>}
-            <p className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />{tr("{going} going · {interested} interested{host_id}", { going, interested, host_id: e.host_id === user?.id && invited > 0 && tr(" · {invited} invited", { invited }) })}</p>
+            <button type="button" disabled={!going && !interested && !(e.host_id === user?.id && invited)} onClick={() => setGuestsOf(e)} className="flex items-center gap-1 text-left text-xs text-muted-foreground enabled:hover:text-foreground enabled:hover:underline"><Users className="h-3.5 w-3.5" />{tr("{going} going · {interested} interested{host_id}", { going, interested, host_id: e.host_id === user?.id && invited > 0 && tr(" · {invited} invited", { invited }) })}</button>
+            {(mine === "going" || mine === "interested") && new Date(e.starts_at).getTime() > now && <p className="flex items-center gap-1 text-xs text-muted-foreground"><Bell className="h-3.5 w-3.5" />{tr("We'll remind you a day and an hour before.")}</p>}
             {mine === "invited" && <p className="text-sm font-medium text-fuchsia-300">{tr("You're invited. Are you going?")}</p>}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant={mine === "going" ? "default" : "secondary"} onClick={() => void respond(e, "going")}>{mine === "going" ? tr("✓ Going") : tr("Going")}</Button>
@@ -133,13 +147,15 @@ export default function Events() {
           </Card>
         );
       })}
+      {guestsOf && <GuestList title={guestsOf.title} isHost={guestsOf.host_id === user?.id} rsvps={rsvps.filter((r) => r.event_id === guestsOf.id)} onClose={() => setGuestsOf(null)} />}
       {inviting && user && <InviteFriends eventId={inviting.id} title={inviting.title} hostId={user.id}
         already={new Set(rsvps.filter((r) => r.event_id === inviting.id).map((r) => r.user_id))}
         onClose={() => setInviting(null)} onInvited={() => void load()} />}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader><DialogTitle>{tr("Create event")}</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            <PhotoPicker files={cover} onChange={setCover} max={1} disabled={saving} />
             <Input placeholder={tr("Event name")} maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             <Input type="datetime-local" aria-label={tr("Starts")} value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />
             <Input placeholder={tr("Location")} maxLength={200} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
@@ -149,7 +165,7 @@ export default function Events() {
               <option value="friends" className="text-black">{tr("Friends only")}</option>
               <option value="private" className="text-black">{tr("Private (invited only)")}</option>
             </select>
-            <Button className="w-full" onClick={() => void create()}>{tr("Create event")}</Button>
+            <Button className="w-full" disabled={saving} onClick={() => void create()}>{saving ? tr("Publishing…") : tr("Create event")}</Button>
           </div>
         </DialogContent>
       </Dialog>

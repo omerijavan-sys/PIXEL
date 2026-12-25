@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BarChart3, Plus } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { PageLayout, Empty } from "@/components/PageLayout";
@@ -12,11 +11,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { db, errMessage } from "@/lib/db";
+import { CommunityPostCard } from "@/components/CommunityPostCard";
+import { CommunityComposer } from "@/components/CommunityComposer";
+import { queryPagePosts, type CommunityPostRow } from "@/lib/community";
 import { tr, trText } from "@/lib/i18n";
 
 interface PageRow { id: string; owner_id: string; name: string; category: string; about: string; website: string | null; created_at: string }
-interface PagePost { id: string; body: string; created_at: string }
-const CATEGORIES = ["Business", "Brand", tr("Artist or band"), "Community", tr("Public figure"), "Education", "Other"];
+const CATEGORIES = ["Business", "Brand", "Artist or band", "Community", "Public figure", "Education", "Other"];
 
 function PageList() {
   const { user } = useAuth();
@@ -83,21 +84,20 @@ function PageList() {
 function PageDetail({ id }: { id: string }) {
   const { user } = useAuth();
   const [page, setPage] = useState<PageRow | null | undefined>(undefined);
-  const [posts, setPosts] = useState<PagePost[]>([]);
+  const [posts, setPosts] = useState<CommunityPostRow[]>([]);
   const [followers, setFollowers] = useState<string[]>([]);
   const [admins, setAdmins] = useState<string[]>([]);
   const [views, setViews] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
   const [newAdmin, setNewAdmin] = useState("");
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: po }, { data: f }, { data: a }] = await Promise.all([
       db.from("pages").select("*").eq("id", id).maybeSingle(),
-      db.from("page_posts").select("id, body, created_at").eq("page_id", id).order("created_at", { ascending: false }),
+      queryPagePosts().eq("page_id", id).limit(100),
       db.from("page_followers").select("user_id").eq("page_id", id),
       db.from("page_admins").select("user_id").eq("page_id", id),
     ]);
-    setPage((p as PageRow | null) ?? null); setPosts((po ?? []) as PagePost[]);
+    setPage((p as PageRow | null) ?? null); setPosts((po ?? []) as unknown as CommunityPostRow[]);
     setFollowers(((f ?? []) as { user_id: string }[]).map((x) => x.user_id));
     setAdmins(((a ?? []) as { user_id: string }[]).map((x) => x.user_id));
   }, [id]);
@@ -122,12 +122,6 @@ function PageDetail({ id }: { id: string }) {
     if (error) return toast.error(errMessage(error));
     void load();
   };
-  const publish = async () => {
-    if (!user || !draft.trim()) return;
-    const { error } = await db.from("page_posts").insert({ page_id: id, author_id: user.id, body: draft.trim() });
-    if (error) return toast.error(errMessage(error));
-    setDraft(""); void load();
-  };
   const addAdmin = async () => {
     const { data: prof } = await db.from("profiles").select("id").ilike("username", newAdmin.trim().replace(/^@/, "")).maybeSingle();
     if (!prof) return toast.error(tr("No one with that username"));
@@ -149,8 +143,12 @@ function PageDetail({ id }: { id: string }) {
             <div><p className="text-xl font-bold">{posts.length}</p><p className="text-xs text-muted-foreground">{tr("Posts")}</p></div>
             <div><p className="text-xl font-bold">{views ?? "…"}</p><p className="text-xs text-muted-foreground">{tr("Page views")}</p></div>
           </div>
-          <Textarea placeholder={tr("Post as {name}…", { name: page.name })} maxLength={3000} value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <Button onClick={() => void publish()} disabled={!draft.trim()}>{tr("Publish")}</Button>
+          <CommunityComposer userId={user!.id} maxLength={3000} placeholder={tr("Post as {name}…", { name: page.name })} label={tr("Write a Page post")} button={tr("Publish")}
+            save={async (post) => {
+              const result = await db.from("page_posts").insert({ page_id: id, author_id: user!.id, ...post });
+              if (!result.error) void load();
+              return result;
+            }} />
           {page.owner_id === user?.id && (
             <div className="flex gap-2">
               <Input placeholder={tr("Add an admin by @username")} value={newAdmin} onChange={(e) => setNewAdmin(e.target.value)} />
@@ -161,11 +159,9 @@ function PageDetail({ id }: { id: string }) {
       )}
       {posts.length === 0 && <Empty>{tr("No posts yet.")}</Empty>}
       {posts.map((p) => (
-        <Card key={p.id} className="p-4">
-          <p className="whitespace-pre-wrap text-sm">{p.body}</p>
-          <p className="mt-2 flex justify-between text-xs text-muted-foreground">{formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
-            {isAdmin && <button className="text-destructive" onClick={async () => { await db.from("page_posts").delete().eq("id", p.id); void load(); }}>{tr("Delete")}</button>}</p>
-        </Card>
+        <CommunityPostCard key={p.id} type="page_post" post={p} userId={user?.id} canModerate={isAdmin} onRemoved={(gone) => setPosts((all) => all.filter((one) => one.id !== gone))}
+          avatar={<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-amber-400 font-bold text-white">{page.name[0]?.toUpperCase()}</div>}
+          heading={<b>{page.name}</b>} />
       ))}
     </PageLayout>
   );

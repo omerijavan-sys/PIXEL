@@ -32,7 +32,7 @@ export function GifPicker({ open, onOpenChange, onPick }: { open: boolean; onOpe
       <DialogContent className="bg-zinc-950 text-white">
         <DialogHeader><DialogTitle>{tr("Choose a GIF")}</DialogTitle></DialogHeader>
         <div className="relative">
-          <Search className="absolute left-2 top-2.5 h-4 w-4 text-zinc-400" />
+          <Search className="absolute left-2 z-10 top-2.5 h-4 w-4 text-zinc-400" />
           <Input autoFocus className="pl-8" placeholder={tr("Search GIFs")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto">

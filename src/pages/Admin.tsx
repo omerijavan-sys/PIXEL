@@ -161,7 +161,7 @@ function Members({ role }: { role: TeamRole }) {
   return (
     <div className="space-y-3">
       <div className="relative">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 z-10 top-3 h-4 w-4 text-muted-foreground" />
         <Input className="pl-9" placeholder="Search by name or username" aria-label="Search members" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       <div className="flex flex-wrap gap-2">

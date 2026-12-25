@@ -10,7 +10,7 @@ const REMOVED: Record<string, string> = {
   post: "chapisho lako", reel: "reel yako", story: "stori yako", comment: "maoni yako", "reel comment": "maoni yako",
   message: "ujumbe wako", "group message": "ujumbe wako", listing: "bidhaa yako", job: "tangazo lako la kazi",
   fundraiser: "mchango wako", event: "tukio lako", page: "ukurasa wako", group: "kikundi chako", crew: "kikosi chako",
-  "group post": "chapisho lako", profile: "wasifu wako", "live stream": "matangazo yako", "live message": "ujumbe wako",
+  "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live message": "ujumbe wako",
 };
 const ROLES: Record<string, string> = { owner: "mmiliki", admin: "msimamizi mkuu", moderator: "msimamizi" };
 
@@ -23,6 +23,12 @@ const NOTICES: [string, string][] = [
   ["{name} commented on your reel", "{name} ametoa maoni kwenye reel yako"],
   ["{name} reacted {emoji} to your comment", "{name} ameonyesha hisia {emoji} kwenye maoni yako"],
   ["{name} tagged you in a post", "{name} amekutagi kwenye chapisho"],
+  ["{name} commented on your group post", "{name} ametoa maoni kwenye chapisho lako la kikundi"],
+  ["{name} commented on your Page post", "{name} ametoa maoni kwenye chapisho la ukurasa wako"],
+  ["{name} reacted {emoji} to your group post", "{name} ameonyesha hisia {emoji} kwenye chapisho lako la kikundi"],
+  ["{name} reacted {emoji} to your Page post", "{name} ameonyesha hisia {emoji} kwenye chapisho la ukurasa wako"],
+  ["Your event is within a day", "Tukio lako ni ndani ya siku moja"],
+  ["Your event starts within an hour", "Tukio lako linaanza ndani ya saa moja"],
   ["{name} accepted your follow request", "{name} amekubali ombi lako la kufuata"],
   ["{name} started following you", "{name} ameanza kukufuata"],
   ["{name} asked to follow you", "{name} ameomba kukufuata"],
@@ -103,7 +109,7 @@ export function swahiliNotice(text: string): string | null {
 
 // In these, the text is what somebody wrote; for the group ones the title is the group's name.
 const WRITTEN = new Set(["message", "mention", "story_reply", "story_reaction", "like", "comment", "comment_reply", "comment_reaction",
-  "reel_like", "reel_comment", "reel_comment_reply", "tag", "event_invite", "group_message"]);
+  "reel_like", "reel_comment", "reel_comment_reply", "tag", "event_invite", "group_message", "community_comment", "community_reaction", "event_reminder"]);
 
 /** Translates what PIXEL wrote in a notification and leaves people's own words alone. */
 export function noticeInSwahili<T extends { type: string; title: string; body: string | null }>(notice: T): T {

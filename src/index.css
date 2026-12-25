@@ -57,6 +57,7 @@ All colors MUST be HSL.
 
     --radius: 0.75rem;
 
+    --spark: 25 95% 53%;
     --gradient-primary: linear-gradient(135deg, hsl(291 64% 52%), hsl(340 82% 58%), hsl(25 95% 53%));
     --gradient-subtle: linear-gradient(180deg, transparent, transparent);
     
@@ -323,3 +324,42 @@ html.lite {
   --secondary: 0 0% 16%;
   --muted: 0 0% 15%;
 }
+
+/* ============ Themes (src/lib/appearance.ts) ============
+   A theme changes PIXEL's own colours. Plans, badges and Aura keep theirs. */
+[data-theme="pixel"] { --primary: 291 64% 52%; --accent: 340 82% 58%; --spark: 25 95% 53%; }
+[data-theme="midnight"] {
+  --primary: 217 91% 60%; --ring: 217 91% 60%; --accent: 250 84% 68%; --spark: 190 90% 50%;
+  --brand-50: 239 246 255; --brand-100: 219 234 254; --brand-200: 191 219 254; --brand-300: 147 197 253; --brand-400: 96 165 250; --brand-500: 59 130 246; --brand-600: 37 99 235; --brand-700: 29 78 216; --brand-800: 30 64 175; --brand-900: 30 58 138; --brand-950: 23 37 84;
+}
+[data-theme="forest"] {
+  --primary: 160 84% 36%; --ring: 160 84% 36%; --accent: 173 75% 38%; --spark: 84 70% 48%;
+  --brand-50: 236 253 245; --brand-100: 209 250 229; --brand-200: 167 243 208; --brand-300: 110 231 183; --brand-400: 52 211 153; --brand-500: 16 185 129; --brand-600: 5 150 105; --brand-700: 4 120 87; --brand-800: 6 95 70; --brand-900: 6 78 59; --brand-950: 2 44 34;
+}
+[data-theme="sunset"] {
+  --primary: 21 90% 48%; --ring: 21 90% 48%; --accent: 346 84% 58%; --spark: 43 96% 56%;
+  --brand-50: 255 247 237; --brand-100: 255 237 213; --brand-200: 254 215 170; --brand-300: 253 186 116; --brand-400: 251 146 60; --brand-500: 249 115 22; --brand-600: 234 88 12; --brand-700: 194 65 12; --brand-800: 154 52 18; --brand-900: 124 45 18; --brand-950: 67 20 7;
+}
+[data-theme="graphite"] {
+  --primary: 220 9% 46%; --ring: 220 9% 46%; --accent: 215 14% 60%; --spark: 216 12% 78%;
+  --brand-50: 250 250 250; --brand-100: 244 244 245; --brand-200: 228 228 231; --brand-300: 212 212 216; --brand-400: 161 161 170; --brand-500: 113 113 122; --brand-600: 82 82 91; --brand-700: 63 63 70; --brand-800: 39 39 42; --brand-900: 24 24 27; --brand-950: 9 9 11;
+}
+[data-theme] { --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)), hsl(var(--spark))); }
+/* The rose and amber ends of PIXEL's gradients. */
+html[data-theme] :is(.via-rose-400, .via-rose-500) { --tw-gradient-stops: var(--tw-gradient-from), hsl(var(--accent)) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html[data-theme] :is(.to-rose-400, .to-rose-500, .to-rose-600) { --tw-gradient-to: hsl(var(--accent)) var(--tw-gradient-to-position); }
+html[data-theme] :is(.to-amber-300, .to-amber-400, .to-amber-500) { --tw-gradient-to: hsl(var(--spark)) var(--tw-gradient-to-position); }
+
+/* "Reduce motion": nothing moves by itself. Loading spinners still turn, and stories still run. */
+html[data-calm] *:not(.animate-spin):not(.animate-story-progress),
+html[data-calm] *:not(.animate-story-progress)::before,
+html[data-calm] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* The message a search or a reply jumped to. */
+.found-message { border-radius: 1rem; background-color: hsl(var(--primary) / 0.2); transition: background-color 0.3s; }

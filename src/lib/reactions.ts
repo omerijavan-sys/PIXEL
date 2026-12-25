@@ -35,3 +35,13 @@ export const POST_AUDIENCES = [
 ] as const;
 
 export type PostAudience = (typeof POST_AUDIENCES)[number]["key"];
+
+/** Who can comment on a post. The author always can. */
+export const COMMENTS_FROM = [
+  { key: "everyone", label: tr("Everyone who can see it") },
+  { key: "followers", label: tr("Friends and followers") },
+  { key: "friends", label: tr("Friends") },
+  { key: "nobody", label: tr("Nobody") },
+] as const;
+
+export type CommentsFrom = (typeof COMMENTS_FROM)[number]["key"];

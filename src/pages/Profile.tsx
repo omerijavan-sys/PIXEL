@@ -632,7 +632,7 @@ const Profile = () => {
             ) : (
               <>
                 <Button onClick={() => void handleFollow()} variant={isFollowing || followRequested ? "outline" : "default"}
-                  className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90" : ""}>
+                  className={!isFollowing && !followRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90" : ""}>
                   {isFollowing ? tr("Following") : followRequested ? tr("Requested") : tr("Follow")}
                 </Button>
                 {friendStatus === "none" && <Button variant="outline" onClick={() => void handleFriendAction("send")}>{tr("Add Friend")}</Button>}

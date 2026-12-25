@@ -3,7 +3,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import "./index.css";
 import { installNativeMediaPicker } from "./lib/pick-media";
 import { loadLanguage } from "@/lib/i18n";
+import { applyAppearance } from "@/lib/appearance";
 
+applyAppearance();
 installNativeMediaPicker();
 
 window.addEventListener("error", (e) => console.error("[window.error]", e.error || e.message));

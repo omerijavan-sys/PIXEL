@@ -170,7 +170,7 @@ const ReelsDashboard = () => {
                 <Button
                   type="submit"
                   disabled={!file || loading}
-                  className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity"
+                  className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90 transition-opacity"
                 >
                   {loading ? (
                     <>

@@ -100,6 +100,20 @@ describe("pixel-push message text", () => {
     expect(buildPush(row({ type: "comment_reaction", title: "Ben loved your comment", body: "Nice", post_id: "p1" }), "Ben").body).toBe('Ben loved your comment: "Nice"');
   });
 
+  test("group and Page posts open the post they are about", () => {
+    const comment = buildPush(row({ type: "community_comment", title: "Ben commented on your group post", body: "Nice", group_post_id: "g1" }), "Ben");
+    expect(comment.url).toBe("/groups/post/g1");
+    expect(comment.body).toBe("Ben commented on your group post: Nice");
+    const reaction = buildPush(row({ type: "community_reaction", title: "Ben reacted ❤️ to your Page post", page_post_id: "p9" }), "Ben");
+    expect(reaction.url).toBe("/pages/post/p9");
+  });
+
+  test("event reminders open the event", () => {
+    const push = buildPush(row({ type: "event_reminder", title: "Your event starts within an hour", body: "Beach day", event_id: "e1", from_user_id: null }), null);
+    expect(push.url).toBe("/events/e1");
+    expect(push.body).toContain("Beach day");
+  });
+
   test("unknown types fall back to the stored title", () => {
     expect(buildPush(row({ type: "something_new", title: "Hello", from_user_id: null }), null)).toEqual({
       title: "Hello", body: "You have a new notification", url: "/notifications", tag: `n-${id}`,

@@ -211,7 +211,7 @@ const Auth = () => {
             </div>
             <Button
               onClick={handleVerifyOtp}
-              className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90"
+              className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90"
               disabled={loading || otpValue.length !== 6}
             >
               {loading ? tr("Verifying...") : tr("Verify Account")}
@@ -254,7 +254,7 @@ const Auth = () => {
                 <Label htmlFor="reset-email">{tr("Email")}</Label>
                 <Input id="reset-email" type="email" placeholder={null} value={email} onChange={(e) => setEmail(e.target.value)} required />
               </div>
-              <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" disabled={loading}>
+              <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" disabled={loading}>
                 {loading ? tr("Sending...") : tr("Send Reset Link")}
               </Button>
             </form>
@@ -347,7 +347,7 @@ const Auth = () => {
                 </button>
               </div>
             )}
-            <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity" disabled={loading}>
+            <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90 transition-opacity" disabled={loading}>
               {loading ? tr("Please wait...") : isLogin ? tr("Sign In") : tr("Sign Up")}
             </Button>
           </form>

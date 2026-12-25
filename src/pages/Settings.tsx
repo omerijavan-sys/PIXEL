@@ -181,7 +181,7 @@ const Settings = () => {
         <h1 className="mb-4 text-2xl font-bold">{tr("Settings & privacy")}</h1>
 
         <div className="relative mb-4">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search settings")} aria-label={tr("Search settings")} className="rounded-full pl-9" />
         </div>
 

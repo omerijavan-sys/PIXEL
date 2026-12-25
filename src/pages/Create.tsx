@@ -19,10 +19,14 @@ import { db, errMessage } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock, Wand2, ArrowLeft, ArrowRight, Plus, Trash2, UserRoundPlus } from "lucide-react";
+import { Upload, Loader2, Camera as CameraIcon, Globe, Users, Lock, CalendarClock, Wand2, ArrowLeft, ArrowRight, Plus, Trash2, UserRoundPlus, FileText, Ban } from "lucide-react";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { POST_AUDIENCES, type PostAudience } from "@/lib/reactions";
+import { COMMENTS_FROM, POST_AUDIENCES, type CommentsFrom, type PostAudience } from "@/lib/reactions";
+import { BACKDROPS, BACKDROP_MAX, backdropOf, backdropTextSize } from "@/lib/backdrops";
+import { readDrafts, withDraft, writeDrafts, type Draft } from "@/lib/drafts";
+import { formatDistanceToNow } from "date-fns";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const AUDIENCE_ICONS = { public: Globe, friends: Users, only_me: Lock } as const;
 import { Input } from "@/components/ui/input";
@@ -55,6 +59,12 @@ const Create = () => {
   const current = media.find((item) => item.id === currentId) ?? media[0];
   const mediaType = current?.kind ?? "image";
   const [audience, setAudience] = useState<PostAudience>("public");
+  const [commentsFrom, setCommentsFrom] = useState<CommentsFrom>("everyone");
+  const [backdropKey, setBackdropKey] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  useEffect(() => { if (user) setDrafts(readDrafts(user.id)); }, [user]);
   const [feeling, setFeeling] = useState("");
   const [location, setLocation] = useState("");
   const [pollOn, setPollOn] = useState(() => new URLSearchParams(window.location.search).get("poll") === "1");
@@ -62,6 +72,44 @@ const Create = () => {
   const [scheduleOn, setScheduleOn] = useState(false);
   const [scheduleAt, setScheduleAt] = useState(() => toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
   const canSchedule = level >= 2;
+  // A background is for words alone: no photo, video or poll.
+  const canHaveBackdrop = !media.length && !pollOn && caption.trim().length <= BACKDROP_MAX;
+  const backdrop = canHaveBackdrop ? backdropOf(backdropKey, caption) : undefined;
+
+  const storeDrafts = (next: Draft[]) => {
+    if (!user) return false;
+    try { writeDrafts(user.id, next); } catch (error) {
+      console.error("[create] Could not save drafts", error);
+      toast.error(tr("Your device has no room for the draft."));
+      return false;
+    }
+    setDrafts(next);
+    return true;
+  };
+  const saveDraft = () => {
+    const id = draftId ?? crypto.randomUUID();
+    const draft: Draft = { id, savedAt: new Date().toISOString(), caption, audience, commentsFrom, backdrop: backdropKey, feeling, location, music, tagged, pollOptions: pollOn ? pollOptions : null };
+    if (!storeDrafts(withDraft(drafts, draft))) return;
+    setDraftId(id);
+    toast.success(media.length ? tr("Draft saved on this device, without the photos or video.") : tr("Draft saved on this device."));
+  };
+  const openDraft = (draft: Draft) => {
+    setDraftId(draft.id);
+    setCaption(draft.caption);
+    setAudience(draft.audience ?? "public");
+    setCommentsFrom(draft.commentsFrom ?? "everyone");
+    setBackdropKey(draft.backdrop ?? null);
+    setFeeling(draft.feeling ?? "");
+    setLocation(draft.location ?? "");
+    setMusic(draft.music ?? null);
+    setTagged(draft.tagged ?? []);
+    setPollOn(!!draft.pollOptions);
+    setPollOptions(draft.pollOptions ?? ["", ""]);
+    setDraftsOpen(false);
+  };
+  const removeDraft = (id: string) => {
+    if (storeDrafts(drafts.filter((draft) => draft.id !== id)) && draftId === id) setDraftId(null);
+  };
 
   /** A photo or video on its own goes straight into the editor, and joins the post when that is done. */
   const openEditor = (picked: File) => setEditing(newMedia(picked));
@@ -152,6 +200,7 @@ const Create = () => {
     const extra = {
       id: postId,
       feeling: feeling.trim() || null, location: location.trim() || null, poll_options: options.length >= 2 ? options : null, music,
+      backdrop: backdrop?.key ?? null, comments_from: commentsFrom,
       ...(scheduledFor ? { created_at: scheduledFor.toISOString() } : {}),
     };
     setLoading(true);
@@ -201,6 +250,7 @@ const Create = () => {
         if (insertError) throw insertError;
       }
       uploaded.length = 0; // they belong to the post now
+      if (draftId) storeDrafts(drafts.filter((draft) => draft.id !== draftId));
       if (tagged.length) {
         const { error: tagError } = await db.rpc("tag_people", { _post: postId, _people: tagged.map((person) => person.id) });
         if (tagError) {
@@ -240,9 +290,12 @@ const Create = () => {
         <Card className="shadow-elevated">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-2xl">{tr("Create New Post")}</CardTitle>
-            <Button type="button" size="sm" variant="secondary" onClick={() => navigate("/camera")} className="gap-1">
-              <CameraIcon className="h-4 w-4" /> {tr("Camera")}
-            </Button>
+            <div className="flex gap-2">
+              {drafts.length > 0 && <Button type="button" size="sm" variant="secondary" onClick={() => setDraftsOpen(true)} className="gap-1"><FileText className="h-4 w-4" /> {tr("Drafts")} ({drafts.length})</Button>}
+              <Button type="button" size="sm" variant="secondary" onClick={() => navigate("/camera")} className="gap-1">
+                <CameraIcon className="h-4 w-4" /> <span className={drafts.length ? "hidden sm:inline" : ""}>{tr("Camera")}</span>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -301,7 +354,22 @@ const Create = () => {
                   </div>
                 )}
 
-                <Textarea placeholder={tr("Write a caption...")} value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />
+                {backdrop ? (
+                  <div className="flex min-h-[220px] items-center rounded-xl px-5 py-8" style={{ background: backdrop.css }}>
+                    <Textarea placeholder={tr("Write something...")} value={caption} onChange={(e) => setCaption(e.target.value)} rows={Math.min(8, Math.max(2, Math.ceil(caption.length / 22), caption.split("\n").length))}
+                      className={`resize-none border-0 !bg-transparent text-center !backdrop-blur-none font-bold leading-snug text-white shadow-none placeholder:text-white/60 focus-visible:ring-1 focus-visible:ring-white/40 focus-visible:ring-offset-0 ${backdropTextSize(caption)}`} />
+                  </div>
+                ) : <Textarea placeholder={tr("Write a caption...")} value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} className="resize-none" />}
+                {canHaveBackdrop && (
+                  <div role="radiogroup" aria-label={tr("Background")} className="flex gap-2 overflow-x-auto p-1">
+                    <button type="button" role="radio" aria-checked={!backdrop} aria-label={tr("No background")} title={tr("No background")} onClick={() => setBackdropKey(null)}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 text-muted-foreground ${backdrop ? "" : "ring-2 ring-primary"}`}><Ban className="h-4 w-4" /></button>
+                    {BACKDROPS.map((option) => (
+                      <button key={option.key} type="button" role="radio" aria-checked={backdrop?.key === option.key} aria-label={option.name} title={option.name} onClick={() => setBackdropKey(option.key)}
+                        className={`h-9 w-9 shrink-0 rounded-lg border border-white/20 ${backdrop?.key === option.key ? "ring-2 ring-primary" : ""}`} style={{ background: option.css }} />
+                    ))}
+                  </div>
+                )}
                 <MusicPicker value={music} onChange={setMusic} />
 
                 <div className="grid grid-cols-2 gap-2">
@@ -351,6 +419,13 @@ const Create = () => {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">{tr("Who can comment?")}</p>
+                  <Select value={commentsFrom} onValueChange={(value) => setCommentsFrom(value as CommentsFrom)}>
+                    <SelectTrigger aria-label={tr("Who can comment?")}><SelectValue /></SelectTrigger>
+                    <SelectContent>{COMMENTS_FROM.map((option) => <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
               </div>
 
               <div className="space-y-2 rounded-lg border border-white/10 p-3">
@@ -377,13 +452,33 @@ const Create = () => {
                 )}
               </div>
 
-              <Button type="submit" disabled={loading || (!media.length && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] hover:opacity-90 transition-opacity">
+              <Button type="submit" disabled={loading || (!media.length && !caption.trim() && !pollOn)} className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] hover:opacity-90 transition-opacity">
                 {loading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />{progress || (scheduleOn && canSchedule ? tr("Scheduling...") : tr("Posting..."))}</>) : scheduleOn && canSchedule ? tr("Schedule Post") : tr("Share Post")}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full gap-2" disabled={loading || (!caption.trim() && !pollOptions.some((option) => option.trim()))} onClick={saveDraft}>
+                <FileText className="h-4 w-4" /> {tr("Save draft")}
               </Button>
             </form>
           </CardContent>
         </Card>
       </main>
+      <Dialog open={draftsOpen} onOpenChange={setDraftsOpen}>
+        <DialogContent className="glass max-h-[80vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{tr("Drafts")}</DialogTitle><DialogDescription>{tr("They are saved on this device only.")}</DialogDescription></DialogHeader>
+          <ul className="space-y-2">
+            {drafts.map((draft) => (
+              <li key={draft.id} className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04]">
+                <button type="button" onClick={() => openDraft(draft)} className="min-w-0 flex-1 p-3 text-left">
+                  <span className="line-clamp-2 break-words text-sm">{draft.caption.trim() || tr("Poll")}</span>
+                  <span className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(draft.savedAt), { addSuffix: true })}</span>
+                </button>
+                <Button type="button" variant="ghost" size="icon" aria-label={tr("Delete draft")} onClick={() => removeDraft(draft.id)}><Trash2 className="h-4 w-4" /></Button>
+              </li>
+            ))}
+            {drafts.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{tr("No drafts.")}</p>}
+          </ul>
+        </DialogContent>
+      </Dialog>
       {editing && (
         <MediaEditor file={editing.original} kind={editing.kind} initial={editing.edits} music={music} onMusic={setMusic} hd={level >= 2}
           onDone={handleEdited} onCancel={() => { URL.revokeObjectURL(editing.preview); setEditing(null); adding.current = false; }} />

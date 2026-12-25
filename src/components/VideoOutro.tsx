@@ -52,7 +52,7 @@ export const useVideoOutro = (videoRef: React.RefObject<HTMLVideoElement>) => {
         alt="PIXEL"
         className="h-20 w-20 rounded-2xl shadow-2xl animate-pulse"
       />
-      <span className="mt-3 text-2xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)] bg-clip-text text-transparent">
+      <span className="mt-3 text-2xl font-bold bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))] bg-clip-text text-transparent">
         PIXEL
       </span>
     </div>

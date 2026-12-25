@@ -80,7 +80,7 @@ const People = () => {
         <p className="text-sm text-muted-foreground mb-4">{tr("Discover new creators on PIXEL")}</p>
 
         <div className="relative mb-6">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-4 z-10 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder={tr("Search people by name or username...")}
@@ -134,7 +134,7 @@ const People = () => {
                     size="sm"
                     variant={isFollowing || isRequested ? "outline" : "default"}
                     onClick={() => toggleFollow(p.id)}
-                    className={!isFollowing && !isRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
+                    className={!isFollowing && !isRequested ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" : ""}
                   >
                     {isFollowing ? <><Check className="h-4 w-4 mr-1" /> {tr("Following")}</> : isRequested ? tr("Requested") : <><UserPlus className="h-4 w-4 mr-1" /> {tr("Follow")}</>}
                   </Button>

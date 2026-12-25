@@ -3,10 +3,9 @@ import { messagePreview } from "@/lib/messages";
 import { tr } from "@/lib/i18n";
 
 /** The message being answered, inside a reply. Tapping it goes there. */
-export function ReplyQuote({ id, name, content }: { id: string; name?: string; content?: string }) {
+export function ReplyQuote({ name, content, onGo }: { name?: string; content?: string; onGo: () => void }) {
   return (
-    <button type="button" disabled={content === undefined} className="mb-1.5 block w-full min-w-0 rounded-lg border-l-2 border-current bg-black/20 px-2.5 py-1.5 text-left text-xs opacity-80"
-      onClick={(event) => event.currentTarget.closest("[data-thread]")?.querySelector(`[data-message="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+    <button type="button" disabled={content === undefined} className="mb-1.5 block w-full min-w-0 rounded-lg border-l-2 border-current bg-black/20 px-2.5 py-1.5 text-left text-xs opacity-80" onClick={onGo}>
       {content === undefined ? <i>{tr("Message unsent")}</i> : <><b className="block truncate">{name}</b><span className="line-clamp-2 break-words">{messagePreview(content)}</span></>}
     </button>
   );

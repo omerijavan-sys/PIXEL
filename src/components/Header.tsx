@@ -4,8 +4,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Logo } from "./Logo";
 import { tr } from "@/lib/i18n";
 
+// Sizes in pixels, so the row still fits a small phone when someone picks the largest text.
 const iconLink = (active: boolean) =>
-  `flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-accent ${active ? "text-primary" : "text-muted-foreground"}`;
+  `flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-accent ${active ? "text-primary" : "text-muted-foreground"}`;
 
 export const Header = () => {
   const location = useLocation();
@@ -30,8 +31,8 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
-      <div className="container mx-auto flex h-14 items-center justify-between gap-2 px-2 sm:px-4">
-        <div className="flex items-center gap-1">
+      <div className="container mx-auto flex h-14 items-center justify-between gap-1 px-2 sm:gap-2 sm:px-4">
+        <div className="flex items-center sm:gap-1">
           {!isHome && (
             <button type="button" onClick={goBack} aria-label={tr("Go back")} className={iconLink(false)}>
               <ArrowLeft className="h-5 w-5" />
@@ -49,7 +50,7 @@ export const Header = () => {
           ))}
         </nav>
 
-        <nav className="flex items-center gap-1" aria-label={tr("Shortcuts")}>
+        <nav className="flex items-center sm:gap-1" aria-label={tr("Shortcuts")}>
           <Link to="/explore" aria-label={tr("Search")} className={iconLink(path === "/explore")}><Search className="h-5 w-5" /></Link>
           <Link to="/groups" aria-label={tr("Groups")} className={iconLink(path.startsWith("/groups"))}><UsersRound className="h-5 w-5" /></Link>
           <Link to="/messages" aria-label={tr("Messages")} className={iconLink(path === "/messages")}><MessageCircle className="h-5 w-5" /></Link>

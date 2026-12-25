@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ArrowLeft, Bell, BellOff, Loader2, Mic, Paperclip, Phone, Plus, Send, Users, Video, X } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Loader2, Mic, Paperclip, Phone, Plus, Search, Send, Users, Video, X, Forward, MoreHorizontal } from "lucide-react";
+import { ChatSearch } from "@/components/ChatSearch";
+import { ForwardDialog } from "@/components/ForwardDialog";
+import { useThread } from "@/hooks/useThread";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GroupPeople, PeoplePicker } from "@/components/GroupPeople";
 import { db, errMessage } from "@/lib/db";
 import { useChatGroups, type ChatGroup } from "@/lib/chat-groups";
@@ -32,6 +36,7 @@ interface GroupMessage {
   created_at: string;
   reply_to?: string | null;
   edited_at?: string | null;
+  forwarded?: boolean;
 }
 
 interface Profile {
@@ -74,7 +79,17 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
   const [answering, setAnswering] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const { data: invites = [], refetch: refetchInvites } = useGroupInvites(user?.id);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [searching, setSearching] = useState(false);
+  const [forwarding, setForwarding] = useState<string | null>(null);
+  useEffect(() => { setSearching(false); setForwarding(null); }, [selectedGroup]);
+  const { earlier, loadNewest, loadEarlier, search, goTo, answeredBy } = useThread<GroupMessage>({
+    chat: selectedGroup, messages, setMessages,
+    query: (group) => db.from("group_messages").select("*").eq("group_id", group).order("created_at", { ascending: false }),
+  });
+  const showEarlier = (back?: string) => (back ? goTo(back) : loadEarlier()).catch((error: unknown) => {
+    console.error("[groups] Could not load earlier messages", error);
+    toast.error(tr("Couldn't load earlier messages"));
+  });
 
   const { data: profiles } = useQuery({
     queryKey: ["all-profiles"],
@@ -84,10 +99,6 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
     },
     enabled: !!user,
   });
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   // A link to a group you have left, or were never in.
   const missing = !!selectedGroup && isFetchedAfterMount && !isFetching && !failed && !groups.some((group) => group.id === selectedGroup);
@@ -133,15 +144,12 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
 
   const applyUpdate = (next: Partial<GroupMessage> & { id: string }) => setMessages(prev => prev.map(m => m.id === next.id ? { ...m, ...next } : m));
 
-  const fetchMessages = async (groupId: string) => {
-    const { data } = await supabase.from("group_messages").select("*").eq("group_id", groupId).order("created_at", { ascending: true });
-    setMessages((data as GroupMessage[]) || []);
-  };
-
   useEffect(() => {
-    setMessages([]);
-    if (!selectedGroup) return;
-    fetchMessages(selectedGroup);
+    if (!selectedGroup) return setMessages([]);
+    void loadNewest(selectedGroup).catch((error: unknown) => {
+      console.error("[groups] Could not load the chat", error);
+      toast.error(tr("Couldn't load this chat"));
+    });
     void markRead(selectedGroup);
     const seen = () => void markRead(selectedGroup);
     document.addEventListener("visibilitychange", seen);
@@ -156,7 +164,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
       .on("postgres_changes", { event: "DELETE", schema: "pixel", table: "group_messages" }, ({ old }) => dropMessage((old as { id: string }).id))
       .subscribe();
     return () => { document.removeEventListener("visibilitychange", seen); supabase.removeChannel(channel); };
-  }, [selectedGroup, markRead, user?.id]);
+  }, [selectedGroup, markRead, user?.id, loadNewest]);
 
   const createGroup = async () => {
     if (!groupName.trim() || !user || creating) return;
@@ -248,10 +256,17 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("Start voice call")} title={tr("Start voice call")} onClick={() => void startCall("audio")}><Phone className="h-5 w-5" /></Button>
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("Start video call")} title={tr("Start video call")} onClick={() => void startCall("video")}><Video className="h-5 w-5" /></Button>
           </>}
-          {group && <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={muting} aria-label={group.muted ? tr("Turn on notifications") : tr("Mute notifications")} title={group.muted ? tr("Turn on notifications") : tr("Mute notifications")} onClick={() => void toggleMute(group)}>
-            {group.muted ? <BellOff className="h-5 w-5 text-muted-foreground" /> : <Bell className="h-5 w-5" />}
-          </Button>}
+          {group?.muted && <BellOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-label={tr("Muted")} />}
           <Button variant="outline" size="sm" className="shrink-0 px-2.5 sm:px-3" aria-label={tr("People")} onClick={() => setShowPeople(true)}><Users className="h-4 w-4 sm:mr-1.5" /><span className="hidden sm:inline">{tr("People")}</span></Button>
+          {group && <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={tr("More conversation options")}><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[200px] border-white/10 bg-[#15131a] text-zinc-100">
+              <DropdownMenuItem onSelect={() => setSearching(true)}><Search className="mr-2 h-4 w-4" />{tr("Search in chat")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={muting} onSelect={() => void toggleMute(group)}>
+                {group.muted ? <Bell className="mr-2 h-4 w-4" /> : <BellOff className="mr-2 h-4 w-4" />}{group.muted ? tr("Turn on notifications") : tr("Mute notifications")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>}
         </div>
         {group && call && !inCall && (
           <div className="flex shrink-0 items-center gap-3 border-b border-fuchsia-300/20 bg-fuchsia-500/10 px-4 py-2.5">
@@ -265,20 +280,27 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
         )}
         <GroupPeople groupId={selectedGroup} name={group?.name ?? "this group"} everyone={profiles ?? []} open={showPeople} onOpenChange={setShowPeople}
           onLeft={() => { setShowPeople(false); setSelectedGroup(null); void refetchGroups(); }} />
+        {searching && <ChatSearch search={search} nameOf={getSenderName} onPick={(message) => showEarlier(message.id)} onClose={() => setSearching(false)} />}
+        <ForwardDialog content={forwarding} userId={user?.id} onClose={() => setForwarding(null)} />
         <div data-thread onLoadCapture={keepAtEnd} className="flex-1 overflow-y-auto p-4 space-y-3">
+          {earlier !== "no" && <button type="button" disabled={earlier === "loading"} onClick={() => void showEarlier()} className="mx-auto flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-1.5 text-xs text-zinc-300 hover:bg-white/10">
+            {earlier === "loading" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{tr("Show earlier messages")}
+          </button>}
           {messages.map(msg => (
             <div key={msg.id} data-message={msg.id} className={`flex ${msg.sender_id === user?.id ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] rounded-2xl px-4 py-2 ${msg.sender_id === user?.id ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}>
                 {msg.sender_id !== user?.id && <p className="text-[10px] font-semibold text-accent mb-0.5">{getSenderName(msg.sender_id)}</p>}
+                {msg.forwarded && <p className="mb-1 flex items-center gap-1 text-[11px] italic opacity-70"><Forward className="h-3 w-3" />{tr("Forwarded")}</p>}
                 {msg.reply_to && (() => {
-                  const answered = messages.find(m => m.id === msg.reply_to);
-                  return <ReplyQuote id={msg.reply_to} name={answered && getSenderName(answered.sender_id)} content={answered?.content} />;
+                  const answered = answeredBy(msg);
+                  return answered !== undefined && <ReplyQuote name={answered && getSenderName(answered.sender_id)} content={answered?.content} onGo={() => void showEarlier(msg.reply_to!)} />;
                 })()}
                 <MessageContent content={msg.content} own={msg.sender_id === user?.id} />
                 <p className="text-[10px] opacity-60 mt-1 flex flex-wrap items-center gap-x-2">
                   {new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   {msg.edited_at && <span>{tr("Edited")}</span>}
                   <button type="button" className="py-1 hover:underline" onClick={() => { if (editing) stopEditing(); setReplyTo(msg); }}>{tr("Reply")}</button>
+                  <button type="button" className="py-1 hover:underline" onClick={() => setForwarding(msg.content)}>{tr("Forward##button")}</button>
                   {msg.sender_id === user?.id && canEdit(msg) && <button type="button" className="py-1 hover:underline" onClick={() => startEditing(msg)}>{tr("Edit")}</button>}
                   {msg.sender_id === user?.id && <button type="button" className="py-1 hover:underline" onClick={() => void unsend(msg.id)}>{tr("Unsend")}</button>}
                   <ReportButton type="group_message" id={msg.id} ownerId={msg.sender_id} className="hover:underline">{tr("Report")}</ReportButton>
@@ -286,7 +308,6 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
               </div>
             </div>
           ))}
-          <div ref={messagesEndRef} />
         </div>
         <div className="p-3 border-t border-border shrink-0">
           {replyTo && <ReplyBar name={replyTo.sender_id === user?.id ? "yourself" : getSenderName(replyTo.sender_id)} content={replyTo.content} onCancel={() => setReplyTo(null)} />}

@@ -110,7 +110,7 @@ export function MusicSearchDialog({ open, onOpenChange, onPick }: { open: boolea
           </div>
         ) : (<>
         <div className="relative">
-          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2 z-10 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input autoFocus className="pl-8" placeholder={tr("Search Spotify songs or artists")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="max-h-[55vh] space-y-1 overflow-y-auto">

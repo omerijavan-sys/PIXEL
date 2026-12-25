@@ -20,6 +20,7 @@ import { IS_LITE, useLiteDocumentClass } from "@/lib/lite";
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Index = lazy(() => import("./pages/Index"));
+const CommunityPost = lazy(() => import("./pages/CommunityPost"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Home = lazy(() => import("./pages/Home"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -145,6 +146,7 @@ const App = () => (
               <Route path="/friends" element={<Friends />} />
               <Route path="/groups" element={<Groups />} />
               <Route path="/groups/:groupId" element={<Groups />} />
+              <Route path="/groups/post/:postId" element={<CommunityPost type="group_post" />} />
               <Route path="/verification" element={<Premium />} />
               <Route path="/premium" element={<Premium />} />
               <Route path="/accounts" element={<AccountsCenter />} />
@@ -155,6 +157,7 @@ const App = () => (
               <Route path="/events/:eventId" element={<Events />} />
               <Route path="/pages" element={<PagesBiz />} />
               <Route path="/pages/:pageId" element={<PagesBiz />} />
+              <Route path="/pages/post/:postId" element={<CommunityPost type="page_post" />} />
               <Route path="/marketplace" element={<Marketplace />} />
               <Route path="/jobs" element={<Jobs />} />
               <Route path="/fundraisers" element={<Fundraisers />} />

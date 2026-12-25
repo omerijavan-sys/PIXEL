@@ -11,7 +11,7 @@ setDefaultOptions({}); // sw-setup turned on Swahili dates; other tests expect E
 
 /** Names and words that are the same in Swahili. */
 const SAME = new Set([
-  "{name} · {aura} Aura", "Reels", "Reel", "GIF", "Prime AI", "Standard", "Pro", "Max", "Ultra", "Primegram Premium {name}", "Prime Gold", "Prime Grey", "Founder Black", "Prime All Access", "Primegram Premium Standard", "Dim", "Glow", "Radiant", "Mythic", "Eternal", "PIXEL Lite", "Spark", "Nova", "Eclipse", "Pulse", "Orbit", "Corona", "Kind Soul", "Night Owl", "Dream Maker", "Main Character", "Living Legend", "Born to Glow", "Ember", "Ocean", "Bloom", "Aurora", "Pure Gold", "Dusk", "Deep Sea", "Galaxy", "Primegram X", "Aura", "KES {prices}", "Premier League", "La Liga", "Serie A", "Video", "reel",
+  "{name} · {aura} Aura", "Reels", "Reel", "Nebula", "GIF", "Prime AI", "Standard", "Pro", "Max", "Ultra", "Primegram Premium {name}", "Prime Gold", "Prime Grey", "Founder Black", "Prime All Access", "Primegram Premium Standard", "Dim", "Glow", "Radiant", "Mythic", "Eternal", "PIXEL Lite", "Spark", "Nova", "Eclipse", "Pulse", "Orbit", "Corona", "Kind Soul", "Night Owl", "Dream Maker", "Main Character", "Living Legend", "Born to Glow", "Ember", "Ocean", "Bloom", "Aurora", "Pure Gold", "Dusk", "Deep Sea", "Galaxy", "Primegram X", "Aura", "KES {prices}", "Premier League", "La Liga", "Serie A", "Video", "reel",
 ]);
 
 /** Every text passed to tr() and trRich(), and text in pages that nobody passed to them. */

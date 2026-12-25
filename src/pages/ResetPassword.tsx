@@ -60,7 +60,7 @@ const ResetPassword = () => {
               <Label htmlFor="confirmPassword">{tr("Confirm Password")}</Label>
               <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} placeholder="••••••••" />
             </div>
-            <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" disabled={loading}>
+            <Button type="submit" className="w-full bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" disabled={loading}>
               {loading ? tr("Updating...") : tr("Update Password")}
             </Button>
           </form>

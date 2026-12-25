@@ -13,6 +13,7 @@ import { PostCard } from "@/components/PostCard";
 import { StoriesExperience } from "@/components/StoriesExperience";
 import { BottomNav } from "@/components/BottomNav";
 import { normalizePosts, queryFeed } from "@/lib/posts";
+import { db } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -24,6 +25,22 @@ import type { Tables } from "@/integrations/supabase/types";
 import { tr } from "@/lib/i18n";
 
 const MemoizedPostCard = memo(PostCard);
+type Tab = "everyone" | "friends" | "following";
+const TABS: { key: Tab; label: string; empty: string }[] = [
+  { key: "everyone", label: tr("Everyone"), empty: tr("No posts yet. Start following people or create your first post!") },
+  { key: "friends", label: tr("Friends"), empty: tr("Posts from your friends show here.") },
+  { key: "following", label: tr("Following"), empty: tr("Posts from people you follow show here.") },
+];
+/** Whose posts a tab shows; the most recently added first, as many as fit in one request. */
+const MAX_PEOPLE = 300;
+async function peopleOf(tab: Tab, userId: string): Promise<string[] | null> {
+  if (tab === "everyone") return null;
+  const { data, error } = tab === "friends"
+    ? await db.from("friendships").select("user_low_id, user_high_id").or(`user_low_id.eq.${userId},user_high_id.eq.${userId}`).order("created_at", { ascending: false }).limit(MAX_PEOPLE)
+    : await db.from("follows").select("following_id").eq("follower_id", userId).order("created_at", { ascending: false }).limit(MAX_PEOPLE);
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string>[]).map((row) => tab === "following" ? row.following_id : row.user_low_id === userId ? row.user_high_id : row.user_low_id);
+}
 type Creator = Pick<Tables<"profiles">, "id" | "username" | "avatar_url"> & {
   followerCount: number;
   following: boolean;
@@ -45,21 +62,31 @@ const Home = () => {
 
   const PAGE = IS_LITE ? 12 : 30; // Lite loads the feed in smaller steps
   const loadedRef = useRef<{ count: number; oldest: string | null }>({ count: 0, oldest: null });
+  const [tab, setTab] = useState<Tab>("everyone");
+  const tabRef = useRef(tab);
+  const [switching, setSwitching] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const userId = user?.id;
   const [more, setMore] = useState<"yes" | "loading" | "failed" | "no">("no");
   const endRef = useRef<HTMLDivElement>(null);
 
   /** Refreshes everything already on screen, or adds the next page of older posts. */
   const loadPosts = useCallback(async (older: boolean) => {
     const { count, oldest } = loadedRef.current;
+    const forTab = tabRef.current;
     const size = older ? PAGE : Math.max(PAGE, count);
     if (older) setMore("loading");
     try {
+      const people = userId ? await peopleOf(forTab, userId) : null;
       let query = queryFeed()
         .order("created_at", { ascending: false })
         .limit(size);
+      if (people) query = query.in("user_id", people);
       if (older && oldest) query = query.lte("created_at", oldest);
-      const { data, error } = await query;
+      const { data, error } = people?.length === 0 ? { data: [], error: null } : await query;
       if (error) throw error;
+      if (tabRef.current !== forTab) return; // they moved to another tab meanwhile
+      setFailed(false);
       const rows = (data ?? []) as unknown as { created_at: string }[];
       const next = normalizePosts(rows);
       loadedRef.current = { count: older ? count + rows.length : rows.length, oldest: rows[rows.length - 1]?.created_at ?? oldest };
@@ -67,11 +94,25 @@ const Home = () => {
       setMore(rows.length === size ? "yes" : "no");
     } catch (error) {
       console.error("Error fetching posts:", error);
+      if (tabRef.current !== forTab) return;
       if (older) setMore("failed");
+      else setFailed(true);
     } finally {
       setLoading(false);
+      if (tabRef.current === forTab) setSwitching(false);
     }
-  }, []);
+  }, [PAGE, userId]);
+  const openTab = (next: Tab) => {
+    if (next === tab) return;
+    tabRef.current = next;
+    loadedRef.current = { count: 0, oldest: null };
+    setTab(next);
+    setPosts([]);
+    setMore("no");
+    setFailed(false);
+    setSwitching(true);
+    void loadPosts(false);
+  };
   const fetchPosts = useCallback(() => loadPosts(false), [loadPosts]);
 
   // Older posts load just before you reach the end.
@@ -188,7 +229,7 @@ const Home = () => {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#050505] pb-20 text-white lg:pb-0">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_18%_20%,rgba(112,25,100,0.22),transparent_38%),radial-gradient(ellipse_at_78%_48%,rgba(49,33,105,0.18),transparent_42%),linear-gradient(135deg,rgba(88,28,135,0.12),rgba(5,5,5,0.96)_65%)]" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_18%_20%,hsl(var(--primary)/0.14),transparent_38%),radial-gradient(ellipse_at_78%_48%,hsl(var(--accent)/0.08),transparent_42%),linear-gradient(135deg,hsl(var(--primary)/0.07),rgba(5,5,5,0.96)_65%)]" />
 
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-white/10 bg-[#050505]/80 px-4 backdrop-blur-xl lg:hidden">
         <Logo className="[&_img]:h-7 [&_img]:w-7 [&_span]:text-xl" />
@@ -231,10 +272,20 @@ const Home = () => {
             <AnnouncementBanner />
             <PlanReminder />
             <AuraCard />
-            <div className="mt-4 space-y-4 lg:mt-6">
-              {posts.length === 0 ? (
+            {user && (
+              <div role="tablist" aria-label={tr("Whose posts to show")} className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 lg:mt-6">
+                {TABS.map(({ key, label }) => (
+                  <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => openTab(key)}
+                    className={`truncate rounded-lg px-2 py-2 text-sm transition-colors ${tab === key ? "bg-white/10 font-semibold text-white" : "text-zinc-400 hover:text-white"}`}>{label}</button>
+                ))}
+              </div>
+            )}
+            <div className="mt-4 space-y-4">
+              {switching ? <Loader2 className="mx-auto my-12 h-7 w-7 animate-spin text-primary" aria-label={tr("Loading")} /> : posts.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-zinc-400 backdrop-blur-xl">
-                  {tr("No posts yet. Start following people or create your first post!")}
+                  {failed
+                    ? <>{tr("Couldn't load posts.")} <button type="button" className="underline" onClick={() => void fetchPosts()}>{tr("Try again")}</button></>
+                    : <>{TABS.find((one) => one.key === tab)?.empty}{tab !== "everyone" && <Link to="/people" className="mt-3 block text-sm font-medium text-fuchsia-300 hover:underline">{tr("Find people")}</Link>}</>}
                 </div>
               ) : (
                 posts.map((post) => (

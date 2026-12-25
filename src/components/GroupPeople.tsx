@@ -25,7 +25,7 @@ export function PeoplePicker({ people, picked, onChange }: { people: Person[]; p
   return (
     <div className="space-y-2">
       <label className="relative block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tr("Search people")} aria-label={tr("Search people")} className="pl-9" />
       </label>
       <ul className="max-h-52 space-y-1 overflow-y-auto">

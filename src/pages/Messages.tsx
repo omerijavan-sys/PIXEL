@@ -4,13 +4,19 @@ import { canEdit, messagePreview } from "@/lib/messages";
 import { RequestBar, WaitingNote, type RequestAnswer } from "@/components/MessageRequest";
 import { db, errMessage } from "@/lib/db";
 import { EditBar, ReplyBar, ReplyQuote } from "@/components/ReplyQuote";
+import { ChatSearch } from "@/components/ChatSearch";
+import { ForwardDialog } from "@/components/ForwardDialog";
+import { saveChatSetting, useChatSettings, type ChatSetting } from "@/lib/chat-settings";
+import { THREAD_PAGE, isArchived } from "@/lib/thread";
+import { useThread } from "@/hooks/useThread";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal } from "lucide-react";
+import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Paperclip, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -47,6 +53,7 @@ interface Message {
   read_at: string | null;
   reply_to?: string | null;
   edited_at?: string | null;
+  forwarded?: boolean;
 }
 
 interface MessageReaction {
@@ -248,7 +255,6 @@ const Messages = () => {
   const [aiChats, setAiChats] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem("ai_chats") || "[]")); } catch { return new Set(); }
   });
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   /** Shows a message's new words, or that it was read. */
   const applyUpdate = useCallback((next: Partial<Message> & { id: string }) => {
     setMessages((prev) => prev.map((message) => (message.id === next.id ? { ...message, ...next } : message)));
@@ -284,6 +290,24 @@ const Messages = () => {
 
   // Strangers' messages wait here until you accept them. Declined ones stay out of the lists.
   const [showRequests, setShowRequests] = useState(false);
+  const { data: chatSettings = [], refetch: refetchChatSettings } = useChatSettings(user?.id);
+  const settingOf = (id: string) => chatSettings.find((setting) => setting.other_id === id);
+  const chatSettingsRef = useRef(chatSettings);
+  chatSettingsRef.current = chatSettings;
+  const [showArchived, setShowArchived] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [forwarding, setForwarding] = useState<string | null>(null);
+  const changeChat = async (other: string, next: Partial<ChatSetting>, done: string) => {
+    if (!user) return;
+    const { error } = await saveChatSetting(user.id, { other_id: other, muted: false, archived_at: null, ...settingOf(other), ...next });
+    if (error) {
+      console.error("[messages] Could not change the chat", error);
+      toast({ title: tr("That didn't work"), description: tr("Try again."), variant: "destructive" });
+      return;
+    }
+    await refetchChatSettings();
+    sonnerToast.success(done);
+  };
   const { data: requests = [], refetch: refetchRequests } = useQuery({
     queryKey: ["message-requests", user?.id],
     enabled: !!user,
@@ -406,7 +430,27 @@ const Messages = () => {
     return () => { setOnlineIds(new Set()); void supabase.removeChannel(channel); };
   }, [user, showActivity]);
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  const loadReactions = useCallback(async (loaded: Message[], first: boolean) => {
+    const ids = loaded.map((message) => message.id);
+    const grouped: Record<string, MessageReaction[]> = {};
+    for (let start = 0; start < ids.length; start += THREAD_PAGE) {
+      const { data, error } = await supabase.from("message_reactions").select("message_id, user_id, emoji").in("message_id", ids.slice(start, start + THREAD_PAGE));
+      if (error) console.error("[messages] Could not load reactions", error);
+      for (const row of data ?? []) (grouped[row.message_id] ??= []).push(row);
+    }
+    setMessageReactions((prev) => first ? grouped : { ...grouped, ...prev });
+  }, []);
+  const { earlier, loadNewest, loadEarlier, search, goTo, answeredBy } = useThread<Message>({
+    chat: selectedChat, messages, setMessages, onLoaded: loadReactions,
+    query: (other) => db.from("messages").select("*")
+      .or(`and(sender_id.eq.${user?.id},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${user?.id})`)
+      .order("created_at", { ascending: false }),
+  });
+  const showEarlier = (back?: string) => (back ? goTo(back) : loadEarlier()).catch((error: unknown) => {
+    console.error("[messages] Could not load earlier messages", error);
+    toast({ title: tr("Couldn't load earlier messages"), description: tr("Try again."), variant: "destructive" });
+  });
+  useEffect(() => { setSearching(false); setForwarding(null); }, [selectedChat]);
 
   // While our call rings, watch for the other person declining it.
   const currentCallId = useRef<string | null>(null);
@@ -457,6 +501,8 @@ const Messages = () => {
         if ((await getChatState(msg.sender_id))?.request) return void refetchRequests();
         if (msg.sender_id !== selectedChat) {
           setUnreadCounts((prev) => ({ ...prev, [msg.sender_id]: (prev[msg.sender_id] ?? 0) + 1 }));
+        }
+        if (msg.sender_id !== selectedChat && !chatSettingsRef.current.some((setting) => setting.other_id === msg.sender_id && setting.muted)) {
           const sender = profiles?.find(p => p.id === msg.sender_id);
           toast({ title: tr("New message from {username}", { username: sender?.username || tr("someone") }), description: messagePreview(msg.content).substring(0, 80) });
         }
@@ -467,9 +513,9 @@ const Messages = () => {
               .from("messages")
               .select("sender_id, content, created_at")
               .or(`and(sender_id.eq.${user.id},receiver_id.eq.${msg.sender_id}),and(sender_id.eq.${msg.sender_id},receiver_id.eq.${user.id})`)
-              .order("created_at", { ascending: true })
+              .order("created_at", { ascending: false })
               .limit(20);
-            const convo = (history || []).map((m: any) => ({
+            const convo = (history || []).reverse().map((m: any) => ({
               role: (m.sender_id === user.id ? "assistant" : "user") as "assistant" | "user",
               content: String(m.content || ""),
             })).filter((m) => !m.content.startsWith("["));
@@ -493,27 +539,15 @@ const Messages = () => {
     if (!user || !selectedChat) return;
     const fetchMessages = async () => {
       const stateLoaded = loadChatInfo(selectedChat);
-      const { data } = await supabase
-        .from("messages").select("*")
-        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${selectedChat}),and(sender_id.eq.${selectedChat},receiver_id.eq.${user.id})`)
-        .order("created_at", { ascending: true });
-      setMessages(data || []);
-      const ids = (data ?? []).map((message) => message.id);
-      if (ids.length > 0) {
-        const { data: reactionRows, error: reactionError } = await supabase
-          .from("message_reactions")
-          .select("message_id, user_id, emoji")
-          .in("message_id", ids);
-        if (reactionError) console.error("[messages] Could not load reactions", reactionError);
-        const grouped: Record<string, MessageReaction[]> = {};
-        for (const row of reactionRows ?? []) (grouped[row.message_id] ??= []).push(row);
-        setMessageReactions(grouped);
-      } else {
-        setMessageReactions({});
-      }
+      const loaded = await loadNewest(selectedChat).catch((error: unknown) => {
+        console.error("[messages] Could not load the chat", error);
+        toast({ title: tr("Couldn't load this chat"), description: tr("Check your connection and open it again."), variant: "destructive" });
+        return true;
+      });
+      if (!loaded) return;
       if (!(await stateLoaded)?.request) await markRead(selectedChat);
     };
-    fetchMessages();
+    void fetchMessages();
     const channel = supabase
       .channel("messages")
       .on("postgres_changes", { event: "INSERT", schema: "pixel", table: "messages", filter: `sender_id=eq.${selectedChat}` }, (payload) => {
@@ -531,7 +565,7 @@ const Messages = () => {
       .on("postgres_changes", { event: "UPDATE", schema: "pixel", table: "messages", filter: `receiver_id=eq.${selectedChat}` }, ({ new: next }) => applyUpdate(next as Message))
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, selectedChat, loadChatInfo, markRead, applyUpdate]);
+  }, [user, selectedChat, loadChatInfo, markRead, applyUpdate, loadNewest]);
 
   useEffect(() => {
     if (!user) return;
@@ -672,6 +706,7 @@ const Messages = () => {
   }
 
   const shownLast = (id: string) => (closedIds.has(id) && !showRequests ? undefined : lastMessages[id]);
+  const archivedIds = new Set(chatSettings.filter((setting) => isArchived(setting, shownLast(setting.other_id)?.created_at)).map((setting) => setting.other_id));
   // Sort profiles: those with messages first, by most recent
   const sortedProfiles = [...(profiles || [])].sort((a, b) => {
     const aMsg = shownLast(a.id);
@@ -686,6 +721,8 @@ const Messages = () => {
     if (profile.is_deactivated) return false;
     if (showRequests && !pendingIds.includes(profile.id)) return false;
     const query = searchText.trim().toLowerCase();
+    // Searching looks through archived chats too.
+    if (!showRequests && !query && archivedIds.has(profile.id) !== showArchived) return false;
     return !query || `${profile.full_name || ""} ${profile.username}`.toLowerCase().includes(query);
   });
   const navigationItems = [
@@ -709,6 +746,13 @@ const Messages = () => {
     </button>
   );
 
+  const archivedShown = (profiles ?? []).filter((profile) => !profile.is_deactivated && archivedIds.has(profile.id)).length;
+  const archivedRow = !showRequests && !searchText.trim() && (showArchived ? (
+    <button type="button" onClick={() => setShowArchived(false)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold hover:bg-white/[0.06]"><ArrowLeft className="h-4 w-4" />{tr("Archived chats")}</button>
+  ) : archivedShown > 0 && (
+    <button type="button" onClick={() => setShowArchived(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-zinc-300 hover:bg-white/[0.06]"><Archive className="h-4 w-4" /><span className="flex-1">{tr("Archived chats")}</span><span className="text-xs text-zinc-500">{archivedShown}</span></button>
+  ));
+
   const conversationList = (
     <aside className={`min-h-0 flex-col border-white/10 bg-[#08080b]/65 lg:flex lg:border-r ${selectedChat ? "hidden" : "flex"} lg:w-[360px] lg:shrink-0`}>
       <div className="border-b border-white/10 bg-white/[0.03] p-4">
@@ -724,12 +768,12 @@ const Messages = () => {
           </div>
         </div>
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={tr("Search messages...")} className="h-10 rounded-xl border-white/10 bg-black/30 pl-9 text-sm placeholder:text-zinc-500 focus-visible:ring-fuchsia-400/50" />
         </label>
       </div>
       <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-        {requestsRow}
+        {requestsRow}{archivedRow}
         {filteredProfiles.map((profile) => {
           const last = shownLast(profile.id);
           const unread = last ? unreadCounts[profile.id] ?? 0 : 0;
@@ -757,13 +801,14 @@ const Messages = () => {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-semibold text-zinc-100">{profile.full_name || profile.username}</span>
+                  {settingOf(profile.id)?.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-label={tr("Muted")} />}
                 </span>
                 <span className="mt-0.5 block truncate text-xs text-zinc-400">@{profile.username} · {preview}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 {last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
                 {unread > 0
-                  ? <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold text-white">{unread}</span>
+                  ? <span className={`flex h-5 min-w-5 items-center justify-center rounded-full ${settingOf(profile.id)?.muted ? "bg-zinc-600" : "bg-fuchsia-500"} px-1.5 text-[10px] font-bold text-white`}>{unread}</span>
                   : last?.sender_id === user?.id && <CheckCheck className="h-3.5 w-3.5 text-zinc-500" />}
               </span>
             </button>
@@ -776,6 +821,8 @@ const Messages = () => {
     </aside>
   );
 
+  const setting = selectedChat ? settingOf(selectedChat) : undefined;
+  const archived = !!selectedChat && archivedIds.has(selectedChat);
   const chatThread = (
     <section className={`min-h-0 min-w-0 flex-1 flex-col bg-[#09080c]/70 ${selectedChat ? "flex" : "hidden lg:flex"}`}>
       {selectedChat && selectedProfile ? (
@@ -803,15 +850,30 @@ const Messages = () => {
               </Link>
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
-              <Button variant={aiChats.has(selectedChat) ? "default" : "ghost"} size="icon" className={`h-9 w-9 ${aiChats.has(selectedChat) ? "bg-gradient-to-r from-primary to-accent text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`} onClick={toggleAiForCurrentChat} title={tr("AI Mode — let Prime AI reply on your behalf")} aria-label={tr("Toggle AI replies")}>
+              <Button variant={aiChats.has(selectedChat) ? "default" : "ghost"} size="icon" className={`hidden h-9 w-9 sm:inline-flex ${aiChats.has(selectedChat) ? "bg-gradient-to-r from-primary to-accent text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`} onClick={toggleAiForCurrentChat} title={tr("AI Mode — let Prime AI reply on your behalf")} aria-label={tr("Toggle AI replies")}>
                 <Bot className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => setShowBgPicker(!showBgPicker)} aria-label={tr("Chat background")}><Palette className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="hidden h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white sm:inline-flex" onClick={() => setShowBgPicker(!showBgPicker)} aria-label={tr("Chat background")}><Palette className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => startCall("audio")} aria-label={tr("Start voice call")}><Phone className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => startCall("video")} aria-label={tr("Start video call")}><Video className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="hidden h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white sm:inline-flex" aria-label={tr("More conversation options")}><MoreHorizontal className="h-4 w-4" /></Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 text-zinc-300 hover:bg-white/10 hover:text-white" aria-label={tr("More conversation options")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-[200px] border-white/10 bg-[#15131a] text-zinc-100">
+                  <DropdownMenuItem onSelect={() => setSearching(true)}><Search className="mr-2 h-4 w-4" />{tr("Search in chat")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void changeChat(selectedChat, { muted: !setting?.muted }, setting?.muted ? tr("You'll get notifications from this chat") : tr("Muted. They won't be told."))}>
+                    {setting?.muted ? <Bell className="mr-2 h-4 w-4" /> : <BellOff className="mr-2 h-4 w-4" />}{setting?.muted ? tr("Turn on notifications") : tr("Mute notifications")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { void changeChat(selectedChat, { archived_at: archived ? null : new Date().toISOString() }, archived ? tr("Chat moved back to your list") : tr("Chat archived")); if (!archived) setSelectedChat(null); }}>
+                    {archived ? <ArchiveRestore className="mr-2 h-4 w-4" /> : <Archive className="mr-2 h-4 w-4" />}{archived ? tr("Unarchive chat") : tr("Archive chat")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => setShowBgPicker(!showBgPicker)}><Palette className="mr-2 h-4 w-4" />{tr("Chat background")}</DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={toggleAiForCurrentChat}><Bot className="mr-2 h-4 w-4" />{aiChats.has(selectedChat) ? tr("Turn off AI replies") : tr("Turn on AI replies")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
+
+          {searching && <ChatSearch search={search} nameOf={(id) => id === user?.id ? tr("You") : selectedProfile.username} onPick={(message) => showEarlier(message.id)} onClose={() => setSearching(false)} />}
 
           {aiChats.has(selectedChat) && (
             <div className="shrink-0 border-b border-white/10 bg-gradient-to-r from-fuchsia-500/10 to-rose-500/10 px-3 py-2 text-center text-[11px] text-zinc-300">
@@ -827,10 +889,13 @@ const Messages = () => {
             </div>
           )}
 
-          <div data-thread onLoadCapture={keepAtEnd} className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, rgba(120,25,90,0.16), transparent 54%), radial-gradient(ellipse at 5% 90%, rgba(60,35,110,0.14), transparent 44%), #09080c" }}>
+          <div data-thread onLoadCapture={keepAtEnd} className="scrollbar-hide flex-1 space-y-4 overflow-y-auto px-3 py-5 sm:px-6" style={{ background: chatBg || "radial-gradient(ellipse at 68% 42%, hsl(var(--primary) / 0.1), transparent 54%), radial-gradient(ellipse at 5% 90%, hsl(var(--accent) / 0.07), transparent 44%), #09080c" }}>
+            {earlier !== "no" && <button type="button" disabled={earlier === "loading"} onClick={() => void showEarlier()} className="mx-auto flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-4 py-1.5 text-xs text-zinc-300 hover:bg-white/10">
+              {earlier === "loading" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{tr("Show earlier messages")}
+            </button>}
             {messages.map((message) => {
               const own = message.sender_id === user?.id;
-              const answered = message.reply_to ? messages.find((other) => other.id === message.reply_to) : undefined;
+              const answered = message.reply_to ? answeredBy(message) : undefined;
               return (
                 <div key={message.id} data-message={message.id} className={`flex items-end gap-2 ${own ? "justify-end" : "justify-start"}`}>
                   {!own && (
@@ -872,7 +937,8 @@ const Messages = () => {
                         ? "rounded-br-md border-fuchsia-300/20 bg-gradient-to-br from-fuchsia-500/25 via-rose-500/15 to-white/[0.06] text-white"
                         : "rounded-bl-md border-white/10 bg-white/[0.07] text-zinc-100 backdrop-blur-xl"
                     } ${message.content.startsWith("[image]") || message.content.startsWith("[video]") || message.content.startsWith("[gif]") ? "p-1.5" : ""}`}>
-                      {message.reply_to && <ReplyQuote id={message.reply_to} name={answered && (answered.sender_id === user?.id ? tr("You") : selectedProfile.username)} content={answered?.content} />}
+                      {message.forwarded && <p className="mb-1 flex items-center gap-1 text-[11px] italic opacity-70"><Forward className="h-3 w-3" />{tr("Forwarded")}</p>}
+                      {message.reply_to && answered !== undefined && <ReplyQuote name={answered && (answered.sender_id === user?.id ? tr("You") : selectedProfile.username)} content={answered?.content} onGo={() => void showEarlier(message.reply_to!)} />}
                       <MessageContent content={message.content} own={own} />
                     </div>
                     {(messageReactions[message.id]?.length ?? 0) > 0 && (
@@ -886,11 +952,12 @@ const Messages = () => {
                         {messageReactions[message.id].length > 1 && <span className="pl-0.5 text-[10px] text-zinc-400">{messageReactions[message.id].length}</span>}
                       </button>
                     )}
-                    <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-zinc-400">
+                    <span className={`mt-1 flex flex-wrap items-center gap-x-1 px-1 text-[11px] text-zinc-400 ${own ? "justify-end" : ""}`}>
                       {new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       {message.edited_at && <span>{tr("Edited")}</span>}
                       {own && <CheckCheck className={`h-3.5 w-3.5 ${message.read_at ? "text-fuchsia-300" : "text-zinc-500"}`} aria-label={message.read_at ? tr("Read") : tr("Sent")} />}
                       {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => { if (editing) stopEditing(); setReplyTo(message); }}>{tr("Reply")}</button>}
+                      {!chatState?.request && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => setForwarding(message.content)}>{tr("Forward##button")}</button>}
                       {own && canEdit(message) && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => startEditing(message)}>{tr("Edit")}</button>}
                       {own && <button type="button" className="ml-1 py-1 hover:text-zinc-300" onClick={() => void unsend(message.id)}>{tr("Unsend")}</button>}
                       <ReportButton type="message" id={message.id} ownerId={message.sender_id} className="ml-1 hover:text-zinc-300">{tr("Report")}</ReportButton>
@@ -900,7 +967,6 @@ const Messages = () => {
               );
             })}
             {messages.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">{tr("Say hello to start the conversation.")}</p>}
-            <div ref={messagesEndRef} />
           </div>
 
           <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleFileSelect} />
@@ -963,7 +1029,7 @@ const Messages = () => {
 
   return (
     <div className="relative z-10 flex h-[100dvh] w-full overflow-hidden bg-[#050505] text-white">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_68%_45%,rgba(126,24,94,0.2),transparent_42%),radial-gradient(ellipse_at_12%_82%,rgba(55,37,120,0.18),transparent_38%),radial-gradient(ellipse_at_88%_100%,rgba(156,91,23,0.1),transparent_30%)]" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_68%_45%,hsl(var(--primary)/0.12),transparent_42%),radial-gradient(ellipse_at_12%_82%,hsl(var(--accent)/0.08),transparent_38%),radial-gradient(ellipse_at_88%_100%,hsl(var(--spark)/0.05),transparent_30%)]" />
       {shellNavigation}
       <main className="relative z-10 flex min-h-0 min-w-0 flex-1">
         <div className={`flex min-h-0 w-full flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden ${selectedChat ? "hidden" : "flex"}`}>
@@ -971,17 +1037,17 @@ const Messages = () => {
             <div className="flex items-center gap-3"><Button variant="ghost" size="icon" aria-label={tr("Back home")} onClick={() => navigate("/home")} className="text-zinc-300"><ArrowLeft className="h-5 w-5" /></Button><h1 className="text-xl font-semibold">{tr("Messages")}</h1></div>
             <div className="flex items-center gap-1"><Button variant="outline" size="sm" onClick={() => setShowGroups(true)} className="border-white/10 bg-white/[0.04] text-zinc-200"><Users className="mr-1.5 h-4 w-4" />{tr("Groups")}{groupBadge}</Button><Button variant="ghost" size="icon" aria-label={tr("New message")} onClick={() => navigate("/people")} className="text-zinc-300"><UserPlus className="h-5 w-5" /></Button></div>
           </header>
-          <div className="border-b border-white/10 px-4 py-3"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={tr("Search messages...")} className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white placeholder:text-zinc-500" /></label></div>
+          <div className="border-b border-white/10 px-4 py-3"><label className="relative block"><Search className="absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" /><Input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder={tr("Search messages...")} className="h-10 rounded-xl border-white/10 bg-white/[0.04] pl-9 text-white placeholder:text-zinc-500" /></label></div>
           <div className="scrollbar-hide min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
-            {requestsRow}
+            {requestsRow}{archivedRow}
         {filteredProfiles.map((profile) => {
               const last = shownLast(profile.id);
               const unread = last ? unreadCounts[profile.id] ?? 0 : 0;
               const preview = last ? messagePreview(last.content) : `@${profile.username}`;
               return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:bg-white/[0.07]">
                 <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{profile.full_name || profile.username}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>
-                <span className="flex shrink-0 flex-col items-end gap-1">{last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}{unread > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-fuchsia-500 px-1.5 text-[10px] font-bold">{unread}</span>}</span>
+                <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{profile.full_name || profile.username}</span>{settingOf(profile.id)?.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-label={tr("Muted")} />}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>
+                <span className="flex shrink-0 flex-col items-end gap-1">{last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}{unread > 0 && <span className={`flex h-5 min-w-5 items-center justify-center rounded-full ${settingOf(profile.id)?.muted ? "bg-zinc-600" : "bg-fuchsia-500"} px-1.5 text-[10px] font-bold`}>{unread}</span>}</span>
               </button>;
             })}
             {filteredProfiles.length === 0 && <p className="py-12 text-center text-sm text-zinc-500">{searchText ? tr("No conversations match your search.") : tr("No conversations yet. Find people to start chatting.")}</p>}
@@ -995,6 +1061,7 @@ const Messages = () => {
       </main>
 
       {!selectedChat && <BottomNav />}
+      <ForwardDialog content={forwarding} userId={user?.id} onClose={() => { setForwarding(null); setListVersion((version) => version + 1); }} />
 
       {activeCall && user && selectedChat && (
         <CallOverlay user={user} remoteUserId={selectedChat} callType={activeCall.type} selectedProfile={selectedProfile} isCaller={activeCall.isCaller} onEnd={endCall} onConnected={() => { callConnected.current = true; }} />

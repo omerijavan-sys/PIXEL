@@ -1,14 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Trash2, Loader2, X } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Pencil, Pin, PinOff, Send, Trash2, Loader2, X } from "lucide-react";
 import { ReportButton } from "@/components/ReportDialog";
 import { toast } from "sonner";
 import { CommentReaction, type Reaction } from "@/components/CommentReaction";
-import { db } from "@/lib/db";
+import { db, errMessage } from "@/lib/db";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
 import { tr, trRich } from "@/lib/i18n";
@@ -19,6 +19,8 @@ interface Comment {
   user_id: string;
   parent_id: string | null;
   created_at: string;
+  edited_at?: string | null;
+  pinned_at?: string | null;
   reactions: Reaction[];
   profiles: {
     id: string;
@@ -27,23 +29,55 @@ interface Comment {
   } | null;
 }
 
-export type CommentTargetType = "post" | "reel";
+export type CommentTargetType = "post" | "reel" | "group_post" | "page_post";
 
 interface CommentsSectionProps {
-  /** Posts and reels keep their comments in separate tables. */
+  /** Posts and reels keep their comments in separate tables; group and Page posts share one. */
   targetType: CommentTargetType;
   targetId: string;
   isOpen: boolean;
   onClose: () => void;
   onCountChange?: (n: number) => void;
+  /** Whose post it is: they can pin a comment. */
+  ownerId?: string;
+  /** Who may comment, when that isn't everyone. */
+  commentsFrom?: string;
+  /** Runs the group or Page, so can delete anyone's comment. */
+  canModerate?: boolean;
 }
 
 const COLLAPSED_REPLY_COUNT = 2;
-const COMMENT_COLUMNS = "id, text, user_id, parent_id, created_at, profiles:user_id(id, username, avatar_url)";
+const PERSON = "profiles:user_id(id, username, avatar_url)";
+const COMMENT_COLUMNS = `id, text, user_id, parent_id, created_at, edited_at, pinned_at, ${PERSON}`;
+const TARGETS = {
+  post: { table: "comments", column: "post_id", type: "comment", select: `${COMMENT_COLUMNS}, reactions:comment_reactions(user_id, reaction)` },
+  reel: { table: "reel_comments", column: "reel_id", type: "reel_comment", select: `${COMMENT_COLUMNS}, reactions:reel_comment_reactions(user_id, reaction)` },
+  group_post: { table: "community_comments", column: "group_post_id", type: "community_comment", select: `id, text, user_id, created_at, edited_at, ${PERSON}` },
+  page_post: { table: "community_comments", column: "page_post_id", type: "community_comment", select: `id, text, user_id, created_at, edited_at, ${PERSON}` },
+} as const;
+const CLOSED: Record<string, string> = {
+  followers: tr("Only friends and followers can comment on this post."),
+  friends: tr("Only friends can comment on this post."),
+  nobody: tr("Comments are turned off for this post."),
+};
 
-export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCountChange }: CommentsSectionProps) => {
+export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCountChange, ownerId, commentsFrom = "everyone", canModerate = false }: CommentsSectionProps) => {
   const { user } = useAuth();
+  const { table, column, type, select } = TARGETS[targetType];
+  const threaded = type !== "community_comment";
+  const mine = !!user && user.id === ownerId;
   const [comments, setComments] = useState<Comment[]>([]);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [mayComment, setMayComment] = useState(commentsFrom === "everyone" || mine);
+  useEffect(() => {
+    if (commentsFrom === "everyone" || mine) return setMayComment(true);
+    setMayComment(false);
+    if (!isOpen || !user) return;
+    let current = true;
+    void db.rpc("can_comment", { _post: targetId }).then(({ data }) => { if (current) setMayComment(data === true); });
+    return () => { current = false; };
+  }, [commentsFrom, mine, isOpen, targetId, user]);
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -56,20 +90,9 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
   const fetchComments = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } =
-        targetType === "reel"
-          ? await db
-              .from("reel_comments")
-              .select(`${COMMENT_COLUMNS}, reactions:reel_comment_reactions(user_id, reaction)`)
-              .eq("reel_id", targetId)
-              .order("created_at", { ascending: true })
-          : await db
-              .from("comments")
-              .select(`${COMMENT_COLUMNS}, reactions:comment_reactions(user_id, reaction)`)
-              .eq("post_id", targetId)
-              .order("created_at", { ascending: true });
+      const { data, error } = await db.from(table).select(select).eq(column, targetId).order("created_at", { ascending: true });
       if (error) throw error;
-      const list = ((data ?? []) as unknown as Comment[]).map((comment) => ({ ...comment, reactions: comment.reactions ?? [] }));
+      const list = ((data ?? []) as unknown as Comment[]).map((comment) => ({ ...comment, parent_id: comment.parent_id ?? null, reactions: comment.reactions ?? [] }));
       setComments(list);
       onCountChangeRef.current?.(list.length);
     } catch {
@@ -77,7 +100,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
     } finally {
       setLoading(false);
     }
-  }, [targetType, targetId]);
+  }, [table, select, column, targetId]);
 
   useEffect(() => {
     if (isOpen) void fetchComments();
@@ -100,12 +123,9 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
       const comment = {
         user_id: user.id,
         text: newComment.trim(),
-        parent_id: replyingTo ? replyingTo.parent_id ?? replyingTo.id : null,
+        ...(threaded ? { parent_id: replyingTo ? replyingTo.parent_id ?? replyingTo.id : null } : {}),
       };
-      const { error } =
-        targetType === "reel"
-          ? await supabase.from("reel_comments").insert({ ...comment, reel_id: targetId })
-          : await supabase.from("comments").insert({ ...comment, post_id: targetId });
+      const { error } = await db.from(table).insert({ ...comment, [column]: targetId });
       if (error) throw error;
       setNewComment("");
       setReplyingTo(null);
@@ -119,10 +139,7 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
 
   const handleDelete = async (commentId: string) => {
     try {
-      const { error } = await supabase
-        .from(targetType === "reel" ? "reel_comments" : "comments")
-        .delete()
-        .eq("id", commentId);
+      const { error } = await db.from(table).delete().eq("id", commentId);
       if (error) throw error;
       // Replies are removed with their parent by the database.
       setComments((prev) => {
@@ -136,9 +153,26 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
     }
   };
 
+  const saveEdit = async () => {
+    if (!editing?.text.trim() || saving) return;
+    setSaving(true);
+    const { data, error } = await db.rpc("edit_comment", { _type: type, _id: editing.id, _text: editing.text });
+    setSaving(false);
+    if (error) return void toast.error(errMessage(error, tr("Couldn't change your comment")));
+    setComments((prev) => prev.map((c) => (c.id === editing.id ? { ...c, text: editing.text.trim(), edited_at: data as string } : c)));
+    setEditing(null);
+  };
+
+  const togglePin = async (comment: Comment) => {
+    const pin = !comment.pinned_at;
+    const { error } = await db.rpc("pin_comment", { _type: type, _id: comment.id, _pin: pin });
+    if (error) return void toast.error(errMessage(error, tr("Couldn't pin that comment")));
+    setComments((prev) => prev.map((c) => ({ ...c, pinned_at: c.id === comment.id && pin ? new Date().toISOString() : pin || c.id === comment.id ? null : c.pinned_at })));
+  };
+
   if (!isOpen) return null;
 
-  const topLevel = comments.filter((c) => !c.parent_id);
+  const topLevel = comments.filter((c) => !c.parent_id).sort((a, b) => Number(!!b.pinned_at) - Number(!!a.pinned_at));
   const repliesFor = (id: string) => comments.filter((c) => c.parent_id === id);
 
   const renderComment = (comment: Comment, isReply: boolean) => {
@@ -156,26 +190,43 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
           <Avatar className={isReply ? "h-6 w-6" : "h-7 w-7"}><AvatarFallback className="text-xs">?</AvatarFallback></Avatar>
         )}
         <div className="flex-1 min-w-0">
+          {comment.pinned_at && <p className="mb-0.5 flex items-center gap-1 px-2 text-[11px] text-muted-foreground"><Pin className="h-3 w-3" />{tr("Pinned")}</p>}
           <div className="inline-block max-w-full rounded-2xl bg-white/[0.06] px-3 py-1.5">
             {author && (
               <Link to={`/profile/${author.id}`} className="block text-xs font-semibold hover:underline">
                 {author.username}
               </Link>
             )}
-            <p className="text-sm whitespace-pre-wrap break-words">{comment.text}</p>
+            {editing?.id === comment.id ? (
+              <span className="flex flex-col gap-2 py-1">
+                <Textarea autoFocus value={editing.text} onChange={(e) => setEditing({ id: comment.id, text: e.target.value })} maxLength={2000} rows={2} aria-label={tr("Edit comment")} className="min-w-[220px] text-sm" />
+                <span className="flex gap-2">
+                  <Button size="sm" className="h-7" disabled={saving || !editing.text.trim()} onClick={() => void saveEdit()}>{tr("Save")}</Button>
+                  <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditing(null)}>{tr("Cancel")}</Button>
+                </span>
+              </span>
+            ) : <p className="text-sm whitespace-pre-wrap break-words">{comment.text}</p>}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 whitespace-nowrap px-2 text-[11px] text-muted-foreground">
-            <span>{formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}</span>
-            <CommentReaction type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} userId={user?.id} initial={comment.reactions} />
-            {user && (
+            <span>{formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}{comment.edited_at && tr(" · edited")}</span>
+            {(type === "comment" || type === "reel_comment") && <CommentReaction type={type} id={comment.id} userId={user?.id} initial={comment.reactions} />}
+            {user && threaded && mayComment && (
               <button type="button" onClick={() => startReply(comment)} className="font-semibold hover:text-foreground">
                 {tr("Reply")}
               </button>
             )}
-            <ReportButton type={targetType === "reel" ? "reel_comment" : "comment"} id={comment.id} ownerId={comment.user_id} className="hover:text-foreground">{tr("Report")}</ReportButton>
+            {user?.id === comment.user_id && editing?.id !== comment.id && (
+              <button type="button" onClick={() => setEditing({ id: comment.id, text: comment.text })} className="flex items-center gap-1 font-semibold hover:text-foreground"><Pencil className="h-3 w-3" />{tr("Edit")}</button>
+            )}
+            {mine && threaded && !isReply && (
+              <button type="button" onClick={() => void togglePin(comment)} className="flex items-center gap-1 font-semibold hover:text-foreground">
+                {comment.pinned_at ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}{comment.pinned_at ? tr("Unpin") : tr("Pin")}
+              </button>
+            )}
+            <ReportButton type={type} id={comment.id} ownerId={comment.user_id} className="hover:text-foreground">{tr("Report")}</ReportButton>
           </div>
         </div>
-        {user?.id === comment.user_id && (
+        {(user?.id === comment.user_id || canModerate) && (
           <button onClick={() => void handleDelete(comment.id)} aria-label={tr("Delete comment")} className="self-start pt-2 text-muted-foreground hover:text-destructive">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -226,7 +277,8 @@ export const CommentsSection = ({ targetType, targetId, isOpen, onClose, onCount
         </div>
       )}
 
-      {user && (
+      {user && !mayComment && CLOSED[commentsFrom] && <p className="text-center text-xs text-muted-foreground">{CLOSED[commentsFrom]}</p>}
+      {user && mayComment && (
         <div className="space-y-1.5">
           {replyingTo && (
             <div className="flex items-center justify-between rounded-md bg-white/[0.04] px-2 py-1 text-xs text-muted-foreground">

@@ -28,6 +28,8 @@ import { PollBlock, RepostEmbed } from "@/components/PostExtras";
 import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { TagPeopleDialog, TaggedLine } from "@/components/TagPeople";
 import type { TaggedPerson } from "@/lib/posts";
+import { COMMENTS_FROM } from "@/lib/reactions";
+import { backdropOf, backdropTextSize } from "@/lib/backdrops";
 import { db, errMessage } from "@/lib/db";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { POST_AUDIENCES, POST_REACTIONS, getPostReaction, topReactions, type PostAudience, type PostReaction } from "@/lib/reactions";
@@ -57,6 +59,8 @@ interface PostCardProps {
     edited_at?: string | null;
     repost_of?: string | null;
     poll_options?: string[] | null;
+    backdrop?: string | null;
+    comments_from?: string;
   };
   onLikeChange?: () => void;
   isGuest?: boolean;
@@ -115,6 +119,8 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const scheduled = new Date(postedAt).getTime() > Date.now();
   const [editOpen, setEditOpen] = useState(false);
   const [editText, setEditText] = useState("");
+  const [commentsFrom, setCommentsFrom] = useState(post.comments_from ?? "everyone");
+  const [editCommentsFrom, setEditCommentsFrom] = useState(commentsFrom);
   const [showComments, setShowComments] = useState(false);
   const [savingPost, setSavingPost] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -259,6 +265,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   const isVideo = post.media_type === "video" && securedVideoUrl && !videoFailed;
   const isOwnPost = user?.id === post.profiles.id;
   const photos = !post.video_url && post.photos && post.photos.length > 1 ? post.photos : null;
+  const backdrop = backdropOf(post.backdrop, caption);
   if (blocked) return null;
 
   const handleHide = async (hide: boolean) => {
@@ -314,9 +321,10 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
   };
 
   const handleEditSave = async () => {
-    const { error } = await db.from("posts").update({ caption: editText, edited_at: new Date().toISOString() }).eq("id", post.id);
+    const { error } = await db.from("posts").update({ ...(editText !== caption ? { caption: editText, edited_at: new Date().toISOString() } : {}), comments_from: editCommentsFrom }).eq("id", post.id);
     if (error) return toast.error(errMessage(error, tr("Couldn't save changes")));
-    setCaption(editText); setEdited(true); setEditOpen(false); toast.success(tr("Post updated"));
+    if (editText !== caption) setEdited(true);
+    setCaption(editText); setCommentsFrom(editCommentsFrom); setEditOpen(false); toast.success(tr("Post updated"));
   };
 
   const handleTogglePin = async () => {
@@ -477,7 +485,7 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
                       <Send className="h-4 w-4" /> {tr("Publish now")}
                     </button>
                   )}
-                  <button onClick={() => { setEditText(caption); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
+                  <button onClick={() => { setEditText(caption); setEditCommentsFrom(commentsFrom); setEditOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
                     <Pencil className="h-4 w-4" /> {tr("Edit post")}
                   </button>
                   {!post.repost_of && <button onClick={() => { setTagOpen(true); setShowMenu(false); }} className="w-full px-4 py-2.5 text-sm hover:bg-accent/10 flex items-center gap-2">
@@ -508,7 +516,11 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </>
       )}
       {!post.repost_of && !post.poll_options && !post.image_url && !post.video_url && caption && (
-        <p className="px-3 py-6 text-lg leading-relaxed text-zinc-100 sm:px-4"><RichText text={caption} /></p>
+        backdrop
+          ? <div className="flex min-h-[260px] items-center justify-center px-6 py-10 sm:min-h-[320px] sm:px-10" style={{ background: backdrop.css }}>
+              <p className={`whitespace-pre-wrap break-words text-center font-bold leading-snug text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] [overflow-wrap:anywhere] [&_a]:text-white [&_a]:underline ${backdropTextSize(caption)}`}><RichText text={caption} /></p>
+            </div>
+          : <p className="whitespace-pre-wrap break-words px-3 py-6 text-lg leading-relaxed text-zinc-100 sm:px-4"><RichText text={caption} /></p>
       )}
       {(post.image_url || post.video_url) && !post.repost_of && <div ref={mediaRef} className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
       {IS_LITE && post.media_type === "video" && !videoWanted ? (
@@ -644,11 +656,16 @@ export const PostCard = ({ post, onLikeChange, isGuest }: PostCardProps) => {
         </div>
       </div>
 
-      <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} />
+      <CommentsSection targetType="post" targetId={post.id} isOpen={showComments} onClose={() => setShowComments(false)} onCountChange={setCommentCount} ownerId={post.profiles.id} commentsFrom={commentsFrom} />
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>{tr("Edit post")}</DialogTitle></DialogHeader>
-          <Textarea value={editText} onChange={(event) => setEditText(event.target.value)} maxLength={2200} rows={5} />
+          <Textarea value={editText} onChange={(event) => setEditText(event.target.value)} maxLength={2200} rows={5} aria-label={tr("Caption")} />
+          <label className="block space-y-1 text-sm"><span className="text-muted-foreground">{tr("Who can comment?")}</span>
+            <select value={editCommentsFrom} onChange={(event) => setEditCommentsFrom(event.target.value)} className="w-full rounded-md border border-white/15 bg-transparent p-2 text-sm">
+              {COMMENTS_FROM.map((option) => <option key={option.key} value={option.key} className="text-black">{option.label}</option>)}
+            </select>
+          </label>
           <Button onClick={() => void handleEditSave()}>{tr("Save changes")}</Button>
         </DialogContent>
       </Dialog>

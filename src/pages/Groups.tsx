@@ -24,13 +24,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CommunityPostCard } from "@/components/CommunityPostCard";
+import { CommunityComposer } from "@/components/CommunityComposer";
+import { queryGroupPosts, type CommunityPostRow } from "@/lib/community";
+import { db } from "@/lib/db";
 import { tr, trText } from "@/lib/i18n";
 
 type CommunityGroup = Tables<"community_groups">;
 type GroupMember = Tables<"community_group_members">;
-type GroupPost = Tables<"community_group_posts">;
 type Profile = Pick<Tables<"profiles">, "id" | "username" | "full_name" | "avatar_url">;
-type PostWithAuthor = GroupPost & { author: Profile | null; groupName?: string };
+type PostWithAuthor = CommunityPostRow & { author: Profile | null; groupName?: string };
 type MemberWithProfile = GroupMember & { profile: Profile | null };
 type ListTab = "feed" | "yours" | "discover";
 
@@ -98,7 +101,6 @@ const Groups = () => {
   const [listTab, setListTab] = useState<ListTab>("feed");
   const [groupTab, setGroupTab] = useState("discussion");
   const [query, setQuery] = useState("");
-  const [postText, setPostText] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [privacy, setPrivacy] = useState<"public" | "private">("public");
@@ -140,13 +142,12 @@ const Groups = () => {
       setFeed([]);
       return;
     }
-    const { data: postRows, error: postError } = await supabase
-      .from("community_group_posts").select("*").in("group_id", activeIds)
-      .order("created_at", { ascending: false }).limit(30);
+    const { data, error: postError } = await queryGroupPosts().in("group_id", activeIds).limit(30);
     if (postError) throw postError;
-    const authors = await loadProfiles((postRows ?? []).map((post) => post.user_id));
+    const postRows = (data ?? []) as unknown as CommunityPostRow[];
+    const authors = await loadProfiles(postRows.map((post) => post.user_id));
     const groupNames = new Map((groupRows ?? []).map((row) => [row.id, row.name]));
-    setFeed((postRows ?? []).map((post) => ({
+    setFeed(postRows.map((post) => ({
       ...post, author: authors.get(post.user_id) ?? null, groupName: groupNames.get(post.group_id),
     })));
   }, [user]);
@@ -175,13 +176,11 @@ const Groups = () => {
     setMembership(ownMembership);
     const admin = ownMembership?.status === "active" && ["owner", "moderator"].includes(ownMembership.role);
 
-    let postRows: GroupPost[] = [];
+    let postRows: CommunityPostRow[] = [];
     if (ownMembership?.status === "active") {
-      const { data, error: postError } = await supabase
-        .from("community_group_posts").select("*").eq("group_id", groupId)
-        .order("created_at", { ascending: false }).limit(50);
+      const { data, error: postError } = await queryGroupPosts().eq("group_id", groupId).limit(50);
       if (postError) throw postError;
-      postRows = data ?? [];
+      postRows = (data ?? []) as unknown as CommunityPostRow[];
     }
     const listed = admin ? (memberRows ?? []).filter((row) => row.status !== "declined") : [];
     const profiles = await loadProfiles([...postRows.map((post) => post.user_id), ...listed.map((row) => row.user_id)]);
@@ -281,24 +280,6 @@ const Groups = () => {
     }
   };
 
-  const publishPost = async () => {
-    if (!user || !group || !postText.trim() || saving) return;
-    setSaving(true);
-    try {
-      const { error } = await supabase.from("community_group_posts").insert({
-        group_id: group.id, user_id: user.id, body: postText.trim(),
-      });
-      if (error) throw error;
-      setPostText("");
-      await loadGroup();
-    } catch (error) {
-      console.error("[groups] Could not publish group post", error);
-      toast.error(tr("Could not publish the post."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const reviewMember = async (targetId: string, accept: boolean) => {
     if (!group) return;
     try {
@@ -343,13 +324,7 @@ const Groups = () => {
     navigate("/groups");
   };
 
-  const deletePost = async (postId: string) => {
-    const { error } = await supabase.from("community_group_posts").delete().eq("id", postId);
-    if (error) {
-      console.error("[groups] Could not remove group post", error);
-      toast.error(tr("Could not remove post."));
-      return;
-    }
+  const forgetPost = (postId: string) => {
     setPosts((current) => current.filter((post) => post.id !== postId));
     setFeed((current) => current.filter((post) => post.id !== postId));
   };
@@ -376,30 +351,16 @@ const Groups = () => {
     </Card>
   );
 
-  const postCard = (post: PostWithAuthor, canRemove: boolean, showGroup: boolean) => (
-    <Card key={post.id} className="space-y-3 p-4">
-      <div className="flex items-start gap-3">
-        <Link to={`/profile/${post.user_id}`}><PersonAvatar profile={post.author} /></Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm">
-            <Link to={`/profile/${post.user_id}`} className="font-semibold hover:underline">{nameOf(post.author)}</Link>
-            {showGroup && post.groupName && <>
-              <span className="text-muted-foreground"> ▸ </span>
-              <Link to={`/groups/${post.group_id}`} className="font-semibold hover:underline">{post.groupName}</Link>
-            </>}
-          </p>
-          <time className="text-xs text-muted-foreground" dateTime={post.created_at} title={new Date(post.created_at).toLocaleString()}>{ago(post.created_at)}</time>
-        </div>
-        {canRemove && <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Post options")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="text-destructive" onClick={() => void deletePost(post.id)}><Trash2 className="mr-2 h-4 w-4" />{tr("Remove post")}</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>}
-      </div>
-      <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.body}</p>
-      <ReportButton type="group_post" id={post.id} ownerId={post.user_id} />
-    </Card>
+  const postCard = (post: PostWithAuthor, canModerate: boolean, showGroup: boolean) => (
+    <CommunityPostCard key={post.id} type="group_post" post={post} userId={user?.id} canModerate={canModerate} onRemoved={forgetPost}
+      avatar={<Link to={`/profile/${post.user_id}`}><PersonAvatar profile={post.author} /></Link>}
+      heading={<>
+        <Link to={`/profile/${post.user_id}`} className="font-semibold hover:underline">{nameOf(post.author)}</Link>
+        {showGroup && post.groupName && <>
+          <span className="text-muted-foreground"> ▸ </span>
+          <Link to={`/groups/${post.group_id}`} className="font-semibold hover:underline">{post.groupName}</Link>
+        </>}
+      </>} />
   );
 
   const groupRow = (item: CommunityGroup, action: ReactNode) => (
@@ -427,7 +388,7 @@ const Groups = () => {
         <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />{tr("Create group")}</Button>
       </div>
       <div className="relative mb-4">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-3 z-10 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search groups")} className="pl-9" aria-label={tr("Search groups")} />
       </div>
       <Tabs value={listTab} onValueChange={(value) => setListTab(value as ListTab)}>
@@ -438,7 +399,7 @@ const Groups = () => {
         </TabsList>
 
         <TabsContent value="feed" className="mt-4 space-y-3">
-          {feed.length ? feed.map((post) => postCard(post, post.user_id === user?.id, true))
+          {feed.length ? feed.map((post) => postCard(post, ["owner", "moderator"].includes(membershipByGroup.get(post.group_id!)?.role ?? ""), true))
             : emptyState(<Newspaper className="h-8 w-8" />, tr("Your feed is quiet"),
               tr("Posts from groups you join will show up here."),
               <Button size="sm" variant="outline" className="mt-2" onClick={() => setListTab("discover")}>{tr("Discover groups")}</Button>)}
@@ -518,17 +479,14 @@ const Groups = () => {
         <TabsContent value="discussion" className="mt-4 space-y-3">
           {membership?.status === "active" ? <>
             <Card className="space-y-3 p-4">
-              <div className="flex gap-3">
-                <PersonAvatar profile={me} />
-                <Textarea value={postText} onChange={(event) => setPostText(event.target.value)} maxLength={5000}
-                  placeholder={tr("Write something…")} className="min-h-[80px] flex-1 resize-none" aria-label={tr("Write a group post")} />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">{postText.length > 4500 && tr("{value} characters left", { value: 5000 - postText.length })}</span>
-                <Button onClick={() => void publishPost()} disabled={!postText.trim() || saving}>{tr("Post##button")}</Button>
-              </div>
+              <CommunityComposer key={group.id} userId={user!.id} avatar={<PersonAvatar profile={me} />} maxLength={5000} placeholder={tr("Write something…")} label={tr("Write a group post")} button={tr("Post##button")}
+                save={async (post) => {
+                  const result = await db.from("community_group_posts").insert({ group_id: group.id, user_id: user!.id, ...post });
+                  if (!result.error) void refresh();
+                  return result;
+                }} />
             </Card>
-            {posts.length ? posts.map((post) => postCard(post, post.user_id === user?.id || isAdmin, false))
+            {posts.length ? posts.map((post) => postCard(post, isAdmin, false))
               : emptyState(<Newspaper className="h-8 w-8" />, tr("No posts yet"), tr("Start the conversation."))}
           </> : emptyState(<LockKeyhole className="h-8 w-8" />,
             membership?.status === "pending" ? tr("Request sent") : tr("Join to see the discussion"),

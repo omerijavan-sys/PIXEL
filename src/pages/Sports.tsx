@@ -70,7 +70,7 @@ const Sports = () => {
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Trophy className="h-6 w-6 text-[hsl(25,95%,53%)]" />
+            <Trophy className="h-6 w-6 text-[hsl(var(--spark))]" />
             <h1 className="text-2xl font-bold">{tr("Sports")}</h1>
           </div>
           <Button variant="ghost" size="icon" onClick={load} aria-label={tr("Refresh")}>
@@ -83,7 +83,7 @@ const Sports = () => {
             size="sm"
             variant={tab === "live" ? "default" : "outline"}
             onClick={() => setTab("live")}
-            className={tab === "live" ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
+            className={tab === "live" ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" : ""}
           >
             {tr("Recent results")}
           </Button>
@@ -91,7 +91,7 @@ const Sports = () => {
             size="sm"
             variant={tab === "upcoming" ? "default" : "outline"}
             onClick={() => setTab("upcoming")}
-            className={tab === "upcoming" ? "bg-gradient-to-r from-primary via-accent to-[hsl(25,95%,53%)]" : ""}
+            className={tab === "upcoming" ? "bg-gradient-to-r from-primary via-accent to-[hsl(var(--spark))]" : ""}
           >
             {tr("Upcoming##matches")}
           </Button>

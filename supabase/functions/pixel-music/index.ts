@@ -1,4 +1,4 @@
-import { SHELVES, Song, byArtist, interleave, toSong } from "./shelves.ts";
+import { SHELVES, type Song, byArtist, interleave, toSong } from "./shelves.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",

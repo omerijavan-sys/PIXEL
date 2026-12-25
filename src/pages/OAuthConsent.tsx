@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,8 @@ const scopeLabel = (s: string) =>
 
 export default function OAuthConsent() {
   const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const authorizationId = params.get("authorization_id") ?? "";
   const [details, setDetails] = useState<any>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -32,8 +34,8 @@ export default function OAuthConsent() {
         if (!authorizationId) return setError(tr("This connection request is missing or invalid."));
         const { data: sess } = await supabase.auth.getSession();
         if (!sess.session) {
-          const next = window.location.pathname + window.location.search;
-          window.location.href = "/auth?next=" + encodeURIComponent(next);
+          // Router paths leave out the app's base (/PIXEL/ on GitHub Pages), which a full-page "/auth" did not.
+          navigate("/auth?next=" + encodeURIComponent(location.pathname + location.search), { replace: true });
           return;
         }
         setEmail(sess.session.user.email ?? sess.session.user.phone ?? null);
@@ -48,7 +50,7 @@ export default function OAuthConsent() {
       }
     })();
     return () => { active = false; };
-  }, [authorizationId]);
+  }, [authorizationId, location.pathname, location.search, navigate]);
 
   async function decide(approve: boolean) {
     setBusy(true);

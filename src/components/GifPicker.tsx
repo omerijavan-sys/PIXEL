@@ -4,8 +4,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
 import { tr } from "@/lib/i18n";
+import { gifWithSize } from "@/lib/gif";
 
-type Gif = { id: string; url: string; preview: string };
+type Gif = { id: string; url: string; preview: string; width?: number; height?: number };
 
 /** GIF search through Primegram X's gif-search function (trending until you type). */
 export function GifPicker({ open, onOpenChange, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; onPick: (url: string) => void }) {
@@ -35,14 +36,16 @@ export function GifPicker({ open, onOpenChange, onPick }: { open: boolean; onOpe
           <Search className="absolute left-2 z-10 top-2.5 h-4 w-4 text-zinc-400" />
           <Input autoFocus className="pl-8" placeholder={tr("Search GIFs")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto">
-          {loading && <Loader2 className="col-span-2 mx-auto my-4 h-5 w-5 animate-spin" />}
+        <div className="max-h-[55vh] columns-2 gap-2 overflow-y-auto">
+          {loading && <Loader2 className="mx-auto my-4 h-5 w-5 animate-spin" />}
           {gifs.map((g) => (
-            <button key={g.id} type="button" onClick={() => { onPick(g.url); onOpenChange(false); }} className="overflow-hidden rounded-lg bg-zinc-900">
-              <img src={g.preview || g.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <button key={g.id} type="button" onClick={() => { onPick(gifWithSize(g.url, g.width, g.height)); onOpenChange(false); }}
+              style={{ aspectRatio: g.width && g.height ? `${g.width} / ${g.height}` : "1 / 1" }}
+              className="mb-2 block w-full break-inside-avoid overflow-hidden rounded-lg bg-zinc-900">
+              <img src={g.preview || g.url} alt="" loading="lazy" className="block h-full w-full object-cover" />
             </button>
           ))}
-          {!loading && !gifs.length && <p className="col-span-2 py-6 text-center text-sm text-zinc-400">{tr("No GIFs found.")}</p>}
+          {!loading && !gifs.length && <p className="py-6 text-center text-sm text-zinc-400">{tr("No GIFs found.")}</p>}
         </div>
         <p className="text-center text-[10px] text-zinc-500">{tr("Powered by GIPHY")}</p>
       </DialogContent>

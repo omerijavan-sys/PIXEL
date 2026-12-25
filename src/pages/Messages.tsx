@@ -18,12 +18,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Phone, Video, Send, X, Mic, MicOff, VideoOff as VideoOffIcon, ArrowLeft, Palette, Users, Pin, Timer, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
+import { Phone, Video, Send, X, Mic, ArrowLeft, Palette, Users, Pin, Timer, Loader2, Bot, Search, UserPlus, CheckCheck, Smile, MessageCircle, Home, Compass, Bell, Plus, Radio, Grid2X2, Settings, CircleHelp, MoreHorizontal, Archive, ArchiveRestore, BellOff, Forward } from "lucide-react";
 import { generateAiReply } from "@/lib/primeAiClient";
 import { toast as sonnerToast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { useWebRTC } from "@/hooks/useWebRTC";
+import { CallOverlay } from "@/components/CallOverlay";
 import { ReportButton } from "@/components/ReportDialog";
 import { GroupChat } from "@/components/GroupChat";
 import { useGroupCall } from "@/contexts/GroupCallContext";
@@ -84,93 +84,6 @@ const CHAT_BACKGROUNDS = [
   { name: tr("Purple"), value: "linear-gradient(135deg, hsl(270 40% 18%), hsl(300 30% 15%))" },
 ];
 
-const formatDuration = (seconds: number) => {
-  const m = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const s = (seconds % 60).toString().padStart(2, "0");
-  return `${m}:${s}`;
-};
-
-const CallOverlay = ({
-  user, remoteUserId, callType, selectedProfile, isCaller, onEnd, onConnected,
-}: {
-  user: { id: string }; remoteUserId: string; callType: "audio" | "video";
-  selectedProfile: Profile | undefined; isCaller: boolean; onEnd: () => void; onConnected: () => void;
-}) => {
-  const { localVideoRef, remoteVideoRef, isConnected, isMuted, isVideoOff, callDuration, startCall, answerCall, hangup, toggleMute, toggleVideo } = useWebRTC({
-    userId: user.id, remoteUserId, callType, onCallEnded: onEnd,
-  });
-
-  useEffect(() => {
-    let closed = false;
-    (isCaller ? startCall() : answerCall()).catch((error: unknown) => {
-      if (closed) return;
-      console.error("[calls] Could not start", error);
-      const refused = error instanceof DOMException && error.name === "NotAllowedError";
-      toast({ title: refused ? tr("Allow the microphone to make calls") : tr("The call couldn't start"), description: refused ? (callType === "video" ? tr("PIXEL also needs the camera for video calls.") : tr("You can change this in your browser or phone settings.")) : tr("Check your microphone and camera, then try again."), variant: "destructive" });
-      hangup();
-    });
-    return () => { closed = true; };
-  }, []);
-  useEffect(() => { if (isConnected) onConnected(); }, [isConnected, onConnected]);
-  // Answered, but the two phones never reached each other. The caller has a timer of its own.
-  const hangupRef = useRef(hangup);
-  useEffect(() => { hangupRef.current = hangup; }, [hangup]);
-  useEffect(() => {
-    if (isCaller || isConnected) return;
-    const timer = setTimeout(() => { toast({ title: tr("Couldn't connect the call") }); hangupRef.current(); }, 30000);
-    return () => clearTimeout(timer);
-  }, [isCaller, isConnected]);
-
-  return (
-    <div className="fixed inset-0 bg-black z-50 flex flex-col">
-      {callType === "video"
-        ? <video ref={remoteVideoRef} autoPlay playsInline className="absolute inset-0 w-full h-full object-cover" />
-        : <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />}
-      {callType === "video" && <video ref={localVideoRef} autoPlay playsInline muted className="absolute top-4 right-4 w-28 h-40 rounded-xl object-cover border-2 border-border z-10" />}
-      {(callType === "audio" || !isConnected) && (
-        <div className="flex-1 flex items-center justify-center z-10">
-          <div className="text-center text-white">
-            <Avatar className="w-32 h-32 mx-auto mb-4">
-              <AvatarImage src={selectedProfile?.avatar_url || undefined} />
-              <AvatarFallback className="text-4xl">{selectedProfile?.username?.[0]?.toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <p className="text-2xl font-semibold">{selectedProfile?.full_name || selectedProfile?.username}</p>
-            <p className="text-muted-foreground capitalize">{callType === "video" ? tr("Video call") : tr("Voice call")}</p>
-            {isConnected ? (
-              <p className="text-sm text-green-400 mt-2">{formatDuration(callDuration)}</p>
-            ) : (
-              <p className="text-sm text-muted-foreground mt-2 animate-pulse">{isCaller ? tr("Calling...") : tr("Connecting...")}</p>
-            )}
-          </div>
-        </div>
-      )}
-      {callType === "video" && isConnected && (
-        <div className="absolute top-4 left-4 z-10 bg-black/50 rounded-full px-3 py-1">
-          <p className="text-white text-sm font-mono">{formatDuration(callDuration)}</p>
-        </div>
-      )}
-      <div className="p-8 flex justify-center gap-4 z-10">
-        <Button variant="secondary" size="icon" className="h-14 w-14 rounded-full" onClick={toggleMute}>
-          {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-        </Button>
-        {callType === "video" && (
-          <Button variant="secondary" size="icon" className="h-14 w-14 rounded-full" onClick={toggleVideo}>
-            {isVideoOff ? <VideoOffIcon className="h-6 w-6" /> : <Video className="h-6 w-6" />}
-          </Button>
-        )}
-        <Button variant="destructive" size="icon" className="h-14 w-14 rounded-full" onClick={hangup}>
-          <X className="h-6 w-6" />
-        </Button>
-      </div>
-      {callType === "audio" && (
-        <>
-          <audio ref={localVideoRef as any} autoPlay muted className="hidden" />
-          <audio ref={remoteVideoRef as any} autoPlay className="hidden" />
-        </>
-      )}
-    </div>
-  );
-};
 
 const Messages = () => {
   const { user } = useAuth();

@@ -5,6 +5,17 @@ import { useStorageObjectUrl } from "@/hooks/useStorageObjectUrl";
 import { MEDIA_BASE } from "@/lib/media-storage";
 import { fileSize, readFile } from "@/lib/messages";
 import { tr } from "@/lib/i18n";
+import { gifBox, gifRatio } from "@/lib/gif";
+
+/** A GIF at its own shape. Older GIF messages don't carry their shape, so they take it once they load. */
+const GifMessage = ({ url }: { url: string }) => {
+  const [loaded, setLoaded] = useState<number | null>(null);
+  const ratio = gifRatio(url) ?? loaded ?? 4 / 3;
+  return (
+    <img src={url} alt={tr("GIF")} loading="lazy" style={gifBox(ratio)} className="block h-auto max-w-none rounded-xl bg-white/5 object-contain"
+      onLoad={(event) => { const image = event.currentTarget; if (image.naturalWidth && image.naturalHeight) setLoaded(Math.min(4, Math.max(0.25, image.naturalWidth / image.naturalHeight))); }} />
+  );
+};
 
 /** What a message shows: its text, or the photo, video, GIF or voice note or document stored as "[kind]link". */
 export const MessageContent = ({ content, own }: { content: string; own: boolean }) => {
@@ -18,7 +29,7 @@ export const MessageContent = ({ content, own }: { content: string; own: boolean
   const { url: securedMediaUrl } = useStorageObjectUrl(mediaUrl, "posts");
 
   if (content.startsWith("[gif]")) {
-    return <img src={content.slice(5)} alt={tr("GIF")} className="rounded-xl max-w-full max-h-72 object-cover" loading="lazy" />;
+    return <GifMessage url={content.slice(5)} />;
   }
   if (content.startsWith("[image]")) {
     return <img src={securedMediaUrl ?? undefined} alt="" className="rounded-xl max-w-full max-h-80 object-cover" loading="lazy" />;

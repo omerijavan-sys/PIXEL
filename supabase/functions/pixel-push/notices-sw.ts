@@ -96,6 +96,10 @@ const NOTICES: [string, string][] = [
   ["Your crew was ended", "Kikosi chako kimesitishwa"],
   ["The PIXEL team ended {crew}. You can start or join another one.", "Timu ya PIXEL imesitisha {crew}. Unaweza kuanzisha au kujiunga na kingine."],
   ["{tokens} Aura Tokens for you", "Tokeni {tokens} za Aura kwa ajili yako"],
+  ["{tokens} Aura Tokens are yours", "Tokeni {tokens} za Aura ni zako"],
+  ["Spend them in the Aura shop. Thank you for supporting PIXEL.", "Zitumie kwenye duka la Aura. Asante kwa kuiunga mkono PIXEL."],
+  ["Blue Verified is yours", "Blue Verified ni yako"],
+  ["Your blue badge lasts until {date}. You can add a looping profile video in Plans and badges.", "Beji yako ya bluu inadumu hadi {date}. Unaweza kuongeza video inayojirudia kwenye wasifu wako kupitia Mipango na beji."],
   ["A gift from the PIXEL team. Spend them in the shop.", "Zawadi kutoka kwa timu ya PIXEL. Zitumie dukani."],
 ];
 

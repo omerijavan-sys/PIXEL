@@ -1,3 +1,5 @@
+import { useAutoLoad } from "@/lib/lite";
+import { BLUE_VIDEO_SECONDS } from "@/lib/plans";
 import { deleteMyContent } from "@/lib/delete-content";
 import { ProfileAura } from "@/components/AuraCard";
 import { GiveAura } from "@/components/GiveAura";
@@ -113,6 +115,7 @@ const Profile = () => {
   const [friendStatus, setFriendStatus] = useState<FriendStatus>("none");
   const [mutualFriends, setMutualFriends] = useState(0);
   const badge = usePixelBadge(profileId);
+  const videosLoad = useAutoLoad("videos");
   const [previewMode, setPreviewMode] = useState<ProfilePreview>("owner");
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
@@ -537,7 +540,11 @@ const Profile = () => {
       <Header />
       <main className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="relative -mx-4 -mt-8 h-72 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-2xl">
-          {profile.cover_url ? (
+          {badge?.cover_video && videosLoad ? (
+            <video src={badge.cover_video} autoPlay muted loop playsInline preload="auto" aria-hidden="true"
+              onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= BLUE_VIDEO_SECONDS) event.currentTarget.currentTime = 0; }}
+              className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
+          ) : profile.cover_url ? (
             <img src={profile.cover_url} alt="" className="h-full w-full object-cover [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]" />
           ) : badge?.sky && SHOP_ITEMS[badge.sky] ? (
             <div className={`shop-sky ${badge.sky} h-full w-full [mask-image:linear-gradient(to_bottom,black_40%,transparent_100%)]`} />

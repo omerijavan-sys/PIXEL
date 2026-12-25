@@ -101,7 +101,7 @@ export default function Events() {
   return (
     <PageLayout title={eventId ? tr("Event") : tr("Events")} subtitle={eventId ? undefined : tr("Find things to do and invite your friends")}
       action={<Button onClick={() => setOpen(true)} className="gap-1"><Plus className="h-4 w-4" /> {tr("Create")}</Button>}>
-      {eventId ? <Link to="/events" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />{tr("All events")}</Link> : <div className="flex gap-2">
+      {eventId ? <Link to="/events" className="inline-flex items-center gap-1 text-sm text-primary hover:underline"><ArrowLeft className="h-4 w-4" />{tr("All events")}</Link> : <div className="flex flex-wrap gap-2">
         {(["upcoming", "mine", "past"] as const).map((t) => (
           <Button key={t} size="sm" variant={tab === t ? "default" : "secondary"} onClick={() => setTab(t)}>
             {t === "upcoming" ? tr("Upcoming") : t === "mine" ? tr("Your events") : tr("Past")}

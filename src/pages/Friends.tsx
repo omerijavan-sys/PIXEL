@@ -244,7 +244,7 @@ const Friends = () => {
       </div>
     </Card>
   );
-  const about = (person: Person) => mutualLabel(person.mutual) ?? (person.profile?.username ? `@${person.profile.username}` : null);
+  const about = (person: Person) => mutualLabel(person.mutual) ?? (person.profile?.username ? `\u200e@${person.profile.username}` : null);
 
   const empty = (icon: ReactNode, title: string, text: string, action?: ReactNode) => (
     <Card className="flex flex-col items-center gap-2 p-8 text-center">
@@ -278,11 +278,11 @@ const Friends = () => {
         </div>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as FriendsTab)}>
-          <TabsList className="grid h-auto w-full grid-cols-4">
-            <TabsTrigger value="requests" className="px-1 text-xs sm:text-sm">{tr("Requests")}{count(incoming.length)}</TabsTrigger>
-            <TabsTrigger value="suggestions" className="px-1 text-xs sm:text-sm">{tr("Suggestions")}</TabsTrigger>
-            <TabsTrigger value="friends" className="px-1 text-xs sm:text-sm">{tr("All friends")}</TabsTrigger>
-            <TabsTrigger value="sent" className="px-1 text-xs sm:text-sm">{tr("Sent##requests")}{count(outgoing.length)}</TabsTrigger>
+          <TabsList className="scrollbar-hide flex h-auto w-full justify-start overflow-x-auto">
+            <TabsTrigger value="requests" className="flex-1 px-2 text-xs sm:text-sm">{tr("Requests")}{count(incoming.length)}</TabsTrigger>
+            <TabsTrigger value="suggestions" className="flex-1 px-2 text-xs sm:text-sm">{tr("Suggestions")}</TabsTrigger>
+            <TabsTrigger value="friends" className="flex-1 px-2 text-xs sm:text-sm">{tr("All friends")}</TabsTrigger>
+            <TabsTrigger value="sent" className="flex-1 px-2 text-xs sm:text-sm">{tr("Sent##requests")}{count(outgoing.length)}</TabsTrigger>
           </TabsList>
 
           {loading ? (
@@ -320,7 +320,7 @@ const Friends = () => {
                 <Button size="sm" variant="secondary" disabled={busyId === person.id} onClick={() => void unfriend(person)} aria-label={tr("Unfriend {displayName}", { displayName: displayName(person) })}>
                   <UserMinus className="h-4 w-4 sm:me-1.5" /><span className="hidden sm:inline">{tr("Unfriend")}</span>
                 </Button>,
-                person.profile?.username ? `@${person.profile.username}` : null,
+                person.profile?.username ? `\u200e@${person.profile.username}` : null,
               )) : empty(<UsersRound className="h-8 w-8" />, query ? tr("No matching friends") : tr("No friends yet"),
                 tr("Friends see your friends-only posts and profile details. Following someone doesn't make them a friend."),
                 <Button size="sm" variant="outline" className="mt-2" onClick={() => setTab("suggestions")}><UserPlus className="me-2 h-4 w-4" />{tr("Find friends")}</Button>)}

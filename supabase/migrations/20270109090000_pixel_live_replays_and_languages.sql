@@ -225,3 +225,8 @@ AS $function$
     ('chat_poll_votes', ARRAY['user_id'], true), ('chat_timers', ARRAY['user_low_id', 'user_high_id'], false),
     ('profiles', ARRAY['id'], true);
 $function$;
+
+-- ── Every language ─────────────────────────────────────────────────────────
+-- Notifications arrive in whichever language PIXEL has on that device (src/lib/languages.ts).
+ALTER TABLE public.push_subscriptions DROP CONSTRAINT IF EXISTS push_subscriptions_language_check;
+ALTER TABLE public.push_subscriptions ADD CONSTRAINT push_subscriptions_language_check CHECK (language ~ '^[a-z]{2,3}(-[A-Z]{2})?$');

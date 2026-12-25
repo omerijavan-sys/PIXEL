@@ -384,7 +384,7 @@ export const GroupChat = ({ onBack }: { onBack: () => void }) => {
             <div className="flex items-center gap-3">
               <Avatar className="h-10 w-10"><AvatarImage src={invite.from_avatar ?? undefined} alt="" className="object-cover" /><AvatarFallback>{invite.from_username[0]?.toUpperCase()}</AvatarFallback></Avatar>
               <div className="min-w-0"><p className="break-words text-sm font-medium">{invite.name}</p>
-                <p className="text-xs text-muted-foreground"><Link to={`/profile/${invite.from_id}`} className="underline">@{invite.from_username}</Link> {invite.members === 1 ? tr("invited you · {members} person", { members: invite.members }) : tr("invited you · {members} people", { members: invite.members })}</p></div>
+                <p className="text-xs text-muted-foreground"><Link to={`/profile/${invite.from_id}`} className="underline">&lrm;@{invite.from_username}</Link> {invite.members === 1 ? tr("invited you · {members} person", { members: invite.members }) : tr("invited you · {members} people", { members: invite.members })}</p></div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Button size="sm" variant="outline" disabled={answering} onClick={() => void answerInvite(invite, false)}>{tr("Decline")}</Button>

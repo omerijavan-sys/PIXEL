@@ -65,4 +65,9 @@
 - [x] Went live: `20270104090000_pixel_push_language`, `20270105090000_pixel_everyday_extras`, `pixel-push`, PIXEL 2.8.0 and PIXEL Lite 1.3.0, with Swahili (2026-12-25)
 - [x] Chat features: group photo, name and description, pinned messages, polls, documents, disappearing messages
 - [x] Went live: `20270106100000_pixel_chat_features`, `20270108090000_pixel_personal_tables_together`, `workers/pixel-media`, PIXEL 2.9.0 and PIXEL Lite 1.4.0 (2026-12-25)
+- [x] Live replays: the host chooses to share the first hour, followers watch it with its chat
+- [x] Languages: the list Facebook has, as far as good translations could be made; right-to-left layout, dates, notices and phone notifications
+- [ ] Put replays and languages live: `20270109090000_pixel_live_replays_and_languages`, then `pixel-push`, then the app
+- [ ] Have native speakers read the languages, the most used first; finish the ones marked `partial` in `src/lib/languages.ts`
+- [ ] Record a Live on a real Android phone and an iPhone and watch its replay
 - [ ] End-to-end encryption: left out on purpose. It needs keys on every device and a way back in after a lost phone, and it ends chat search, AI replies and the team's view of reported files; decide on it separately

@@ -45,7 +45,7 @@ export function GuestList({ rsvps, title, isHost, onClose }: { rsvps: { user_id:
                   {rows.map(({ user_id }) => (
                     <Link key={user_id} to={`/profile/${user_id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-white/[0.06]">
                       <Avatar className="h-10 w-10"><AvatarImage src={people[user_id].avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{people[user_id].username[0]?.toUpperCase()}</AvatarFallback></Avatar>
-                      <span className="min-w-0"><span className="block truncate text-sm font-medium">{people[user_id].full_name || people[user_id].username}</span><span className="block truncate text-xs text-muted-foreground">@{people[user_id].username}</span></span>
+                      <span className="min-w-0"><span className="block truncate text-sm font-medium">{people[user_id].full_name || people[user_id].username}</span><span className="block truncate text-xs text-muted-foreground">&lrm;@{people[user_id].username}</span></span>
                     </Link>
                   ))}
                 </section>

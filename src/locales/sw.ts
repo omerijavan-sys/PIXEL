@@ -2177,5 +2177,7 @@ export const sw: Record<string, string> = {
   "No language like that": "Hakuna lugha kama hiyo",
   "Couldn't download that language. Check your connection and try again.": "Imeshindwa kupakua lugha hiyo. Angalia mtandao wako na ujaribu tena.",
   "Translated by computer, so some words may be off.": "Imetafsiriwa na kompyuta, kwa hiyo baadhi ya maneno yanaweza kuwa na makosa.",
+  "Main buttons only": "Vitufe vikuu tu",
+  "Only the main buttons so far; the rest is in English.": "Vitufe vikuu tu kwa sasa; mengine yako kwa Kiingereza.",
   "More languages": "Lugha zaidi",
 };

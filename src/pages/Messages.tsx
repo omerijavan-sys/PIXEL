@@ -714,7 +714,7 @@ const Messages = () => {
           const online = onlineIds.has(profile.id);
           const preview = last
             ? messagePreview(last.content)
-            : `@${profile.username}`;
+            : `\u200e@${profile.username}`;
           return (
             <button
               key={profile.id}
@@ -737,7 +737,7 @@ const Messages = () => {
                   <span className="truncate text-sm font-semibold text-zinc-100">{profile.full_name || profile.username}</span>
                   {settingOf(profile.id)?.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-label={tr("Muted")} />}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-zinc-400">@{profile.username} · {preview}</span>
+                <span className="mt-0.5 block truncate text-xs text-zinc-400">&lrm;@{profile.username} · {preview}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 {last && <span className="text-[10px] text-zinc-500">{new Date(last.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
@@ -779,7 +779,7 @@ const Messages = () => {
                 </span>
                 <span className="flex items-center gap-1.5 text-xs text-zinc-400">
                   <span className={`h-1.5 w-1.5 rounded-full ${onlineIds.has(selectedChat) ? "bg-emerald-400" : "bg-amber-400"}`} />
-                  <span className="truncate">{onlineIds.has(selectedChat) ? tr("Active now") : `@${selectedProfile.username}`}</span>
+                  <span className="truncate">{onlineIds.has(selectedChat) ? tr("Active now") : `\u200e@${selectedProfile.username}`}</span>
                   {!!chatState?.disappear_after && <span className="flex shrink-0 items-center gap-0.5" title={tr("Disappearing messages")}><Timer className="h-3 w-3" />{timerName(chatState.disappear_after)}</span>}
                 </span>
               </Link>
@@ -984,7 +984,7 @@ const Messages = () => {
         {filteredProfiles.map((profile) => {
               const last = shownLast(profile.id);
               const unread = last ? unreadCounts[profile.id] ?? 0 : 0;
-              const preview = last ? messagePreview(last.content) : `@${profile.username}`;
+              const preview = last ? messagePreview(last.content) : `\u200e@${profile.username}`;
               return <button key={profile.id} onClick={() => setSelectedChat(profile.id)} className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-start hover:bg-white/[0.07]">
                 <span className="relative shrink-0"><Avatar className="h-12 w-12"><AvatarImage src={profile.avatar_url || undefined} alt="" /><AvatarFallback>{profile.username[0]?.toUpperCase()}</AvatarFallback></Avatar><span className={`absolute bottom-0 end-0 h-3 w-3 rounded-full border-2 border-[#111015] ${onlineIds.has(profile.id) ? "bg-emerald-400" : "bg-amber-400"}`} /></span>
                 <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold">{profile.full_name || profile.username}</span>{settingOf(profile.id)?.muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-label={tr("Muted")} />}</span><span className="mt-1 block truncate text-xs text-zinc-400">{preview}</span></span>

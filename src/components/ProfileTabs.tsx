@@ -93,7 +93,7 @@ export function ProfileTabs({ profileId, canSee, bio, website, joined, followers
           </Avatar>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{f.full_name || f.username}</span>
-            <span className="block truncate text-xs text-muted-foreground">@{f.username}</span>
+            <span className="block truncate text-xs text-muted-foreground">&lrm;@{f.username}</span>
           </span>
         </Link>
       ))}

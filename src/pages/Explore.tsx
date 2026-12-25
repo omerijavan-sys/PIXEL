@@ -229,7 +229,7 @@ const Explore = () => {
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
                       <p className="text-[10px] text-white truncate">
-                        @{post.profiles?.username || tr("user")}
+                        &lrm;@{post.profiles?.username || tr("user")}
                       </p>
                     </div>
                   </Card>

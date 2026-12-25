@@ -315,7 +315,7 @@ const Premium = () => {
                   <ProfileRing accent={level >= 1 ? me.accent_color : null} effect={level >= (EFFECTS.find((e) => e.id === me.profile_effect)?.level ?? 9) ? me.profile_effect : null}>
                     <Avatar className="h-20 w-20"><AvatarImage src={me.avatar_url ?? undefined} alt="" className="object-cover" /><AvatarFallback>{me.username[0]?.toUpperCase()}</AvatarFallback></Avatar>
                   </ProfileRing>
-                  <p className="flex items-center gap-1 font-semibold">@{me.username}<PixelBadge userId={userId} className="h-5 w-5" /></p>
+                  <p className="flex items-center gap-1 font-semibold">&lrm;@{me.username}<PixelBadge userId={userId} className="h-5 w-5" /></p>
                 </div>
                 {level < 1 ? <p className="text-sm text-muted-foreground">{tr("Colours and effects come with a plan.")}</p> : (
                   <>

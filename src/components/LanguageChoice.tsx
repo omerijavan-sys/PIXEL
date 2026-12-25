@@ -8,10 +8,10 @@ import { language, setLanguage, tr } from "@/lib/i18n";
 import { closestLanguage, LANGUAGES } from "@/lib/languages";
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-/** Yours first, then English and Swahili, then the rest by their English names. */
+/** Yours first, then English and Swahili, then the rest by their English names; those with only the main buttons go last. */
 const phone = typeof navigator === "undefined" ? "en" : closestLanguage(navigator.language ?? "en");
 const first = [...new Set([language, phone, "en", "sw"])];
-const codes = [...first, ...Object.keys(LANGUAGES).filter((code) => !first.includes(code)).sort((a, b) => LANGUAGES[a].english.localeCompare(LANGUAGES[b].english))];
+const codes = [...first, ...Object.keys(LANGUAGES).filter((code) => !first.includes(code)).sort((a, b) => Number(!!LANGUAGES[a].partial) - Number(!!LANGUAGES[b].partial) || LANGUAGES[a].english.localeCompare(LANGUAGES[b].english))];
 
 /** Every language, with a search that knows its own name and its English one. */
 function LanguageDialog({ onClose }: { onClose: () => void }) {
@@ -46,8 +46,10 @@ function LanguageDialog({ onClose }: { onClose: () => void }) {
               <button type="button" disabled={!!loading} aria-current={code === language || undefined} onClick={() => void choose(code)}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start hover:bg-muted disabled:opacity-60">
                 <span className="min-w-0 flex-1">
-                  <bdi lang={code} className="block truncate font-medium">{LANGUAGES[code].name}</bdi>
-                  {LANGUAGES[code].name !== LANGUAGES[code].english && <bdi lang="en" className="block truncate text-xs text-muted-foreground">{LANGUAGES[code].english}</bdi>}
+                  <span className="block truncate font-medium"><bdi lang={code}>{LANGUAGES[code].name}</bdi></span>
+                  {(LANGUAGES[code].partial || LANGUAGES[code].name !== LANGUAGES[code].english) && (
+                    <span className="block truncate text-xs text-muted-foreground"><bdi lang="en">{LANGUAGES[code].english}</bdi>{LANGUAGES[code].partial && ` · ${tr("Main buttons only")}`}</span>
+                  )}
                 </span>
                 {loading === code ? <Loader2 className="h-4 w-4 animate-spin" /> : code === language && <Check className="h-5 w-5 text-primary" />}
               </button>
@@ -70,7 +72,7 @@ export function LanguageChoice() {
         <h2 className="text-sm font-medium">Language · Lugha</h2>
         <p className="text-xs text-muted-foreground">
           {tr("For PIXEL on this device. What people write stays in their own words.")}
-          {language !== "en" && language !== "sw" && <> {tr("Translated by computer, so some words may be off.")}</>}
+          {language !== "en" && language !== "sw" && <> {LANGUAGES[language].partial ? tr("Only the main buttons so far; the rest is in English.") : tr("Translated by computer, so some words may be off.")}</>}
         </p>
       </div>
       <Button variant="outline" aria-label={`Language · Lugha: ${LANGUAGES[language].name}`} onClick={() => setOpen(true)} className="w-full justify-between sm:w-44">

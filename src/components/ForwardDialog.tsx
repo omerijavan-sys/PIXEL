@@ -60,7 +60,7 @@ export function ForwardDialog({ content, userId, onClose }: { content: string | 
   const [names, setNames] = useState<Record<string, string>>({});
   const rows = useMemo(() => [
     ...groups.filter((group) => group.name.toLowerCase().includes(text.trim().toLowerCase())).map((group) => ({ key: `group:${group.id}`, name: group.name, note: tr("Group chat"), avatar: group.avatar_url ?? null, group: true })),
-    ...people.map((person) => ({ key: `person:${person.id}`, name: person.full_name || person.username, note: `@${person.username}`, avatar: person.avatar_url, group: false })),
+    ...people.map((person) => ({ key: `person:${person.id}`, name: person.full_name || person.username, note: `\u200e@${person.username}`, avatar: person.avatar_url, group: false })),
   ], [groups, people, text]);
 
   const close = () => { if (sending.current) return; setPicked([]); setText(""); onClose(); };

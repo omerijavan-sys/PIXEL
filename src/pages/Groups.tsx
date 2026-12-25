@@ -392,10 +392,10 @@ const Groups = () => {
         <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Search groups")} className="ps-9" aria-label={tr("Search groups")} />
       </div>
       <Tabs value={listTab} onValueChange={(value) => setListTab(value as ListTab)}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="feed"><Newspaper className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Your feed")}</TabsTrigger>
-          <TabsTrigger value="yours"><UsersRound className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Your groups")}</TabsTrigger>
-          <TabsTrigger value="discover"><Search className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Discover")}</TabsTrigger>
+        <TabsList className="scrollbar-hide flex w-full justify-start overflow-x-auto">
+          <TabsTrigger value="feed" className="flex-1"><Newspaper className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Your feed")}</TabsTrigger>
+          <TabsTrigger value="yours" className="flex-1"><UsersRound className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Your groups")}</TabsTrigger>
+          <TabsTrigger value="discover" className="flex-1"><Search className="me-1.5 hidden h-4 w-4 sm:inline" />{tr("Discover")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="feed" className="mt-4 space-y-3">

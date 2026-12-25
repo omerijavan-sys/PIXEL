@@ -1,9 +1,11 @@
 /**
- * Every language Facebook offers, by its own name and its English one. English and Swahili are part of the app;
+ * The languages Facebook offers that PIXEL has words for, each by its own name and its English one. English and Swahili are part of the app;
  * the others are files in public/languages, downloaded when somebody chooses them and then kept on the device.
  */
-type Info = { name: string; english: string; rtl?: true };
+/** `partial`: only the main buttons so far, the rest is English. Never chosen by itself. */
+type Info = { name: string; english: string; rtl?: true; partial?: true };
 const l = (name: string, english: string, rtl?: true): Info => (rtl ? { name, english, rtl } : { name, english });
+const some = (name: string, english: string): Info => ({ name, english, partial: true });
 
 export const LANGUAGES: Record<string, Info> = {
   en: l("English", "English"),
@@ -12,17 +14,15 @@ export const LANGUAGES: Record<string, Info> = {
   am: l("አማርኛ", "Amharic"),
   ar: l("العربية", "Arabic", true),
   as: l("অসমীয়া", "Assamese"),
-  ay: l("Aymar aru", "Aymara"),
   az: l("Azərbaycanca", "Azerbaijani"),
   be: l("Беларуская", "Belarusian"),
-  bem: l("Ichibemba", "Bemba"),
   bg: l("Български", "Bulgarian"),
   bho: l("भोजपुरी", "Bhojpuri"),
   bn: l("বাংলা", "Bengali"),
   br: l("Brezhoneg", "Breton"),
   bs: l("Bosanski", "Bosnian"),
   ca: l("Català", "Catalan"),
-  ceb: l("Cebuano", "Cebuano"),
+  ceb: some("Cebuano", "Cebuano"),
   ckb: l("کوردیی ناوەندی", "Central Kurdish (Sorani)", true),
   co: l("Corsu", "Corsican"),
   cs: l("Čeština", "Czech"),
@@ -35,7 +35,6 @@ export const LANGUAGES: Record<string, Info> = {
   et: l("Eesti", "Estonian"),
   eu: l("Euskara", "Basque"),
   fa: l("فارسی", "Persian", true),
-  ff: l("Fulfulde", "Fula"),
   fi: l("Suomi", "Finnish"),
   fil: l("Filipino", "Filipino"),
   fo: l("Føroyskt", "Faroese"),
@@ -45,7 +44,6 @@ export const LANGUAGES: Record<string, Info> = {
   fy: l("Frysk", "Frisian"),
   ga: l("Gaeilge", "Irish"),
   gl: l("Galego", "Galician"),
-  gn: l("Avañe'ẽ", "Guarani"),
   gu: l("ગુજરાતી", "Gujarati"),
   ha: l("Hausa", "Hausa"),
   he: l("עברית", "Hebrew", true),
@@ -58,26 +56,24 @@ export const LANGUAGES: Record<string, Info> = {
   ig: l("Igbo", "Igbo"),
   is: l("Íslenska", "Icelandic"),
   it: l("Italiano", "Italian"),
-  iu: l("ᐃᓄᒃᑎᑐᑦ", "Inuktitut"),
   ja: l("日本語", "Japanese"),
   jv: l("Basa Jawa", "Javanese"),
   ka: l("ქართული", "Georgian"),
-  kab: l("Taqbaylit", "Kabyle"),
+  kab: some("Taqbaylit", "Kabyle"),
   kk: l("Қазақша", "Kazakh"),
   km: l("ខ្មែរ", "Khmer"),
   kn: l("ಕನ್ನಡ", "Kannada"),
   ko: l("한국어", "Korean"),
-  ku: l("Kurdî", "Kurdish (Kurmanji)"),
+  ku: some("Kurdî", "Kurdish (Kurmanji)"),
   ky: l("Кыргызча", "Kyrgyz"),
-  la: l("Latina", "Latin"),
-  lg: l("Luganda", "Ganda"),
+  la: some("Latina", "Latin"),
+  lg: some("Luganda", "Ganda"),
   li: l("Limburgs", "Limburgish"),
-  ln: l("Lingála", "Lingala"),
   lo: l("ລາວ", "Lao"),
   lt: l("Lietuvių", "Lithuanian"),
   lv: l("Latviešu", "Latvian"),
   mg: l("Malagasy", "Malagasy"),
-  mi: l("Te Reo Māori", "Māori"),
+  mi: some("Te Reo Māori", "Māori"),
   mk: l("Македонски", "Macedonian"),
   ml: l("മലയാളം", "Malayalam"),
   mn: l("Монгол", "Mongolian"),
@@ -88,23 +84,22 @@ export const LANGUAGES: Record<string, Info> = {
   ne: l("नेपाली", "Nepali"),
   nl: l("Nederlands", "Dutch"),
   no: l("Norsk", "Norwegian"),
-  nso: l("Sesotho sa Leboa", "Northern Sotho"),
+  nso: some("Sesotho sa Leboa", "Northern Sotho"),
   ny: l("Chichewa", "Chewa"),
-  om: l("Afaan Oromoo", "Oromo"),
+  om: some("Afaan Oromoo", "Oromo"),
   or: l("ଓଡ଼ିଆ", "Odia"),
   pa: l("ਪੰਜਾਬੀ", "Punjabi"),
   pl: l("Polski", "Polish"),
   ps: l("پښتو", "Pashto", true),
   pt: l("Português (Brasil)", "Portuguese (Brazil)"),
   "pt-PT": l("Português (Portugal)", "Portuguese (Portugal)"),
-  qu: l("Runasimi", "Quechua"),
   rm: l("Rumantsch", "Romansh"),
   ro: l("Română", "Romanian"),
   ru: l("Русский", "Russian"),
-  rw: l("Ikinyarwanda", "Kinyarwanda"),
-  sa: l("संस्कृतम्", "Sanskrit"),
+  rw: some("Ikinyarwanda", "Kinyarwanda"),
+  sa: some("संस्कृतम्", "Sanskrit"),
   sc: l("Sardu", "Sardinian"),
-  se: l("Davvisámegiella", "Northern Sámi"),
+  se: some("Davvisámegiella", "Northern Sámi"),
   si: l("සිංහල", "Sinhala"),
   sk: l("Slovenčina", "Slovak"),
   sl: l("Slovenščina", "Slovenian"),
@@ -112,11 +107,11 @@ export const LANGUAGES: Record<string, Info> = {
   so: l("Soomaali", "Somali"),
   sq: l("Shqip", "Albanian"),
   sr: l("Српски", "Serbian"),
-  ss: l("SiSwati", "Swazi"),
-  st: l("Sesotho", "Southern Sotho"),
-  su: l("Basa Sunda", "Sundanese"),
+  ss: some("SiSwati", "Swazi"),
+  st: some("Sesotho", "Southern Sotho"),
+  su: some("Basa Sunda", "Sundanese"),
   sv: l("Svenska", "Swedish"),
-  szl: l("Ślōnskŏ gŏdka", "Silesian"),
+  szl: some("Ślōnskŏ gŏdka", "Silesian"),
   ta: l("தமிழ்", "Tamil"),
   te: l("తెలుగు", "Telugu"),
   tg: l("Тоҷикӣ", "Tajik"),
@@ -124,22 +119,20 @@ export const LANGUAGES: Record<string, Info> = {
   tk: l("Türkmençe", "Turkmen"),
   tn: l("Setswana", "Tswana"),
   tr: l("Türkçe", "Turkish"),
-  ts: l("Xitsonga", "Tsonga"),
+  ts: some("Xitsonga", "Tsonga"),
   tt: l("Татарча", "Tatar"),
   uk: l("Українська", "Ukrainian"),
   ur: l("اردو", "Urdu", true),
   uz: l("Oʻzbekcha", "Uzbek"),
-  ve: l("Tshivenḓa", "Venda"),
   vi: l("Tiếng Việt", "Vietnamese"),
-  wo: l("Wolof", "Wolof"),
   xh: l("isiXhosa", "Xhosa"),
   yi: l("ייִדיש", "Yiddish", true),
-  yo: l("Yorùbá", "Yoruba"),
+  yo: some("Yorùbá", "Yoruba"),
   "zh-CN": l("中文(简体)", "Chinese (Simplified)"),
   "zh-TW": l("中文(台灣)", "Chinese (Traditional)"),
   "zh-HK": l("中文(香港)", "Chinese (Hong Kong)"),
   zu: l("isiZulu", "Zulu"),
-  zza: l("Zazaki", "Zaza"),
+  zza: some("Zazaki", "Zaza"),
 };
 
 /** The nearest one PIXEL has to what a phone is set to: "pt-AO" is Portuguese, "zh-Hant-HK" Hong Kong Chinese. */
@@ -148,6 +141,6 @@ export function closestLanguage(tag: string): string {
   if (base === "zh") return rest.includes("hk") || rest.includes("mo") ? "zh-HK" : rest.includes("tw") || rest.includes("hant") ? "zh-TW" : "zh-CN";
   if (base === "pt") return rest.includes("br") || !rest.length ? "pt" : "pt-PT";
   if (base === "fr" && rest.includes("ca")) return "fr-CA";
-  const code = ({ nb: "no", nn: "no", tl: "fil", iw: "he", in: "id", ji: "yi", kmr: "ku" } as Record<string, string>)[base] ?? base;
-  return code in LANGUAGES ? code : "en";
+  const code = new Map([["nb", "no"], ["nn", "no"], ["tl", "fil"], ["iw", "he"], ["in", "id"], ["ji", "yi"], ["kmr", "ku"]]).get(base) ?? base;
+  return Object.prototype.hasOwnProperty.call(LANGUAGES, code) && !LANGUAGES[code].partial ? code : "en";
 }

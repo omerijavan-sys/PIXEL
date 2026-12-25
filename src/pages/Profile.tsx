@@ -599,7 +599,7 @@ const Profile = () => {
             {profile.professional_mode && <span className="rounded-full border px-2 py-0.5 text-xs font-medium">{tr("Creator")}</span>}
           </h1>
           {badge?.title && SHOP_ITEMS[badge.title] && <p className="text-sm font-medium text-amber-200">{SHOP_ITEMS[badge.title].name}</p>}
-          <p className="text-sm text-muted-foreground">@{profile.username}{!isOwnProfile && mutualFriends > 0 ? tr(" · {mutualFriends} mutual friends", { mutualFriends }) : ""}</p>
+          <p className="text-sm text-muted-foreground">&lrm;@{profile.username}{!isOwnProfile && mutualFriends > 0 ? tr(" · {mutualFriends} mutual friends", { mutualFriends }) : ""}</p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {isOwnProfile ? (

@@ -11,7 +11,7 @@ const REMOVED: Record<string, string> = {
   post: "chapisho lako", reel: "reel yako", story: "stori yako", comment: "maoni yako", "reel comment": "maoni yako",
   message: "ujumbe wako", "group message": "ujumbe wako", listing: "bidhaa yako", job: "tangazo lako la kazi",
   fundraiser: "mchango wako", event: "tukio lako", page: "ukurasa wako", group: "kikundi chako", crew: "kikosi chako",
-  "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live replay": "marudio ya matangazo yako", "live message": "ujumbe wako",
+  "group post": "chapisho lako", "page post": "chapisho lako", "community comment": "maoni yako", profile: "wasifu wako", "live stream": "matangazo yako", "live replay": "marudio ya matangazo yako", "live message": "ujumbe wako", series: "mfululizo wako", song: "wimbo wako",
 };
 // Why Aurora AI (or the team) removed something, as the moderation check writes it.
 const REASONS: Record<string, string> = {

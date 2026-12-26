@@ -5,13 +5,34 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2 } from "lucide-react";
+import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2, Upload, Moon } from "lucide-react";
 import { useMusicPlayer, Track } from "@/contexts/MusicPlayerContext";
 import { HubSong, MUSIC_SHELVES, MusicShelf, PostMusic, loadHubSongs, searchSpotify } from "@/lib/music";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { tr } from "@/lib/i18n";
+import { AUDIUS_SHELVES, AudiusShelf, audiusSearch, audiusShelf } from "@/lib/audius";
+import { PixelSong, deleteSong, findSongs, mySongs, newestSongs, songTrack } from "@/lib/songs";
+import { SongUpload } from "@/components/SongUpload";
+import { ReportButton } from "@/components/ReportDialog";
+import { errMessage } from "@/lib/db";
+
+/** Where songs come from. Audius and PIXEL songs play directly, so they keep going with the app closed. */
+type Source = "hub" | "audius" | "pixel";
+const PIXEL_SHELVES = ["new", "mine"] as const;
+type PixelShelf = (typeof PIXEL_SHELVES)[number];
+const SOURCE_SHELVES: Record<Source, readonly string[]> = { hub: MUSIC_SHELVES, audius: AUDIUS_SHELVES, pixel: PIXEL_SHELVES };
+const sourceLabel = (s: Source) => ({ hub: tr("All music"), audius: tr("Audius"), pixel: tr("PIXEL artists") })[s];
+const audiusLabel = (shelf: AudiusShelf) => ({
+  trending: tr("Trending"), afrobeats: tr("Afrobeats"), amapiano: tr("Amapiano"), gospel: tr("Gospel"), hiphop: tr("Hip hop"), chill: tr("Chill"),
+})[shelf];
+const pixelLabel = (shelf: PixelShelf) => ({ new: tr("New songs"), mine: tr("My songs") })[shelf];
+function anyShelfLabel(source: Source, shelf: string) {
+  if (source === "audius") return audiusLabel(shelf as AudiusShelf);
+  if (source === "pixel") return pixelLabel(shelf as PixelShelf);
+  return shelfLabel(shelf as MusicShelf);
+}
 
 const toTrack = (m: PostMusic): Track => ({
   id: m.spotifyId!, title: m.title, artist: m.artist, albumArt: m.art ?? "", platform: "spotify", previewUrl: "",
@@ -121,13 +142,25 @@ const MusicHub = () => {
   const [searched, setSearched] = useState("");
   const latest = useRef(0);
 
-  const [shelf, setShelf] = useState<MusicShelf>("popular");
+  const [source, setSource] = useState<Source>("hub");
+  const [shelf, setShelf] = useState<string>("popular");
+  /** PIXEL uploads on screen, by track id, for their delete and report buttons. */
+  const [pixelSongs, setPixelSongs] = useState<Record<string, PixelSong>>({});
+  const [uploading, setUploading] = useState(false);
 
-  const show = useCallback(async (query: string, from: MusicShelf) => {
+  const loadPixel = useCallback(async (query: string, from: string): Promise<Track[]> => {
+    const rows = query ? await findSongs(query) : from === "mine" && user ? await mySongs(user.id) : from === "mine" ? [] : await newestSongs();
+    setPixelSongs(Object.fromEntries(rows.map((r) => [songTrack(r).id, r])));
+    return rows.map(songTrack);
+  }, [user]);
+
+  const show = useCallback(async (query: string, src: Source, from: string) => {
     const request = ++latest.current;
     setLoading(true);
     try {
-      const list = query ? await searchSongs(query) : await shelfSongs(from);
+      const list = src === "audius" ? (query ? await audiusSearch(query) : await audiusShelf(from as AudiusShelf))
+        : src === "pixel" ? await loadPixel(query, from)
+        : query ? await searchSongs(query) : await shelfSongs(from as MusicShelf);
       if (request !== latest.current) return;
       setTracks(list);
       setQueue(list);
@@ -136,20 +169,38 @@ const MusicHub = () => {
       if (request !== latest.current) return;
       console.error("[music] Could not load songs", error);
       if (query) toast.error(tr("Search isn't working right now. Try again in a moment."));
-      else if (from === "popular") { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); setSearched(""); }
-      else toast.error(tr("Couldn't load these songs. Try again in a moment."));
+      else if (src === "hub" && from === "popular") { setTracks(HARDCODED_TRACKS); setQueue(HARDCODED_TRACKS); setSearched(""); }
+      else { setTracks([]); toast.error(tr("Couldn't load these songs. Try again in a moment.")); }
     } finally {
       if (request === latest.current) setLoading(false);
     }
-  }, [setQueue]);
-  const handleSearch = () => void show(searchQuery.trim(), shelf);
-  const pickShelf = (next: MusicShelf) => {
+  }, [setQueue, loadPixel]);
+  const handleSearch = () => void show(searchQuery.trim(), source, shelf);
+  const pickShelf = (next: string) => {
     setShelf(next);
     setSearchQuery("");
-    void show("", next);
+    void show("", source, next);
+  };
+  const pickSource = (next: Source) => {
+    const first = SOURCE_SHELVES[next][0];
+    setSource(next);
+    setShelf(first);
+    setSearchQuery("");
+    void show("", next, first);
   };
 
-  useEffect(() => { void show("", "popular"); }, [show]);
+  useEffect(() => { void show("", "hub", "popular"); }, [show]);
+
+  const removeSong = async (song: PixelSong) => {
+    if (!window.confirm(tr("Delete \"{title}\" from PIXEL?", { title: song.title }))) return;
+    try {
+      await deleteSong(song);
+      setTracks((list) => list.filter((t) => t.id !== songTrack(song).id));
+      toast.success(tr("Song deleted"));
+    } catch (e) {
+      toast.error(errMessage(e, tr("Couldn't delete the song")));
+    }
+  };
 
   const handleTrackClick = (track: Track) => {
     if (currentTrack?.id === track.id) togglePlayPause();
@@ -304,8 +355,17 @@ const MusicHub = () => {
           </Button>
         </div>
 
+        <div className="mb-3 flex gap-1 rounded-xl bg-muted/50 p-1" role="tablist" aria-label={tr("Where the songs come from")}>
+          {(["hub", "audius", "pixel"] as Source[]).map((id) => (
+            <button key={id} role="tab" aria-selected={source === id} onClick={() => pickSource(id)}
+              className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors ${source === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+              {sourceLabel(id)}
+            </button>
+          ))}
+        </div>
+
         <div className="flex gap-2 overflow-x-auto pb-2 mb-4 -mx-4 px-4 scrollbar-hide" role="tablist" aria-label={tr("Music shelves")}>
-          {MUSIC_SHELVES.map((id) => (
+          {SOURCE_SHELVES[source].map((id) => (
             <button
               key={id}
               role="tab"
@@ -313,18 +373,34 @@ const MusicHub = () => {
               onClick={() => pickShelf(id)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm transition-colors ${!searched && shelf === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-accent/10"}`}
             >
-              {shelfLabel(id)}
+              {anyShelfLabel(source, id)}
             </button>
           ))}
         </div>
 
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="h-5 w-5 text-accent" />
-          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : shelf === "popular" ? tr("Popular songs") : shelfLabel(shelf)}</h2>
+          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : source === "hub" && shelf === "popular" ? tr("Popular songs") : anyShelfLabel(source, shelf)}</h2>
           {!loading && tracks.length > 0 && <span className="text-xs text-muted-foreground">{tr("{count} songs", { count: tracks.length })}</span>}
         </div>
 
-        <p className="text-xs text-muted-foreground mb-4">{tr("Song lists from Deezer, full songs played through YouTube")}</p>
+        {source === "hub" ? (
+          <p className="text-xs text-muted-foreground mb-4">{tr("Song lists from Deezer, full songs played through YouTube. These play while PIXEL is open.")}</p>
+        ) : (
+          <div className="mb-4 flex items-start gap-2 rounded-lg bg-primary/10 p-2.5 text-xs">
+            <Moon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span className="flex-1">{source === "audius"
+              ? tr("Songs from independent artists on Audius. They keep playing when you close PIXEL or lock your phone.")
+              : tr("Songs PIXEL artists uploaded themselves. They keep playing when you close PIXEL or lock your phone.")}</span>
+          </div>
+        )}
+        {source === "pixel" && user && (
+          <Button className="mb-4 w-full" onClick={() => setUploading(true)}><Upload className="me-2 h-4 w-4" /> {tr("Upload a song")}</Button>
+        )}
+        {source === "pixel" && !user && shelf === "mine" && (
+          <p className="mb-4 text-center text-sm text-muted-foreground">{tr("Sign in to upload your songs.")}</p>
+        )}
+        {user && <SongUpload userId={user.id} open={uploading} onOpenChange={setUploading} onUploaded={() => { setShelf("mine"); void show("", "pixel", "mine"); }} />}
 
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
@@ -342,8 +418,23 @@ const MusicHub = () => {
                     <div className="flex-1 min-w-0" onClick={() => handleTrackClick(track)}>
                       <p className="text-sm font-medium truncate">{track.title}</p>
                       <p className="text-xs text-muted-foreground truncate">{track.artist}</p>
+                      {track.platform === "audius" && track.sourceUrl && (
+                        <a href={track.sourceUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10px] text-primary hover:underline">
+                          {tr("On Audius")}
+                        </a>
+                      )}
+                      {pixelSongs[track.id] && source === "pixel" && (
+                        <p className="text-[10px] text-muted-foreground">{tr("{count} plays", { count: pixelSongs[track.id].plays })}</p>
+                      )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      {source === "pixel" && pixelSongs[track.id] && (user?.id === pixelSongs[track.id].user_id ? (
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={tr("Delete song")} onClick={(e) => { e.stopPropagation(); void removeSong(pixelSongs[track.id]); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      ) : (
+                        <ReportButton type="song" id={pixelSongs[track.id].id} ownerId={pixelSongs[track.id].user_id} className="p-1 text-muted-foreground hover:text-foreground" />
+                      ))}
                       {user && playlists.length > 0 && (
                         <Dialog>
                           <DialogTrigger asChild>

@@ -148,6 +148,9 @@ export const UniversalMusicPlayer = () => {
             <p className="truncate text-sm font-medium">{currentTrack.title}</p>
             <p className="truncate text-xs text-muted-foreground">
               {currentTrack.artist}
+              {currentTrack.platform === "audius" && (
+                <> • <a href={currentTrack.sourceUrl || "https://audius.co"} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{tr("On Audius")}</a></>
+              )}
               {duration > 0 && ` • ${formatTime(progress)} / ${formatTime(duration)}`}
             </p>
           </div>

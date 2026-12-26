@@ -33,3 +33,18 @@ describe("pixel-music shelves", () => {
     expect(new Set(SHELVES.map((s) => s.id)).size).toBe(SHELVES.length);
   });
 });
+
+import { mainArtist, mixList } from "./shelves";
+describe("track mix", () => {
+  test("mainArtist keeps the first name in a credit", () => {
+    expect(mainArtist("Luis Fonsi ft. Daddy Yankee")).toBe("Luis Fonsi");
+    expect(mainArtist("Rema & Selena Gomez")).toBe("Rema");
+    expect(mainArtist("Wizkid feat. Tems")).toBe("Wizkid");
+    expect(mainArtist("Sauti Sol")).toBe("Sauti Sol");
+  });
+  test("mixList starts with the seed and drops repeats", () => {
+    const a = { id: "dz:1", title: "Melanin", artist: "Sauti Sol", art: null, duration: 1 };
+    const b = { id: "dz:2", title: "Suzanna", artist: "Sauti Sol", art: null, duration: 1 };
+    expect(mixList(a, [b, { ...a, id: "dz:3" }]).map((s) => s.id)).toEqual(["dz:1", "dz:2"]);
+  });
+});

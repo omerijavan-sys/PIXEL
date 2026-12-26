@@ -62,3 +62,22 @@ export function interleave(lists: Song[][]): Song[] {
   }
   return out;
 }
+
+/** The main artist of a credit like "Luis Fonsi ft. Daddy Yankee" or "Rema & Selena Gomez". */
+export function mainArtist(credit: string): string {
+  return credit.split(/\s+(?:ft\.?|feat\.?|featuring|x|&|and|with)\s+|,\s*/i)[0]?.trim() ?? credit.trim();
+}
+
+/** A Track mix: the seed song first, then Deezer's artist radio (songs like it), without repeats. */
+export function mixList(seed: Song | null, radio: Song[], take = 50): Song[] {
+  const out: Song[] = [];
+  const seen = new Set<string>();
+  for (const s of seed ? [seed, ...radio] : radio) {
+    const key = `${norm(s.title)}|${norm(s.artist)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+    if (out.length >= take) break;
+  }
+  return out;
+}

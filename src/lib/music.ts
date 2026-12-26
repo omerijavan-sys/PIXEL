@@ -82,7 +82,7 @@ export type MusicShelf = (typeof MUSIC_SHELVES)[number];
  * A shelf of songs, or search results when `q` is given. Full songs still play through YouTube's
  * official player (the same lookup Spotify songs use), so Deezer only supplies the list.
  */
-export async function loadHubSongs(body: { shelf?: string; q?: string }): Promise<HubSong[]> {
+export async function loadHubSongs(body: { shelf?: string; q?: string; mix?: { id?: string; artist: string } }): Promise<HubSong[]> {
   const res = await fetch(`${BASE}/functions/v1/pixel-music`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },

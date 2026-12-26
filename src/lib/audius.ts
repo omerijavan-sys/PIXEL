@@ -18,7 +18,8 @@ const SEARCHES: Record<AudiusShelf, string | null> = {
 
 type AudiusTrack = {
   id?: string; title?: string; duration?: number; permalink?: string; is_streamable?: boolean; is_stream_gated?: boolean;
-  is_delete?: boolean; access?: { stream?: boolean }; artwork?: Record<string, string> | null; user?: { name?: string; handle?: string };
+  is_delete?: boolean; access?: { stream?: boolean }; artwork?: Record<string, string> | null; genre?: string | null;
+  user?: { id?: string; name?: string; handle?: string };
 };
 
 /** The address that plays the whole song. Audius sends it on to one of its servers. */
@@ -34,6 +35,8 @@ export function audiusTrack(t: AudiusTrack): Track | null {
     platform: "audius",
     previewUrl: audiusStream(t.id),
     sourceUrl: t.permalink ? `https://audius.co${t.permalink}` : "https://audius.co",
+    genre: t.genre || undefined,
+    artistId: t.user?.id || undefined,
   };
 }
 
@@ -51,4 +54,22 @@ export const audiusSearch = (q: string) => get("/tracks/search", { query: q.trim
 export function audiusShelf(shelf: AudiusShelf): Promise<Track[]> {
   const q = SEARCHES[shelf];
   return q ? get("/tracks/search", { query: q, limit: "50" }) : get("/tracks/trending", { time: "week", limit: "50" });
+}
+
+/** Songs like this Audius song: more by the same artist, then what's trending in its genre this month. */
+export async function audiusMix(track: Track): Promise<Track[]> {
+  const [own, genre] = await Promise.all([
+    track.artistId ? get(`/users/${encodeURIComponent(track.artistId)}/tracks`, { limit: "10", sort: "plays" }).catch(() => []) : Promise.resolve([]),
+    track.genre ? get("/tracks/trending", { genre: track.genre, time: "month", limit: "40" }).catch(() => [])
+      : get("/tracks/search", { query: track.artist, limit: "30" }).catch(() => []),
+  ]);
+  const out: Track[] = [track];
+  const seen = new Set([track.id]);
+  const add = (t: Track | undefined) => { if (t && !seen.has(t.id) && out.length < 50) { seen.add(t.id); out.push(t); } };
+  // One of the artist's own songs after every three others, so the mix stays close to the seed.
+  for (let g = 0, o = 0; (g < genre.length || o < own.length) && out.length < 50;) {
+    for (let k = 0; k < 3 && g < genre.length; k++) add(genre[g++]);
+    if (o < own.length) add(own[o++]);
+  }
+  return out;
 }

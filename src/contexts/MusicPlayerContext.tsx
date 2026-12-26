@@ -1,5 +1,7 @@
 import { findYoutubeId } from "@/lib/music";
 import { countSongPlay } from "@/lib/songs";
+import { recordListen } from "@/lib/listening";
+import { shuffled, smartShuffle } from "@/lib/shuffle";
 import { PixelAudio, nativeAudioAvailable, type NativeSong, type NativeState } from "@/lib/native-audio";
 import { toast } from "sonner";
 import { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from "react";
@@ -19,6 +21,11 @@ export interface Track {
   embedUrl?: string;
   /** Where the song came from, for the credit Audius asks for. */
   sourceUrl?: string;
+  /** What Track mix and the daily mixes use to find songs like this one, when the source says. */
+  genre?: string;
+  artistId?: string;
+  /** Added by smart shuffle, not chosen by the person. */
+  suggested?: boolean;
 }
 
 export { playsDirect, directRun } from "@/lib/direct-play";
@@ -44,7 +51,17 @@ interface MusicPlayerContextType {
   replay: () => void;
   pause: () => void;
   resume: () => void;
+  /** Back to the song before, or to the start of this one when it has played for a few seconds. */
+  playPrevious: () => void;
+  /** Off, plain shuffle, or smart shuffle (shuffled, with songs like these added in). */
+  shuffle: ShuffleMode;
+  setShuffle: (mode: ShuffleMode) => void;
+  /** Songs in the order they will play, shuffled or not. */
+  upNext: Track[];
 }
+
+export type ShuffleMode = "off" | "on" | "smart";
+const SHUFFLE_KEY = "pixel_shuffle";
 
 const MusicPlayerContext = createContext<MusicPlayerContextType>({
   currentTrack: null,
@@ -61,6 +78,10 @@ const MusicPlayerContext = createContext<MusicPlayerContextType>({
   pause: () => {},
   resume: () => {},
   seekTo: () => {},
+  playPrevious: () => {},
+  shuffle: "off",
+  setShuffle: () => {},
+  upNext: [],
 });
 
 export const useMusicPlayer = () => useContext(MusicPlayerContext);
@@ -95,6 +116,15 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [queue, setQueue] = useState<Track[]>([]);
+  const [shuffle, setShuffleState] = useState<ShuffleMode>(() => {
+    try { const v = localStorage.getItem(SHUFFLE_KEY); return v === "on" || v === "smart" ? v : "off"; } catch { return "off"; }
+  });
+  /** The play order while shuffling; the queue itself otherwise. */
+  const [order, setOrder] = useState<Track[]>([]);
+  const orderRef = useRef<Track[]>([]);
+  orderRef.current = order;
+  const shuffleRef = useRef<ShuffleMode>(shuffle);
+  shuffleRef.current = shuffle;
   const ytPlayerRef = useRef<any>(null);
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number>(0);
@@ -106,6 +136,12 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   // Kept in refs because the players are made once and would otherwise remember the first queue.
   const queueRef = useRef<Track[]>([]);
   queueRef.current = queue;
+  /** What plays next: the shuffled order when shuffle is on and it still holds the current song. */
+  const playOrder = useCallback((): Track[] => {
+    const cur = pendingTrackRef.current;
+    if (shuffleRef.current !== "off" && orderRef.current.length && (!cur || orderRef.current.some((t) => t.id === cur.id))) return orderRef.current;
+    return queueRef.current;
+  }, []);
   const playNextRef = useRef<() => void>(() => {});
 
   // Create hidden container for YT player
@@ -177,20 +213,21 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     setProgress(s.position);
     if (s.duration > 0) setDuration(s.duration);
     if (s.id !== pendingTrackRef.current?.id) {
-      const known = queueRef.current.find((t) => t.id === s.id);
+      const known = playOrder().find((t) => t.id === s.id) ?? queueRef.current.find((t) => t.id === s.id);
       const track: Track = known ?? {
         id: s.id, title: s.title ?? "", artist: s.artist ?? "", albumArt: s.art ?? "",
         platform: s.id.startsWith("pixel-") ? "pixel" : "audius", previewUrl: s.url ?? "",
       };
       pendingTrackRef.current = track;
       setCurrentTrackState(track);
+      recordListen(track);
       if (known) countSongPlay(known);
     }
     if (s.ended) {
       setIsPlaying(false);
       playNextRef.current(); // the next song in the list may be a YouTube one, which plays while the app is open
     }
-  }, []);
+  }, [playOrder]);
 
   useEffect(() => {
     if (!nativeAudioAvailable()) return;
@@ -329,13 +366,14 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     pendingTrackRef.current = track;
     setProgress(0);
     setDuration(0);
+    recordListen(track);
 
     if (playsDirect(track)) {
       countSongPlay(track);
       if (nativeAudioAvailable()) {
         quietOthers("native");
         engineRef.current = "native";
-        const run = directRun(queueRef.current, track);
+        const run = directRun(playOrder(), track);
         setIsPlaying(true);
         void PixelAudio.setQueue({ songs: run.songs.map(nativeSong), index: run.index }).catch(() => {
           setIsPlaying(false);
@@ -365,7 +403,7 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
         else toast.error(tr("Couldn't find \"{title}\" to play. Try another song.", { title: track.title }));
       });
     }
-  }, [initPlayer, quietOthers, showOnLockScreen]);
+  }, [initPlayer, quietOthers, showOnLockScreen, playOrder]);
 
   const pause = useCallback(() => {
     if (engineRef.current === "web") audioRef.current?.pause();
@@ -387,10 +425,10 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
   }, [currentTrack, isPlaying, pause, resume]);
 
   const playNext = useCallback(() => {
-    const songs = queueRef.current;
+    const songs = playOrder();
     const idx = songs.findIndex((t) => t.id === pendingTrackRef.current?.id);
     if (idx >= 0 && idx < songs.length - 1) handleSetTrack(songs[idx + 1]);
-  }, [handleSetTrack]);
+  }, [handleSetTrack, playOrder]);
   playNextRef.current = playNext;
 
   const seekTo = useCallback((seconds: number) => {
@@ -409,6 +447,40 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
     resume();
   }, [seekTo, resume]);
 
+  const progressRef = useRef(0);
+  progressRef.current = progress;
+  const playPrevious = useCallback(() => {
+    const songs = playOrder();
+    const idx = songs.findIndex((t) => t.id === pendingTrackRef.current?.id);
+    if (progressRef.current > 3 || idx <= 0) replay();
+    else handleSetTrack(songs[idx - 1]);
+  }, [playOrder, replay, handleSetTrack]);
+
+  /** Shuffles what's left around the current song; smart shuffle then mixes in songs like these. */
+  const reshuffle = useCallback((mode: ShuffleMode, list: Track[]) => {
+    const cur = pendingTrackRef.current;
+    if (mode === "off" || !list.length) { setOrder([]); return; }
+    const first = cur && list.some((t) => t.id === cur.id) ? list.find((t) => t.id === cur.id) : undefined;
+    const rest = shuffled(list.filter((t) => t.id !== first?.id));
+    setOrder(first ? [first, ...rest] : rest);
+    if (mode !== "smart") return;
+    const seed = first ?? list[0];
+    void import("@/lib/mixes").then(({ trackMix }) => trackMix(seed)).then((similar) => {
+      if (shuffleRef.current !== "smart" || queueRef.current !== list) return; // changed meanwhile
+      setOrder(smartShuffle(list, similar.slice(1, 25), first));
+    }).catch(() => { /* plain shuffle it is */ });
+  }, []);
+
+  const setShuffle = useCallback((mode: ShuffleMode) => {
+    setShuffleState(mode);
+    try { localStorage.setItem(SHUFFLE_KEY, mode); } catch { /* private mode */ }
+    shuffleRef.current = mode;
+    reshuffle(mode, queueRef.current);
+  }, [reshuffle]);
+
+  // A new list (another shelf, a mix, a playlist) gets its own shuffle.
+  useEffect(() => { reshuffle(shuffleRef.current, queue); }, [queue, reshuffle]);
+
   return (
     <MusicPlayerContext.Provider
       value={{
@@ -426,6 +498,10 @@ export const MusicPlayerProvider = ({ children }: { children: ReactNode }) => {
         replay,
         pause,
         resume,
+        playPrevious,
+        shuffle,
+        setShuffle,
+        upNext: shuffle !== "off" && order.length ? order : queue,
       }}
     >
       {children}

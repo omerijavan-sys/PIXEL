@@ -91,15 +91,19 @@ export async function listenOnce(o: ListenOpts): Promise<Listener> {
   return { stop: () => { cancelled = true; window.clearInterval(tick); if (rec?.state === "recording") rec.stop(); else finish(); } };
 }
 
-export type ChatMsg = { role: "user" | "assistant"; content: string };
+/** A turn in the chat. A person's turn can carry up to two photos (JPEG data URLs) for Aurora to look at. */
+export type ChatMsg = { role: "user" | "assistant"; content: string; images?: string[] };
 export type AuroraContext = { page?: string; playing?: string; name?: string };
 
 /** Aurora's answer. "voice" answers are short and plain, for speaking aloud. */
-export async function askAurora(messages: ChatMsg[], mode: "voice" | "text", context: AuroraContext = {}): Promise<string> {
+export async function askAurora(messages: ChatMsg[], mode: "voice" | "text", context: AuroraContext = {}, extra: { magic?: boolean } = {}): Promise<string> {
+  // Only the newest photos go along; older turns keep their words.
+  const last = messages.length - 1;
+  const sent = messages.slice(-16).map((m) => (m.images?.length && m === messages[last] ? m : { role: m.role, content: m.content }));
   const r = await fetch(AURORA_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` },
-    body: JSON.stringify({ messages: messages.slice(-16), mode, context }),
+    body: JSON.stringify({ messages: sent, mode, context, magic: !!extra.magic }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.reply) throw new Error(j.error ?? "ai_unavailable");

@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck, BarChart3, Bell, Bookmark, Briefcase, Cake, CalendarDays, ChevronRight, Download, FileText,
   Flag, Heart, HeartHandshake, Images, Info, Link2, LogOut, Music, Palette, PlayCircle, Radio, Search,
-  Shield, ShieldAlert, Store, Trash2, User, UserPlus, Users, UsersRound, Sparkles
+  Shield, ShieldAlert, Store, Trash2, User, UserPlus, Users, UsersRound, Sparkles, Wallet
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -20,6 +20,7 @@ import { PushSettings } from "@/components/PushSettings";
 import { disablePush } from "@/lib/push";
 import { legalLinks } from "@/lib/legal";
 import { IS_LITE } from "@/lib/lite";
+import { openPrimePay } from "@/lib/primepay";
 import { AuroraSettings } from "@/components/AuroraSettings";
 import { DataSaverSettings } from "@/components/DataSaverSettings";
 import { LanguageChoice } from "@/components/LanguageChoice";
@@ -125,6 +126,7 @@ const Settings = () => {
         { icon: Link2, label: tr("Accounts Center"), description: tr("Password, security and connected experiences"), to: "/accounts" },
         { icon: Sparkles, label: tr("Aura Season"), description: tr("Your Aura, league, crew, shop and trophies"), to: "/aura" },
         { icon: BadgeCheck, label: tr("Plans and badges"), description: tr("Spark, Nova, Eclipse and Verified"), to: "/premium" },
+        { icon: Wallet, label: tr("Prime Pay wallet"), description: tr("Send money, tips and M-Pesa withdrawals"), onClick: () => void openPrimePay("/") },
       ],
     },
     ...(isAdmin ? [{

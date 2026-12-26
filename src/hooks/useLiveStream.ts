@@ -18,8 +18,19 @@ export function useLiveStream(userId: string) {
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recording, setRecording] = useState<LiveRecording | null>(null);
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  // Callback refs: the host's video appears only after the stream has started, so it has to pick the stream up
+  // when it mounts. With plain refs the camera was set before the video existed, and the host saw black.
+  const localVideoEl = useRef<HTMLVideoElement | null>(null);
+  const remoteVideoEl = useRef<HTMLVideoElement | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const attach = (el: HTMLVideoElement | null, stream: MediaStream | null) => {
+    if (!el || el.srcObject === stream) return;
+    el.srcObject = stream;
+    if (stream) void el.play().catch(() => { /* autoplay with sound may wait for a tap */ });
+  };
+  const localVideoRef = useCallback((el: HTMLVideoElement | null) => { localVideoEl.current = el; attach(el, localStreamRef.current); }, []);
+  const remoteVideoRef = useCallback((el: HTMLVideoElement | null) => { remoteVideoEl.current = el; attach(el, remoteStreamRef.current); }, []);
   const streamIdRef = useRef<string | null>(null);
   const roleRef = useRef<Role | null>(null);
   const hostMediaRef = useRef<MediaStream | null>(null);
@@ -34,11 +45,13 @@ export function useLiveStream(userId: string) {
   const leaveRef = useRef<(keep?: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
-    if (localVideoRef.current) localVideoRef.current.srcObject = localStream;
+    localStreamRef.current = localStream;
+    attach(localVideoEl.current, localStream);
   }, [localStream]);
 
   useEffect(() => {
-    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
+    remoteStreamRef.current = remoteStream;
+    attach(remoteVideoEl.current, remoteStream);
   }, [remoteStream]);
 
   const sendSignal = useCallback(async (recipientId: string, signalType: SignalType, payload: Record<string, unknown> = {}) => {

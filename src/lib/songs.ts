@@ -30,7 +30,17 @@ const SONG_COLUMNS = "id, user_id, title, artist, genre, audio_url, cover_url, d
 
 export const songTrack = (s: PixelSong): Track => ({
   id: `pixel-${s.id}`, title: s.title, artist: s.artist, albumArt: s.cover_url ?? "", platform: "pixel", previewUrl: s.audio_url,
+  genre: s.genre ?? undefined, artistId: s.user_id,
 });
+
+/** Songs like this PIXEL upload: the same artist's other songs and others in its genre, most played first. */
+export async function songMix(track: Track): Promise<Track[]> {
+  const filters = [track.artistId ? `user_id.eq.${track.artistId}` : "", track.genre ? `genre.eq.${track.genre}` : ""].filter(Boolean);
+  if (!filters.length) return [track];
+  const { data } = await db.from("songs").select(SONG_COLUMNS).or(filters.join(",")).order("plays", { ascending: false }).limit(50);
+  const rest = ((data as PixelSong[]) ?? []).map(songTrack).filter((t) => t.id !== track.id);
+  return [track, ...rest];
+}
 /** The pixel.songs id inside a PIXEL song's track id. */
 export const songIdOf = (track: Track) => (track.platform === "pixel" && track.id.startsWith("pixel-") ? track.id.slice(6) : null);
 

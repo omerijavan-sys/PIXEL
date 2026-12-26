@@ -8,18 +8,32 @@ const cors = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+type Msg = { role: "user" | "assistant"; content: string | Part[] };
 
-function cleanMessages(raw: unknown): Msg[] | null {
+/** Photos a person attached: at most two JPEG, PNG or WebP data URLs of up to about 1.5 MB each. */
+const PHOTO = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+function cleanMessages(raw: unknown): { messages: Msg[]; photos: boolean } | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > 40) return null;
   const out: Msg[] = [];
+  let photos = false;
   for (const m of raw) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") return null;
     const content = m.content.trim().slice(0, 4000);
-    if (content) out.push({ role: m.role, content });
+    const images = m.role === "user" && Array.isArray(m.images)
+      ? m.images.filter((u: unknown): u is string => typeof u === "string" && u.length < 2_000_000 && PHOTO.test(u)).slice(0, 2) : [];
+    if (images.length) {
+      photos = true;
+      out.push({ role: "user", content: [{ type: "text", text: content || "What is in this photo?" }, ...images.map((url: string) => ({ type: "image_url" as const, image_url: { url } }))] });
+    } else if (content) out.push({ role: m.role, content });
   }
-  return out.length && out[out.length - 1].role === "user" ? out.slice(-16) : null;
+  return out.length && out[out.length - 1].role === "user" ? { messages: out.slice(-16), photos } : null;
 }
+
+/** Magic mode, the same as in Primegram X: Aurora goes gloriously silly, but stays kind and does real asks properly. */
+const MAGIC = "MAGIC MODE is ON. Be gloriously silly: answer with confident, absurd, made-up nonsense in a deadpan, very short way (one or two sentences), the kind of line people would screenshot and share. " +
+  "Often end with one ridiculous question back to the person. Never present the nonsense as real advice on health, money, safety, the law or news: if they ask something serious, answer it properly first, then add one silly line. " +
+  "Keep it kind and clean: no jokes about anyone's tribe, religion, looks, illness or tragedy, and never invent facts about real people.";
 
 /** Speech to text: Groq's Whisper first, then Gemini. Returns null if neither could. */
 async function transcribe(audio: Blob): Promise<string | null> {
@@ -56,10 +70,11 @@ async function transcribe(audio: Blob): Promise<string | null> {
 }
 
 /** A reply from the first model that answers: Groq, then Gemini. */
-async function reply(system: string, messages: Msg[], voice: boolean): Promise<string | null> {
+async function reply(system: string, messages: Msg[], voice: boolean, photos = false): Promise<string | null> {
   const groq = Deno.env.get("GROQ_API_KEY"), gem = Deno.env.get("GEMINI_API_KEY");
   const tries = [
-    groq && { url: "https://api.groq.com/openai/v1/chat/completions", key: groq, model: voice ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b", extra: { reasoning_effort: "low", include_reasoning: false } },
+    // Groq's models here can't see photos, so a turn with photos goes to Gemini.
+    !photos && groq && { url: "https://api.groq.com/openai/v1/chat/completions", key: groq, model: voice ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b", extra: { reasoning_effort: "low", include_reasoning: false } },
     gem && { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: gem, model: "gemini-2.5-flash", extra: { reasoning_effort: "low" } },
   ].filter(Boolean) as { url: string; key: string; model: string; extra: Record<string, unknown> }[];
   for (const t of tries) {
@@ -104,8 +119,9 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json().catch(() => ({}));
-    const messages = cleanMessages(body?.messages);
-    if (!messages) return json({ error: "bad_request" }, 400);
+    const cleaned = cleanMessages(body?.messages);
+    if (!cleaned) return json({ error: "bad_request" }, 400);
+    const { messages, photos } = cleaned;
     const mode = body?.mode === "voice" ? "voice" : "text";
     const ctx = typeof body?.context === "object" && body.context ? body.context : {};
     const context = {
@@ -113,7 +129,8 @@ Deno.serve(async (req) => {
       playing: typeof ctx.playing === "string" ? ctx.playing.slice(0, 120) : undefined,
       name: typeof ctx.name === "string" ? ctx.name.slice(0, 60) : undefined,
     };
-    const text = await reply(systemPrompt(mode, context), messages, mode === "voice");
+    const system = systemPrompt(mode, context) + (body?.magic === true ? ` ${MAGIC}` : "");
+    const text = await reply(system, messages, mode === "voice", photos);
     if (!text) return json({ error: "ai_unavailable" }, 502);
     return json({ reply: text });
   } catch (e) {

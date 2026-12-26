@@ -5,7 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2, Upload, Moon } from "lucide-react";
+import { Search, Music, Play, Pause, TrendingUp, Loader2, ListMusic, Plus, Trash2, Upload, Moon, Radio, Sparkles } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { NowPlaying } from "@/components/NowPlaying";
+import { trackMix } from "@/lib/mixes";
+import { greeting } from "@/lib/greeting";
 import { useMusicPlayer, Track } from "@/contexts/MusicPlayerContext";
 import { HubSong, MUSIC_SHELVES, MusicShelf, PostMusic, loadHubSongs, searchSpotify } from "@/lib/music";
 import { supabase } from "@/integrations/supabase/client";
@@ -124,6 +128,10 @@ const MusicHub = () => {
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
   const [playlistSongs, setPlaylistSongs] = useState<Record<string, DBPlaylistSong[]>>({});
   const { currentTrack, setCurrentTrack, isPlaying, togglePlayPause, setQueue } = useMusicPlayer();
+  const [params, setParams] = useSearchParams();
+  const [showNow, setShowNow] = useState(false);
+  /** The song whose Track mix the list shows, if it shows one. */
+  const [mixOf, setMixOf] = useState<Track | null>(null);
 
   const fetchPlaylists = useCallback(async () => {
     if (!user) return;
@@ -156,6 +164,7 @@ const MusicHub = () => {
 
   const show = useCallback(async (query: string, src: Source, from: string) => {
     const request = ++latest.current;
+    setMixOf(null);
     setLoading(true);
     try {
       const list = src === "audius" ? (query ? await audiusSearch(query) : await audiusShelf(from as AudiusShelf))
@@ -190,6 +199,36 @@ const MusicHub = () => {
   };
 
   useEffect(() => { void show("", "hub", "popular"); }, [show]);
+
+  const showMix = useCallback(async (seed: Track) => {
+    const request = ++latest.current;
+    setLoading(true);
+    setMixOf(seed);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    try {
+      const list = await trackMix(seed);
+      if (request !== latest.current) return;
+      setTracks(list);
+      setQueue(list);
+      setSearched("");
+    } catch (error) {
+      if (request !== latest.current) return;
+      console.error("[music] Track mix failed", error);
+      setMixOf(null);
+      toast.error(tr("Couldn't make a mix for this song. Try again in a moment."));
+    } finally {
+      if (request === latest.current) setLoading(false);
+    }
+  }, [setQueue]);
+
+  // The playing bar opens this page with ?now=1 (the song at the top) or ?mix=now (its Track mix).
+  useEffect(() => {
+    const now = params.get("now"), mix = params.get("mix");
+    if (!now && !mix) return;
+    if (now) { setShowNow(true); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (mix === "now" && currentTrack) void showMix(currentTrack);
+    setParams({}, { replace: true });
+  }, [params, setParams, currentTrack, showMix]);
 
   const removeSong = async (song: PixelSong) => {
     if (!window.confirm(tr("Delete \"{title}\" from PIXEL?", { title: song.title }))) return;
@@ -342,10 +381,25 @@ const MusicHub = () => {
             <Music className="h-7 w-7 text-primary" />
             <h1 className="text-2xl font-bold">{tr("Music Hub")}</h1>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
-            <ListMusic className="h-4 w-4 me-1" /> {tr("Playlists")}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/music/for-you"><Sparkles className="h-4 w-4 me-1" /> {tr("For you")}</Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
+              <ListMusic className="h-4 w-4 me-1" /> {tr("Playlists")}
+            </Button>
+          </div>
         </div>
+
+        {showNow && currentTrack && <NowPlaying onMix={(t) => { setShowNow(false); void showMix(t); }} onClose={() => setShowNow(false)} />}
+
+        <Link to="/music/for-you" className="mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-fuchsia-500/25 via-primary/20 to-cyan-400/20 p-4 hover:opacity-90">
+          <Sparkles className="h-6 w-6 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">{greeting()}</span>
+            <span className="block text-xs text-muted-foreground">{tr("Your daily mixes and a mix for right now")}</span>
+          </span>
+        </Link>
 
         <div className="flex gap-2 mb-6">
           <Input placeholder={tr("Search any song, artist...")} value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -380,7 +434,7 @@ const MusicHub = () => {
 
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="h-5 w-5 text-accent" />
-          <h2 className="text-lg font-semibold">{searched ? tr("Results for \"{searched}\"", { searched }) : source === "hub" && shelf === "popular" ? tr("Popular songs") : anyShelfLabel(source, shelf)}</h2>
+          <h2 className="text-lg font-semibold">{mixOf ? tr("Track mix: {title}", { title: mixOf.title }) : searched ? tr("Results for \"{searched}\"", { searched }) : source === "hub" && shelf === "popular" ? tr("Popular songs") : anyShelfLabel(source, shelf)}</h2>
           {!loading && tracks.length > 0 && <span className="text-xs text-muted-foreground">{tr("{count} songs", { count: tracks.length })}</span>}
         </div>
 
@@ -428,6 +482,10 @@ const MusicHub = () => {
                       )}
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={tr("Track mix: songs like {title}", { title: track.title })}
+                        onClick={(e) => { e.stopPropagation(); void showMix(track); }}>
+                        <Radio className="h-4 w-4" />
+                      </Button>
                       {source === "pixel" && pixelSongs[track.id] && (user?.id === pixelSongs[track.id].user_id ? (
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={tr("Delete song")} onClick={(e) => { e.stopPropagation(); void removeSong(pixelSongs[track.id]); }}>
                           <Trash2 className="h-4 w-4" />

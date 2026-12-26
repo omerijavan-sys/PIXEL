@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChevronRight, Heart, ListPlus, Music, Pause, Play, Plus, RotateCcw, SkipForward, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, ListPlus, Music, Pause, Play, Plus, Radio, RotateCcw, Shuffle, SkipBack, SkipForward, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,7 +32,8 @@ const FloatingMusicButton = () => {
  * button that tucks it into a small bubble on the right edge so it stays out of the way.
  */
 export const UniversalMusicPlayer = () => {
-  const { currentTrack, isPlaying, togglePlayPause, setCurrentTrack, progress, duration, playNext, queue, seekTo, replay } = useMusicPlayer();
+  const { currentTrack, isPlaying, togglePlayPause, setCurrentTrack, progress, duration, playNext, playPrevious, upNext, seekTo, replay, shuffle, setShuffle } = useMusicPlayer();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const location = useLocation();
   const [mini, setMini] = useState(() => { try { return localStorage.getItem(MINI_KEY) === "1"; } catch { return false; } });
@@ -52,8 +53,17 @@ export const UniversalMusicPlayer = () => {
   if (!currentTrack) return location.pathname === "/home" ? <FloatingMusicButton /> : null;
 
   const pct = duration > 0 ? (progress / duration) * 100 : 0;
-  const idx = queue.findIndex((t) => t.id === currentTrack.id);
-  const hasNext = idx >= 0 && idx < queue.length - 1;
+  const idx = upNext.findIndex((t) => t.id === currentTrack.id);
+  const hasNext = idx >= 0 && idx < upNext.length - 1;
+  /** Back to Music Hub, with the playing song open at the top. */
+  const openNowPlaying = () => navigate("/music?now=1");
+  const openMix = () => navigate("/music?mix=now");
+  const cycleShuffle = () => {
+    const next = shuffle === "off" ? "on" : shuffle === "on" ? "smart" : "off";
+    setShuffle(next);
+    toast.success(next === "on" ? tr("Shuffle on") : next === "smart" ? tr("Smart shuffle on: songs like these are mixed in") : tr("Shuffle off"));
+  };
+  const shuffleLabel = shuffle === "on" ? tr("Shuffle is on. Tap for smart shuffle") : shuffle === "smart" ? tr("Smart shuffle is on. Tap to turn shuffle off") : tr("Shuffle");
   const needUser = () => { if (!user) toast.info(tr("Sign in to save songs and make playlists")); return !user; };
 
   const toggleSave = async () => {
@@ -113,7 +123,10 @@ export const UniversalMusicPlayer = () => {
     return (
       <>
         <div className="fixed end-0 bottom-[38%] z-50 flex items-center gap-1 rounded-s-full border border-e-0 border-white/15 bg-card/90 py-1 ps-1 pe-1.5 shadow-elevated backdrop-blur-xl">
-          <button onClick={() => setMini(false)} aria-label={tr("Show the music player")} className="relative h-11 w-11 overflow-hidden rounded-full ring-2 ring-primary/60">
+          <Button variant="ghost" size="icon" className="h-7 w-6" onClick={() => setMini(false)} aria-label={tr("Show the music player")}>
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <button onClick={openNowPlaying} aria-label={tr("Open the song in Music Hub")} className="relative h-11 w-11 overflow-hidden rounded-full ring-2 ring-primary/60">
             <span className={`block h-full w-full ${isPlaying ? "animate-[spin_8s_linear_infinite]" : ""}`}>{art}</span>
             <svg viewBox="0 0 36 36" className="pointer-events-none absolute inset-0 -rotate-90" aria-hidden="true">
               <circle cx="18" cy="18" r="16.5" fill="none" stroke="hsl(var(--primary))" strokeWidth="2.5" strokeDasharray={`${(pct / 100) * 103.7} 103.7`} />
@@ -128,7 +141,7 @@ export const UniversalMusicPlayer = () => {
     );
   }
 
-  const icon = "h-9 w-9";
+  const icon = "h-8 w-8 sm:h-9 sm:w-9";
   return (
     <div className="fixed bottom-16 inset-x-0 z-50 border-t border-border bg-card/95 shadow-elevated backdrop-blur-xl">
       <div
@@ -143,17 +156,19 @@ export const UniversalMusicPlayer = () => {
       </div>
       <div className="mx-auto max-w-2xl px-3 pb-1.5 pt-2">
         <div className="flex items-center gap-3">
+          <button onClick={openNowPlaying} aria-label={tr("Open the song in Music Hub")} className="flex min-w-0 flex-1 items-center gap-3 text-start">
           <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded">{art}</div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{currentTrack.title}</p>
             <p className="truncate text-xs text-muted-foreground">
               {currentTrack.artist}
               {currentTrack.platform === "audius" && (
-                <> • <a href={currentTrack.sourceUrl || "https://audius.co"} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{tr("On Audius")}</a></>
+                <> • <a href={currentTrack.sourceUrl || "https://audius.co"} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">{tr("On Audius")}</a></>
               )}
               {duration > 0 && ` • ${formatTime(progress)} / ${formatTime(duration)}`}
             </p>
           </div>
+          </button>
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setMini(true)} aria-label={tr("Tuck the player to the side")}>
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -161,7 +176,12 @@ export const UniversalMusicPlayer = () => {
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <div className="mt-1 flex items-center justify-center gap-2">
+        <div className="mt-1 flex items-center justify-center gap-0.5 sm:gap-2">
+          <Button variant="ghost" size="icon" className={`${icon} relative ${shuffle !== "off" ? "text-primary" : ""}`} onClick={cycleShuffle} aria-label={shuffleLabel} aria-pressed={shuffle !== "off"}>
+            <Shuffle className="h-4 w-4" />
+            {shuffle === "smart" && <Sparkles className="absolute end-1 top-1 h-2.5 w-2.5" />}
+          </Button>
+          <Button variant="ghost" size="icon" className={icon} onClick={playPrevious} aria-label={tr("Previous song")}><SkipBack className="h-4 w-4" /></Button>
           <Button variant="ghost" size="icon" className={icon} onClick={replay} aria-label={tr("Replay")}><RotateCcw className="h-4 w-4" /></Button>
           <Button size="icon" className="h-10 w-10 rounded-full" onClick={togglePlayPause} aria-label={isPlaying ? tr("Pause") : tr("Play")}>
             {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
@@ -171,6 +191,7 @@ export const UniversalMusicPlayer = () => {
             <Heart className={`h-4 w-4 ${saved ? "fill-primary text-primary" : ""}`} />
           </Button>
           <Button variant="ghost" size="icon" className={icon} onClick={() => void openPicker()} aria-label={tr("Add to Playlist")}><ListPlus className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className={icon} onClick={openMix} aria-label={tr("Track mix: songs like this one")}><Radio className="h-4 w-4" /></Button>
         </div>
       </div>
       {picker}

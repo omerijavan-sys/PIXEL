@@ -44,6 +44,20 @@ const onLovableHost = () => /(^|\.)(lovable\.app|lovableproject\.com|lovable\.de
 
 const NAMES: Record<OAuthProvider, string> = { google: "Google", apple: "Apple" } as Record<OAuthProvider, string>;
 
+/**
+ * Supabase's shared redirect allow list only covers https://auroraprime.co.ke/ai/**, so on the web
+ * Google returns to that address and the main site forwards straight to PIXEL's /auth page. The
+ * session tokens ride along in the URL fragment, which browsers keep across the redirect.
+ */
+const MAIN_SITE_AUTH_BRIDGE = "https://auroraprime.co.ke/ai/pixel-auth";
+
+function webOAuthReturn(nextPath: string): string {
+  const host = window.location.hostname;
+  const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  const target = `/auth?next=${encodeURIComponent(nextPath)}`;
+  return local ? appUrl(target) : `${MAIN_SITE_AUTH_BRIDGE}${target}`;
+}
+
 async function providerEnabled(provider: OAuthProvider): Promise<boolean> {
   try {
     const url = import.meta.env.VITE_SUPABASE_URL;
@@ -74,7 +88,7 @@ export async function signInWithProvider(provider: OAuthProvider, nextPath: stri
     await Browser.open({ url: data.url });
     return true;
   }
-  const redirectTo = appUrl(nextPath);
+  const redirectTo = onLovableHost() ? appUrl(nextPath) : webOAuthReturn(nextPath);
   if (onLovableHost()) {
     const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: redirectTo });
     if (result.error) throw result.error;

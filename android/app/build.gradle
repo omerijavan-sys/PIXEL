@@ -11,8 +11,11 @@ android {
         applicationId lite ? "com.pixel.lite" : "com.pixel.social"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode lite ? 8 : 28
-        versionName lite ? "1.6.0" : "2.12.0"
+        versionCode lite ? 8 : 29
+        versionName lite ? "1.6.0" : "2.13.0"
+        // Phones are ARM; leaving out the x86 copies of the "Hey Aurora" speech library (emulators only)
+        // makes the download much smaller.
+        if (!lite) ndk { abiFilters "armeabi-v7a", "arm64-v8a" }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

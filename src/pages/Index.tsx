@@ -8,13 +8,30 @@ import { tr } from "@/lib/i18n";
 
 const Index = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading, reconnecting, retry } = useAuth();
 
   useEffect(() => {
     if (user) {
-      navigate("/home");
+      navigate("/home", { replace: true });
     }
   }, [user, navigate]);
+
+  // Don't offer Get started to someone who is signed in: wait until we know, and say so plainly
+  // when the saved sign-in can't reach the server yet.
+  if (user || loading) {
+    return (
+      <div className="relative z-10 flex min-h-screen flex-col items-center justify-center gap-5 p-8 text-center" role="status" aria-live="polite">
+        <Logo className="scale-150" />
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-primary" aria-hidden="true" />
+        {reconnecting && (
+          <>
+            <p className="max-w-xs text-muted-foreground">{tr("You're signed in. PIXEL is waiting for your internet connection to open your feed.")}</p>
+            <Button variant="outline" onClick={retry}>{tr("Try again")}</Button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center relative z-10">

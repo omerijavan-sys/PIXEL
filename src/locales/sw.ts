@@ -2444,4 +2444,5 @@ export const sw: Record<string, string> = {
   "Smart shuffle on: songs like these are mixed in": "Uchanganyaji mahiri umewashwa: nyimbo kama hizi zinaongezwa",
   "Shuffle off": "Uchanganyaji umezimwa",
   "Open the song in Music Hub": "Fungua wimbo kwenye Music Hub",
+  "You're signed in. PIXEL is waiting for your internet connection to open your feed.": "Umeingia. PIXEL inasubiri muunganisho wako wa intaneti ili kufungua habari zako.",
 };

@@ -2,19 +2,30 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import pixelIcon from "@/assets/pixel-icon.png";
 import { tr } from "@/lib/i18n";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Welcome = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [fadeOut, setFadeOut] = useState(false);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setFadeOut(true), 2500);
-    const navTimer = setTimeout(() => navigate("/landing"), 3200);
+    const navTimer = setTimeout(() => setShown(true), 3200);
     return () => {
       clearTimeout(timer);
       clearTimeout(navTimer);
     };
-  }, [navigate]);
+  }, []);
+
+  // Signed-in people go straight to their feed. The landing page with Get started is only for
+  // people who aren't signed in on this device; Landing itself waits while a saved sign-in reconnects.
+  useEffect(() => {
+    if (!shown) return;
+    if (user) navigate("/home", { replace: true });
+    else navigate("/landing", { replace: true });
+  }, [shown, user, navigate]);
 
   return (
     <div

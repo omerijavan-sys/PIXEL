@@ -24,6 +24,9 @@ type Profile = Pick<Tables<"profiles">, "id" | "username" | "full_name" | "avata
 type ChatMessage = Tables<"live_stream_messages">;
 type StreamCard = { stream: LiveStream; host: Profile | null };
 
+// A see-through poster: without one Android draws a grey play circle while a video has no picture yet.
+const NO_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
 const Live = () => {
   const { user, loading: authLoading } = useAuth();
   const {
@@ -309,9 +312,9 @@ const Live = () => {
             <Card className="overflow-hidden">
               <div className="relative aspect-video bg-black">
                 {role === "host" ? (
-                  <video ref={localVideoRef} autoPlay muted playsInline className="h-full w-full object-contain" />
+                  <video ref={localVideoRef} autoPlay muted playsInline poster={NO_POSTER} disablePictureInPicture className="h-full w-full object-contain" />
                 ) : (
-                  <video ref={remoteVideoRef} autoPlay playsInline className="h-full w-full object-contain" />
+                  <video ref={remoteVideoRef} autoPlay playsInline poster={NO_POSTER} disablePictureInPicture className="h-full w-full object-contain" />
                 )}
                 {!connected && role === "viewer" && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-white">

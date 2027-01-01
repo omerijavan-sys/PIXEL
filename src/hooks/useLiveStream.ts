@@ -25,9 +25,15 @@ export function useLiveStream(userId: string) {
   const localStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const attach = (el: HTMLVideoElement | null, stream: MediaStream | null) => {
-    if (!el || el.srcObject === stream) return;
-    el.srcObject = stream;
-    if (stream) void el.play().catch(() => { /* autoplay with sound may wait for a tap */ });
+    if (!el) return;
+    if (el.srcObject !== stream) el.srcObject = stream;
+    if (!stream) return;
+    // Some phones refuse the first play() because the camera has no picture yet, so ask again once it has one.
+    // A video that never starts shows Android's grey play circle instead of the camera.
+    const play = () => { void el.play().catch(() => { /* autoplay with sound may wait for a tap */ }); };
+    el.onloadedmetadata = play;
+    el.oncanplay = () => { if (el.paused) play(); };
+    play();
   };
   const localVideoRef = useCallback((el: HTMLVideoElement | null) => { localVideoEl.current = el; attach(el, localStreamRef.current); }, []);
   const remoteVideoRef = useCallback((el: HTMLVideoElement | null) => { remoteVideoEl.current = el; attach(el, remoteStreamRef.current); }, []);

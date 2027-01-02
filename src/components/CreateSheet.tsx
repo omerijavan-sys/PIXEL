@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3, Calendar, Camera, CircleDot, Clapperboard, HandHeart, Image as ImageIcon, PenSquare, Radio, Store, Users,
@@ -16,7 +17,7 @@ const OPTIONS = [
   { label: tr("Event"), hint: tr("Plan something"), to: "/events?new=1", icon: Calendar, color: "bg-red-400" },
   { label: tr("Group"), hint: tr("Start a community"), to: "/groups?new=1", icon: Users, color: "bg-sky-500" },
   { label: tr("Sell"), hint: tr("List on Marketplace"), to: "/marketplace?new=1", icon: Store, color: "bg-teal-500" },
-  { label: tr("Fundraiser"), hint: tr("Raise money"), to: "/fundraisers?new=1", icon: HandHeart, color: "bg-violet-500" },
+  ...(IS_PLAY ? [] : [{ label: tr("Fundraiser"), hint: tr("Raise money"), to: "/fundraisers?new=1", icon: HandHeart, color: "bg-violet-500" }]),
 ];
 
 /** What the + button offers: every kind of thing you can make in PIXEL. */

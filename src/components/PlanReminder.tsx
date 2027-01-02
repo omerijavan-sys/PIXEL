@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeIcon } from "@/components/PixelBadge";
@@ -17,7 +18,7 @@ export function PlanReminder() {
     return () => { active = false; };
   }, [user]);
   const days = mine ? daysLeft(mine.expires_at) : 0;
-  if (!mine || days < 1 || days > 3) return null;
+  if (IS_PLAY || !mine || days < 1 || days > 3) return null;
   return (
     <Link to="/premium" className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm hover:bg-white/10">
       <BadgeIcon kind={mine.plan} className="h-6 w-6 shrink-0" />

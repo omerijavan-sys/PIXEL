@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { db } from "@/lib/db";
 import { tr } from "@/lib/i18n";
 
@@ -26,6 +27,7 @@ type SpotifyTrack = { id: string; title: string; artist?: string; artwork?: stri
  * popular tracks. Spotify no longer serves previews, so playback goes through yt-find.
  */
 export async function searchSpotify(q: string, limit = 20): Promise<PostMusic[]> {
+  if (IS_PLAY) return [];
   const res = await fetch(`${BASE}/functions/v1/spotify-search`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },
@@ -83,6 +85,7 @@ export type MusicShelf = (typeof MUSIC_SHELVES)[number];
  * official player (the same lookup Spotify songs use), so Deezer only supplies the list.
  */
 export async function loadHubSongs(body: { shelf?: string; q?: string; mix?: { id?: string; artist: string } }): Promise<HubSong[]> {
+  if (IS_PLAY) return [];
   const res = await fetch(`${BASE}/functions/v1/pixel-music`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` },

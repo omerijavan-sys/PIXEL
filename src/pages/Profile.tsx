@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useAutoLoad } from "@/lib/lite";
 import { BLUE_VIDEO_SECONDS } from "@/lib/plans";
 import { deleteMyContent } from "@/lib/delete-content";
@@ -652,7 +653,7 @@ const Profile = () => {
                 {friendStatus === "friends" && <Button variant="outline" onClick={() => void handleFriendAction("remove")}>{tr("Friends · Remove")}</Button>}
                 <Button variant="outline" onClick={() => navigate(`/messages?with=${profile.id}`)}><MessageCircle className="me-1 h-4 w-4" />{tr("Message")}</Button>
                 <GiveAura userId={profile.id} username={profile.username} />
-                <Button variant="outline" onClick={() => void tipWithPrimePay(profile.id)}><Wallet className="me-1 h-4 w-4" />{tr("Tip")}</Button>
+                {!IS_PLAY && <Button variant="outline" onClick={() => void tipWithPrimePay(profile.id)}><Wallet className="me-1 h-4 w-4" />{tr("Tip")}</Button>}
                 <Button variant="outline" size="icon" aria-label={tr("Share profile")} onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
                 <Button variant="outline" size="icon" aria-label={tr("Block")} title={tr("Block")} onClick={() => void handleBlock()}><Ban className="h-4 w-4" /></Button>
                 <ReportButton type="profile" id={profile.id} ownerId={profile.id} className={buttonVariants({ variant: "outline", size: "icon" })}><Flag className="h-4 w-4" /></ReportButton>

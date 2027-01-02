@@ -1,7 +1,8 @@
+import { IS_PLAY } from "@/lib/play";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PermissionsPrompt } from "./components/PermissionsPrompt";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { MusicPlayerProvider } from "@/contexts/MusicPlayerContext";
 import { LiquidBackground } from "@/components/LiquidBackground";
@@ -144,7 +145,7 @@ const App = () => (
               <Route path="/settings/appearance" element={<Appearance />} />
               <Route path="/settings/privacy" element={<PrivacySecurity />} />
               <Route path="/music" element={<MusicHub />} />
-              <Route path="/music/for-you" element={<MusicForYou />} />
+              <Route path="/music/for-you" element={IS_PLAY ? <Navigate to="/music" replace /> : <MusicForYou />} />
               <Route path="/sports" element={<Sports />} />
               <Route path="/camera" element={<Camera />} />
               <Route path="/people" element={<People />} />
@@ -152,8 +153,8 @@ const App = () => (
               <Route path="/groups" element={<Groups />} />
               <Route path="/groups/:groupId" element={<Groups />} />
               <Route path="/groups/post/:postId" element={<CommunityPost type="group_post" />} />
-              <Route path="/verification" element={<Premium />} />
-              <Route path="/premium" element={<Premium />} />
+              <Route path="/verification" element={IS_PLAY ? <Navigate to="/home" replace /> : <Premium />} />
+              <Route path="/premium" element={IS_PLAY ? <Navigate to="/home" replace /> : <Premium />} />
               <Route path="/accounts" element={<AccountsCenter />} />
               <Route path="/insights" element={<Insights />} />
               <Route path="/live" element={<Live />} />
@@ -165,7 +166,7 @@ const App = () => (
               <Route path="/pages/post/:postId" element={<CommunityPost type="page_post" />} />
               <Route path="/marketplace" element={<Marketplace />} />
               <Route path="/jobs" element={<Jobs />} />
-              <Route path="/fundraisers" element={<Fundraisers />} />
+              <Route path="/fundraisers" element={IS_PLAY ? <Navigate to="/home" replace /> : <Fundraisers />} />
               <Route path="/birthdays" element={<Birthdays />} />
               <Route path="/series/:seriesId" element={<SeriesPage />} />
               <Route path="/watch" element={<Watch />} />

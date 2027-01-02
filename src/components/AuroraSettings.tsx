@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Mic } from "lucide-react";
@@ -34,7 +35,7 @@ export function AuroraSettings() {
             <span className="block text-xs text-muted-foreground">{tr("Play music, have her DJ, open pages, hear a story or ask anything")}</span>
           </span>
         </button>
-        <div className="flex items-center gap-3 px-4 py-3">
+        {!IS_PLAY && <div className="flex items-center gap-3 px-4 py-3">
           <span className="flex-1">
             <span className="block text-sm font-medium">{tr("\"Hey Aurora\"")}</span>
             <span className="block text-xs text-muted-foreground">
@@ -44,13 +45,13 @@ export function AuroraSettings() {
             </span>
           </span>
           <Switch checked={supported && wake} disabled={!supported} onCheckedChange={(v) => void flip(v)} aria-label={tr("\"Hey Aurora\"")} />
-        </div>
+        </div>}
         {allowance && allowance.limit !== undefined && (
           <div className="px-4 py-3 text-xs text-muted-foreground">
             {allowance.limit === null
               ? tr("Voice requests today: {used}. The PIXEL team has no daily limit.", { used: String(allowance.used ?? 0) })
               : tr("Voice requests today: {used} of {limit}.", { used: String(allowance.used ?? 0), limit: String(allowance.limit) })}{" "}
-            {allowance.limit !== null && (allowance.level ?? 0) < 3 && <Link to="/premium" className="text-primary underline">{tr("Get more with a PIXEL plan")}</Link>}
+            {!IS_PLAY && allowance.limit !== null && (allowance.level ?? 0) < 3 && <Link to="/premium" className="text-primary underline">{tr("Get more with a PIXEL plan")}</Link>}
           </div>
         )}
       </div>

@@ -1,0 +1,101 @@
+name: Build Google Play copy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-play
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          # The default also installs the retired "tools" package, which no
+          # longer exists and makes this step fail.
+          packages: platform-tools
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Verify Supabase deployment secrets
+        run: |
+          test -n "$VITE_SUPABASE_URL" || { echo "::error::Add the VITE_SUPABASE_URL Actions secret."; exit 1; }
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Add the VITE_SUPABASE_PUBLISHABLE_KEY Actions secret."; exit 1; }
+        env:
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+      - name: Add Firebase config for Android push notifications (optional)
+        # Push on Android needs the app's google-services.json from Firebase. Without
+        # the GOOGLE_SERVICES_JSON secret the APK still builds, with push turned off.
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+          elif [ -f android/app/google-services.json ]; then
+            echo "VITE_ANDROID_PUSH=true" >> "$GITHUB_ENV"
+            echo "::notice::Using the committed google-services.json (Primegram X's Firebase project)."
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set, so this APK is built without push notifications."
+          fi
+      - name: Build web assets for Android
+        run: npm run build:android
+        env:
+          VITE_PLAY: "true"
+          VITE_BASE_PATH: /
+          VITE_SUPABASE_URL: https://nrtvvddlnreqskzqksss.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_162c4qCCxAvlUjAXeczauw_ir2m2XwI
+          VITE_SUPABASE_PROJECT_ID: nrtvvddlnreqskzqksss
+      - name: Build signed AAB and APK
+        working-directory: android
+        env:
+          PIXEL_PLAY: "true"
+          PIXEL_KEYSTORE_BASE64: ${{ secrets.PIXEL_KEYSTORE_BASE64 }}
+          PIXEL_KEYSTORE_PASSWORD: ${{ secrets.PIXEL_KEYSTORE_PASSWORD }}
+          PIXEL_KEY_ALIAS: ${{ secrets.PIXEL_KEY_ALIAS }}
+          PIXEL_KEY_PASSWORD: ${{ secrets.PIXEL_KEY_PASSWORD }}
+        # Google Play only takes builds signed with a private key, so this fails without the signing secrets.
+        run: |
+          test -n "$PIXEL_KEYSTORE_BASE64" || { echo "::error::PIXEL_KEYSTORE_BASE64 is not set."; exit 1; }
+          chmod +x ./gradlew
+          export PIXEL_KEYSTORE_FILE="$RUNNER_TEMP/pixel-release.jks"
+          printf '%s' "$PIXEL_KEYSTORE_BASE64" | base64 -d > "$PIXEL_KEYSTORE_FILE"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          cp app/build/outputs/bundle/release/app-release.aab ../PIXEL-play.aab
+          cp app/build/outputs/apk/release/app-release.apk ../PIXEL-play.apk
+          rm -f "$PIXEL_KEYSTORE_FILE"
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$aapt" dump permissions ../PIXEL-play.apk
+          if "$aapt" dump permissions ../PIXEL-play.apk | grep -E "READ_MEDIA_|ACCESS_FINE_LOCATION|AD_ID|REQUEST_INSTALL_PACKAGES"; then
+            echo "::error::A restricted permission is still in the Play build"; exit 1
+          fi
+      - name: Publish latest Play files
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pixel-play-latest
+          name: PIXEL for Google Play (latest)
+          body: Google Play copy built from commit ${{ github.sha }}.
+          prerelease: true
+          files: |
+            PIXEL-play.aab
+            PIXEL-play.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

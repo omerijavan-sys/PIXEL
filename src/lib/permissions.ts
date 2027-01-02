@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 
 export type AppPermission = "media" | "camera" | "microphone" | "notifications" | "location";
@@ -8,7 +9,8 @@ const AppPermissions = registerPlugin<{
   request(o: { permissions: AppPermission[] }): Promise<Status>;
 }>("AppPermissions");
 
-export const ALL_PERMISSIONS: AppPermission[] = ["media", "camera", "microphone", "notifications", "location"];
+// The Play copy uses the system photo picker and approximate location, so it never asks for the gallery.
+export const ALL_PERMISSIONS: AppPermission[] = IS_PLAY ? ["camera", "microphone", "notifications"] : ["media", "camera", "microphone", "notifications", "location"];
 export const isNativeApp = () => Capacitor.isNativePlatform();
 
 export async function checkPermissions(list: AppPermission[] = ALL_PERMISSIONS): Promise<Status> {

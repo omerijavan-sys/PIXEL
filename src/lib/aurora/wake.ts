@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { IS_LITE } from "@/lib/lite";
 
@@ -14,7 +15,7 @@ type WakePlugin = {
 export const AuroraWake = registerPlugin<WakePlugin>("AuroraWake");
 
 const KEY = "pixel_aurora_wake";
-export const wakeSupported = () => !IS_LITE && Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("AuroraWake");
+export const wakeSupported = () => !IS_LITE && !IS_PLAY && Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("AuroraWake");
 export const wakeEnabled = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return false; } };
 export function setWakeEnabled(on: boolean) {
   try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* private mode */ }

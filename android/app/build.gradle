@@ -3,14 +3,16 @@ apply plugin: 'com.android.application'
 // PIXEL Lite is built from the same project with its own app id, so it installs beside PIXEL
 // (see .github/workflows/android-lite-apk.yml). Plain builds are full PIXEL.
 def lite = System.getenv("PIXEL_LITE") == "true"
+// The Google Play copy (see .github/workflows/android-play.yml): Android 16, fewer permissions, no "Hey Aurora".
+def play = System.getenv("PIXEL_PLAY") == "true"
 
 android {
     namespace "com.pixel.social"
-    compileSdk rootProject.ext.compileSdkVersion
+    compileSdk play ? 36 : rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId lite ? "com.pixel.lite" : "com.pixel.social"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        targetSdkVersion play ? 36 : rootProject.ext.targetSdkVersion
         versionCode lite ? 10 : 31
         versionName lite ? "1.6.2" : "2.13.2"
         // Phones are ARM; leaving out the x86 copies of the "Hey Aurora" speech library (emulators only)
@@ -38,9 +40,10 @@ android {
     }
     // Lite leaves out "Hey Aurora" (and its speech library) to stay small.
     sourceSets {
+        if (play) release.manifest.srcFile 'src/play/AndroidManifest.xml'
         main {
             java {
-                if (lite) {
+                if (lite || play) {
                     exclude '**/VoskWake.java'
                     exclude '**/AuroraWakePlugin.java'
                 }
@@ -70,7 +73,7 @@ dependencies {
     implementation project(':capacitor-android')
     // "Hey Aurora": offline keyword spotting (the small English model downloads on first use). Full PIXEL only:
     // Lite leaves it out to stay small, and its sources skip the Aurora wake files (see sourceSets above).
-    if (!lite) implementation 'com.alphacephei:vosk-android:0.3.47'
+    if (!lite && !play) implementation 'com.alphacephei:vosk-android:0.3.47'
     // Audius and PIXEL songs keep playing with the app closed (PixelAudioService), in both apps.
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
     implementation 'androidx.media3:media3-session:1.5.1'

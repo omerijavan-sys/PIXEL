@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
@@ -150,8 +151,8 @@ const MusicHub = () => {
   const [searched, setSearched] = useState("");
   const latest = useRef(0);
 
-  const [source, setSource] = useState<Source>("hub");
-  const [shelf, setShelf] = useState<string>("popular");
+  const [source, setSource] = useState<Source>(IS_PLAY ? "audius" : "hub");
+  const [shelf, setShelf] = useState<string>(IS_PLAY ? AUDIUS_SHELVES[0] : "popular");
   /** PIXEL uploads on screen, by track id, for their delete and report buttons. */
   const [pixelSongs, setPixelSongs] = useState<Record<string, PixelSong>>({});
   const [uploading, setUploading] = useState(false);
@@ -198,7 +199,7 @@ const MusicHub = () => {
     void show("", next, first);
   };
 
-  useEffect(() => { void show("", "hub", "popular"); }, [show]);
+  useEffect(() => { void show("", IS_PLAY ? "audius" : "hub", IS_PLAY ? AUDIUS_SHELVES[0] : "popular"); }, [show]);
 
   const showMix = useCallback(async (seed: Track) => {
     const request = ++latest.current;
@@ -382,9 +383,9 @@ const MusicHub = () => {
             <h1 className="text-2xl font-bold">{tr("Music Hub")}</h1>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
+            {!IS_PLAY && <Button variant="outline" size="sm" asChild>
               <Link to="/music/for-you"><Sparkles className="h-4 w-4 me-1" /> {tr("For you")}</Link>
-            </Button>
+            </Button>}
             <Button variant="outline" size="sm" onClick={() => setShowPlaylists(true)}>
               <ListMusic className="h-4 w-4 me-1" /> {tr("Playlists")}
             </Button>
@@ -393,13 +394,13 @@ const MusicHub = () => {
 
         {showNow && currentTrack && <NowPlaying onMix={(t) => { setShowNow(false); void showMix(t); }} onClose={() => setShowNow(false)} />}
 
-        <Link to="/music/for-you" className="mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-fuchsia-500/25 via-primary/20 to-cyan-400/20 p-4 hover:opacity-90">
+        {!IS_PLAY && <Link to="/music/for-you" className="mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-fuchsia-500/25 via-primary/20 to-cyan-400/20 p-4 hover:opacity-90">
           <Sparkles className="h-6 w-6 shrink-0 text-primary" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{greeting()}</span>
             <span className="block text-xs text-muted-foreground">{tr("Your daily mixes and a mix for right now")}</span>
           </span>
-        </Link>
+        </Link>}
 
         <div className="flex gap-2 mb-6">
           <Input placeholder={tr("Search any song, artist...")} value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -410,7 +411,7 @@ const MusicHub = () => {
         </div>
 
         <div className="mb-3 flex gap-1 rounded-xl bg-muted/50 p-1" role="tablist" aria-label={tr("Where the songs come from")}>
-          {(["hub", "audius", "pixel"] as Source[]).map((id) => (
+          {((IS_PLAY ? ["audius", "pixel"] : ["hub", "audius", "pixel"]) as Source[]).map((id) => (
             <button key={id} role="tab" aria-selected={source === id} onClick={() => pickSource(id)}
               className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-medium transition-colors ${source === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
               {sourceLabel(id)}

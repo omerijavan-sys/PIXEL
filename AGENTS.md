@@ -1,5 +1,6 @@
 # Project Decisions
 
+- The Google Play copy is a build of this same app (`VITE_PLAY=true`, Android `PIXEL_PLAY=true`, `android-play.yml`). Put Play-only behaviour behind `IS_PLAY` (`src/lib/play.ts`): no paid plans, tokens, tips, fundraisers, "Hey Aurora", Deezer or Spotify lists there, and no new restricted permissions.
 - Load public Vite deployment settings explicitly with `loadEnv` and define them at build time, because PIXEL is a client-only app that needs its Supabase URL and publishable key in the browser bundle.
 - Keep indexable content on an explicit public-page allowlist; generate static public HTML and a separate noindex app shell so crawlers never need a user session.
 - Vercel routing must preserve known app deep links and send unknown paths to a real 404; do not change CNAME or domain mappings as part of SEO work.

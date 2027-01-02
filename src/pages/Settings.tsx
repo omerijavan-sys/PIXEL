@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { isNativeApp } from "@/lib/permissions";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -86,7 +87,7 @@ const Settings = () => {
     { icon: Cake, label: tr("Birthdays & memories"), to: "/birthdays" },
     { icon: Flag, label: tr("Pages"), to: "/pages" },
     { icon: Briefcase, label: tr("Jobs"), to: "/jobs" },
-    { icon: HeartHandshake, label: tr("Fundraisers"), to: "/fundraisers" },
+    ...(IS_PLAY ? [] : [{ icon: HeartHandshake, label: tr("Fundraisers"), to: "/fundraisers" }]),
     { icon: Radio, label: tr("Live"), to: "/live" },
     { icon: Music, label: tr("Music Hub"), to: "/music" },
     { icon: Search, label: tr("Explore"), to: "/explore" },
@@ -125,8 +126,10 @@ const Settings = () => {
       items: [
         { icon: Link2, label: tr("Accounts Center"), description: tr("Password, security and connected experiences"), to: "/accounts" },
         { icon: Sparkles, label: tr("Aura Season"), description: tr("Your Aura, league, crew, shop and trophies"), to: "/aura" },
-        { icon: BadgeCheck, label: tr("Plans and badges"), description: tr("Spark, Nova, Eclipse and Verified"), to: "/premium" },
-        { icon: Wallet, label: tr("Prime Pay wallet"), description: tr("Send money, tips and M-Pesa withdrawals"), onClick: () => void openPrimePay("/") },
+        ...(IS_PLAY ? [] : [
+          { icon: BadgeCheck, label: tr("Plans and badges"), description: tr("Spark, Nova, Eclipse and Verified"), to: "/premium" },
+          { icon: Wallet, label: tr("Prime Pay wallet"), description: tr("Send money, tips and M-Pesa withdrawals"), onClick: () => void openPrimePay("/") },
+        ]),
       ],
     },
     ...(isAdmin ? [{

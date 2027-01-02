@@ -1,6 +1,7 @@
+import { IS_PLAY } from "@/lib/play";
 import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { useLocation } from "react-router-dom";
-import { Image as ImageIcon, Loader2, Mic, Minus, Music2, Paperclip, Send, Share2, Sparkles, Volume2, VolumeX, Wand2, X } from "lucide-react";
+import { Image as ImageIcon, Loader2, Mic, Minus, Music2, Paperclip, Send, Share2, Sparkles, Volume2, VolumeX, Wand2, X, Flag } from "lucide-react";
 import { toast } from "sonner";
 import { AuroraOrb, type AuroraState } from "@/components/AuroraOrb";
 import { ImageCard, SongCard } from "@/components/AuroraCreations";
@@ -11,6 +12,7 @@ import { quack, setMagic, shareLine, sillyOpener, useMagic } from "@/lib/aurora/
 import { parseSongSpec, SONG_PROMPT, type SongSpec } from "@/lib/aurora/songComposer";
 import { requestPermissions } from "@/lib/permissions";
 import { tr } from "@/lib/i18n";
+import { db } from "@/lib/db";
 
 // The Markdown renderer is large; fetch it only once a reply is actually shown.
 const ReactMarkdown = lazy(() => import("react-markdown"));
@@ -22,6 +24,15 @@ type Msg = ChatMsg & { creation?: Creation };
 const IMAGE_INTENT = /\b(?:create|generate|draw|make|paint|design|imagine)\s+(?:me\s+)?(?:an?\s+|some\s+)?(?:image|picture|photo|artwork|art|illustration|logo|wallpaper|poster|cover)\b\s*(?:of|for|showing|with|about)?\s*(.*)/i;
 const SONG_INTENT = /\b(?:create|write|make|compose|produce|generate)\s+(?:me\s+)?(?:an?\s+)?(?:\w+\s+)?(?:song|beat|track|tune|jingle)\b\s*(?:about|on|for|called|named|with)?\s*(.*)/i;
 const VOICE_OUT_KEY = "pixel_aurora_voice_out";
+
+/** Flags an AI answer to the team (kept with the shared reports, under the reporter's own account). */
+const reportAnswer = async (answer: string) => {
+  const { data } = await db.auth.getUser();
+  if (!data.user) { toast.info(tr("Sign in to report this")); return; }
+  const { error } = await db.schema("public").from("reports").insert({ reporter_id: data.user.id, target_type: "user", target_id: data.user.id, reason: "AI answer", details: `PIXEL Aurora said: ${answer}`.slice(0, 500) });
+  if (error) toast.error(tr("Could not send your report. Try again."));
+  else toast.success(tr("Thanks. We'll review it, and we won't say who reported it."));
+};
 
 const SUGGESTIONS = () => [tr("Create an image of a neon Nairobi skyline"), tr("Write a song about summer love"), tr("Write a caption for my photo"), tr("Tell me a short story")];
 
@@ -239,6 +250,9 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
                     {msg.role === "assistant" && msg.content && !msg.creation && (
                       <button onClick={() => void shareReply(msg.content)} aria-label={tr("Share reply")} className="mt-1 flex items-center gap-1 text-[10px] text-white/50"><Share2 className="h-3 w-3" />{tr("Share")}</button>
                     )}
+                    {msg.role === "assistant" && (msg.content || msg.creation) && (
+                      <button onClick={() => void reportAnswer(msg.content || JSON.stringify(msg.creation))} aria-label={tr("Report")} className="mt-1 flex items-center gap-1 text-[10px] text-white/50"><Flag className="h-3 w-3" />{tr("Report")}</button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -259,10 +273,10 @@ export const PrimeAI = ({ showLauncher = true }: { showLauncher?: boolean }) => 
                   <c.icon className="h-3.5 w-3.5" />{c.label}
                 </button>
               ))}
-              <button onClick={() => void flipWake()} aria-pressed={wake}
+              {!IS_PLAY && <button onClick={() => void flipWake()} aria-pressed={wake}
                 className={`ms-auto flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs ${wake ? "border-transparent bg-green-400 font-semibold text-black" : "border-white/15 bg-white/10"}`}>
                 <Mic className="h-3.5 w-3.5" />{wake ? tr("Hey Aurora on") : tr("Hey Aurora off")}
-              </button>
+              </button>}
             </div>
             {photos.length > 0 && (
               <div className="mb-2 flex gap-2">

@@ -1,3 +1,4 @@
+import { IS_PLAY } from "@/lib/play";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BarChart3 } from "lucide-react";
@@ -38,7 +39,7 @@ const Insights = () => {
           <Card className="space-y-2 p-4">
             <p className="font-semibold">{tr("Insights come with Nova")}</p>
             <p className="text-sm text-muted-foreground">{tr("See your followers, likes, comments and reel views at a glance.")}</p>
-            <Button onClick={() => navigate("/premium")}>{tr("See plans")}</Button>
+            {!IS_PLAY && <Button onClick={() => navigate("/premium")}>{tr("See plans")}</Button>}
           </Card>
         ) : (
           <div className="grid grid-cols-2 gap-3">
